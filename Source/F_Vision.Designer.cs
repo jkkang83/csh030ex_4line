@@ -135,6 +135,7 @@
             this.button1 = new System.Windows.Forms.Button();
             this.btnOISXReplay = new System.Windows.Forms.Button();
             this.btnFindMarks = new System.Windows.Forms.Button();
+            this.btnPlaylinkReplay = new System.Windows.Forms.Button();
             this.btnOISXStepReplay = new System.Windows.Forms.Button();
             this.btnLoadBmpFindMark = new System.Windows.Forms.Button();
             this.grbVolumetric = new System.Windows.Forms.GroupBox();
@@ -1790,6 +1791,20 @@
             this.btnFindMarks.MouseEnter += new System.EventHandler(this.btnMouseEnter);
             this.btnFindMarks.MouseLeave += new System.EventHandler(this.btnMouseHover);
             this.btnFindMarks.MouseUp += new System.Windows.Forms.MouseEventHandler(this.btnMouseEnter);
+            //
+            // btnPlaylinkReplay
+            //
+            this.btnPlaylinkReplay.BackColor = System.Drawing.Color.RoyalBlue;
+            this.btnPlaylinkReplay.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btnPlaylinkReplay.Font = new System.Drawing.Font("맑은 고딕", 12F, System.Drawing.FontStyle.Bold);
+            this.btnPlaylinkReplay.ForeColor = System.Drawing.Color.White;
+            this.btnPlaylinkReplay.Location = new System.Drawing.Point(324, 145);
+            this.btnPlaylinkReplay.Name = "btnPlaylinkReplay";
+            this.btnPlaylinkReplay.Size = new System.Drawing.Size(153, 60);
+            this.btnPlaylinkReplay.TabIndex = 515;
+            this.btnPlaylinkReplay.Text = "Playlink Replay";
+            this.btnPlaylinkReplay.UseVisualStyleBackColor = false;
+            this.btnPlaylinkReplay.Click += new System.EventHandler(this.btnPlaylinkReplay_Click);
             // 
             // btnOISXStepReplay
             // 
@@ -2895,6 +2910,7 @@
             this.ClientSize = new System.Drawing.Size(1920, 1018);
             this.ControlBox = false;
             this.Controls.Add(this.BtnAdminMode);
+            this.Controls.Add(this.btnPlaylinkReplay);
             this.Controls.Add(this.PanelAdmin0);
             this.Controls.Add(this.tbUncalibratedInfo);
             this.Controls.Add(this.label31);
@@ -2984,6 +3000,7 @@
         private System.Windows.Forms.Button btnFOVRight;
         private System.Windows.Forms.TextBox tbVsnLog;
         private System.Windows.Forms.Button btnFindMarks;
+        private System.Windows.Forms.Button btnPlaylinkReplay;
         private System.Windows.Forms.Button btnLoadBmpFindMark;
         public System.Windows.Forms.Panel panelCam0;
         private System.Windows.Forms.Button btnBack;

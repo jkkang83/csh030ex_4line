@@ -9,6 +9,7 @@ namespace S2System.Vision
         private readonly byte[] pixels;
         private readonly int frameWidth;
         private readonly int frameHeight;
+        private bool hasCapturedFrame;
 
         internal BmpFrameGrabber(string path, int width, int height)
         {
@@ -30,10 +31,20 @@ namespace S2System.Vision
             }
         }
 
+        public void GrabSingleFrame(int frameIndex)
+        {
+            if (frameIndex != 0)
+                throw new ArgumentOutOfRangeException(nameof(frameIndex));
+
+            hasCapturedFrame = true;
+        }
+
         public void CopyFrame(int frameIndex, int width, int height, byte[] destination)
         {
             if (frameIndex != 0)
                 throw new ArgumentOutOfRangeException(nameof(frameIndex));
+            if (!hasCapturedFrame)
+                throw new InvalidOperationException("Replay a frame before reading its pixels.");
             if (width != frameWidth || height != frameHeight)
                 throw new ArgumentException("Requested size does not match the raw BMP.");
             if (destination == null)

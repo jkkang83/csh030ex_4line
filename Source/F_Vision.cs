@@ -755,6 +755,11 @@ namespace CSH030Ex
                 BaseUpBtn, BaseDownBtn, SidePushloadBtn, SidePushUnloadBtn, PogoPinloadBtn, PogoPinUnloadBtn, cbBench,
                 btnPivotTest, btnTest, btn45Test, btnRangeTest, btnFindCSHorg, btnRepeatTest, btnScan, btnAutoCal, btnEastScale, btnAutoCrop);
 #endif
+#if OFFLINE && EURESYS_PLAYLINK
+            btnPlaylinkReplay.Visible = true;
+#else
+            btnPlaylinkReplay.Visible = false;
+#endif
         }
 
         public string camID0 = "";
@@ -4606,8 +4611,8 @@ namespace CSH030Ex
             try
             {
                 var replay = new BmpFrameGrabber(fileNames[0], camera.SizeX, camera.SizeY);
-                camera.WithReplayFrameGrabber(replay, () => MeasureBmpFiles(fileNames, false));
-                tbVsnLog.AppendText("Raw camera BMP processed via IFrameGrabber.\r\n");
+                camera.ReplaySingleFrame(replay, () => MeasureBmpFiles(fileNames, false));
+                tbVsnLog.AppendText("Raw camera BMP replayed via IFrameGrabber.GrabSingleFrame and CopyFrame.\r\n");
             }
             catch (Exception ex)
             {
@@ -4615,6 +4620,26 @@ namespace CSH030Ex
             }
         }
 #endif
+
+        private void btnPlaylinkReplay_Click(object sender, EventArgs e)
+        {
+#if OFFLINE && EURESYS_PLAYLINK
+            VisionCamera camera = m__G.oCam[0];
+
+            try
+            {
+                m__G.mFAL.mCandidateIndex = 0;
+                camera.DrawClear();
+                var replay = new MyEuresys(camera.SizeX, camera.SizeY);
+                camera.ReplaySingleFrame(replay, () => MeasureBmpFiles(new[] { "Euresys Playlink" }, false));
+                tbVsnLog.AppendText("Euresys Playlink frame processed via IFrameGrabber.\r\n");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Euresys Playlink replay failed: " + ex.Message);
+            }
+#endif
+        }
 
         private void MeasureBmpFiles(string[] fileNames, bool isFile)
         {

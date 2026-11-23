@@ -39,6 +39,19 @@
     <DefineConstants>TRACE;OFFLINE</DefineConstants>
     <WarningLevel>2</WarningLevel>
   </PropertyGroup>
+  <Import Project="$(MSBuildProjectDirectory)\EURESYS_PLAYLINK.local.props"
+          Condition="Exists('$(MSBuildProjectDirectory)\EURESYS_PLAYLINK.local.props')" />
+  <PropertyGroup Condition="'$(EnableEuresysPlaylink)' == 'true'">
+    <EGrabberAssemblyPath Condition="'$(EGrabberAssemblyPath)' == ''">$(ProgramW6432)\Euresys\eGrabber\clr\x86_64\EGrabber.NETFramework.dll</EGrabberAssemblyPath>
+    <DefineConstants>$(DefineConstants);EURESYS_PLAYLINK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnableEuresysPlaylink)' == 'true'">
+    <Reference Include="EGrabber.NETFramework">
+      <HintPath>$(EGrabberAssemblyPath)</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Compile Include="..\Source\MyEuresys.cs"><Link>MyEuresys.cs</Link></Compile>
+  </ItemGroup>
   <ItemGroup>
     <Reference Include="Basler.Pylon, Version=1.2.0.0, Culture=neutral, PublicKeyToken=e389355f398382ab, processorArchitecture=AMD64">
       <SpecificVersion>False</SpecificVersion>
@@ -162,6 +175,10 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="CheckEGrabberAssembly" BeforeTargets="ResolveAssemblyReferences"
+          Condition="'$(EnableEuresysPlaylink)' == 'true' And !Exists('$(EGrabberAssemblyPath)')">
+    <Error Text="Install the eGrabber Windows x64 SDK or set EGrabberAssemblyPath in Offline/EURESYS_PLAYLINK.local.props." />
+  </Target>
   <Target Name="CopyDlls" AfterTargets="Build">
     <Copy SourceFiles="$(SolutionDir)PIDll\PI_GCS2_DLL_x64.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="false" />
   </Target>

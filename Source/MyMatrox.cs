@@ -395,7 +395,7 @@ namespace S2System.Vision
 
         internal VisionCamera(double ZoomFactor, IFrameGrabber frameGrabber)
         {
-            this.frameGrabber = frameGrabber ?? new MatroxFrameGrabber(milCommonImageGrab);
+            this.frameGrabber = frameGrabber ?? new MatroxFrameGrabber(() => milDigitizer, milCommonImageGrab);
             dZoomFactorX = ZoomFactor;
             dZoomFactorY = ZoomFactor;
             nMaxGrabCount = MAX_GRAB_COUNT;
@@ -668,12 +668,13 @@ namespace S2System.Vision
         }
 
 #if OFFLINE
-        internal void WithReplayFrameGrabber(IFrameGrabber replayFrameGrabber, Action measure)
+        internal void ReplaySingleFrame(IFrameGrabber replayFrameGrabber, Action measure)
         {
             IFrameGrabber previous = frameGrabber;
             frameGrabber = replayFrameGrabber;
             try
             {
+                frameGrabber.GrabSingleFrame(0);
                 measure();
             }
             finally
@@ -1282,9 +1283,7 @@ namespace S2System.Vision
         public bool mbDrawReference = false;
         public Mat GrabLoadCropImg(int index, bool bDrawReference)
         {
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index]);
-            MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
-            //MIL.MbufExport("D:\\TestImage.bmp", MIL.M_BMP, milCommonImageGrab[index]);
+            frameGrabber.GrabSingleFrame(index);
             MIL.MbufCopy(milCommonImageGrab[index], milImageDisp);
             Mat cropImg = MbufToCropMat(index);
 
@@ -1828,13 +1827,15 @@ namespace S2System.Vision
             }
             OnGrab = true;
 
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i]);    //
-            MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END); //   카메라 없을 경우 에러남. 에러 처리 필요. 
-            //MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_DEFAULT);
-            MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
-
-            OnGrab = false;
-            //            MIL.MbufCopy(milXstepImageGrab[0], milImageDisp);
+            try
+            {
+                frameGrabber.GrabSingleFrame(i);
+                MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
+            }
+            finally
+            {
+                OnGrab = false;
+            }
         }
         public void GrabC(int i = 0)
         {
@@ -1897,8 +1898,7 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void GrabA_User(int index)
         {
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index]);
-            MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
+            frameGrabber.GrabSingleFrame(index);
             SupremeTimer.QueryPerformanceCounter(ref GrabT1[index]);
         }
         public void GrabB_User(int index)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- Copy this file to EURESYS_PLAYLINK.local.props in the same folder. -->
+    <EnableEuresysPlaylink>true</EnableEuresysPlaylink>
+    <!-- Uncomment only if the eGrabber SDK is installed in a different folder. -->
+    <!-- <EGrabberAssemblyPath>D:\SDK\Euresys\eGrabber\clr\x86_64\EGrabber.NETFramework.dll</EGrabberAssemblyPath> -->
+  </PropertyGroup>
+</Project>

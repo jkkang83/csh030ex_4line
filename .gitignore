@@ -427,3 +427,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Local eGrabber SDK and Playlink settings
+/Offline/EURESYS_PLAYLINK.local.props
