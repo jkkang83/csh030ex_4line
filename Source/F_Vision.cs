@@ -512,6 +512,13 @@ namespace CSH030Ex
                 VisibleAdmin(false);
             }
         }
+#if OFFLINE
+        internal void ShowOfflineAdminMode()
+        {
+            VisibleAdmin(true);
+        }
+#endif
+
         private void VisibleAdmin(bool isOn)
         {
             if (!isOn)
@@ -4570,9 +4577,47 @@ namespace CSH030Ex
             openFile.Multiselect = true;
 
             openFile.Filter = "BMP(*.bmp)|*.bmp";
+#if OFFLINE
+            openFile.Filter += "|Raw camera BMP via IFrameGrabber (single frame)|*.bmp";
+#endif
             if (openFile.ShowDialog() != DialogResult.OK)
                 return;
 
+#if OFFLINE
+            if (openFile.FilterIndex == 2)
+            {
+                ReplayRawCameraBmp(openFile.FileNames);
+                return;
+            }
+#endif
+            MeasureBmpFiles(openFile.FileNames, true);
+        }
+
+#if OFFLINE
+        private void ReplayRawCameraBmp(string[] fileNames)
+        {
+            if (fileNames.Length != 1)
+            {
+                MessageBox.Show("Select one raw camera BMP for IFrameGrabber replay.");
+                return;
+            }
+
+            VisionCamera camera = m__G.oCam[0];
+            try
+            {
+                var replay = new BmpFrameGrabber(fileNames[0], camera.SizeX, camera.SizeY);
+                camera.WithReplayFrameGrabber(replay, () => MeasureBmpFiles(fileNames, false));
+                tbVsnLog.AppendText("Raw camera BMP processed via IFrameGrabber.\r\n");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Raw camera BMP replay failed: " + ex.Message);
+            }
+        }
+#endif
+
+        private void MeasureBmpFiles(string[] fileNames, bool isFile)
+        {
             m__G.oCam[0].mFAL.ClearCommonImgFile();
             //  영상들의 처리에 앞서서 반드시 들어가야 한다.
             //  Mark 가 업데이트 되면 반드시 수행, 영상크기가 확정되어야 한다.
@@ -4604,22 +4649,34 @@ namespace CSH030Ex
             for (int mi = 0; mi < 5; mi++)
                 m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[10000];
 
-            if (openFile.FileNames.Length == 1)
+            if (fileNames.Length == 1)
             {
-                m__G.oCam[0].mFAL.LoadBMPtoBufN(openFile.FileNames[0], 0);
+                if (isFile)
+                    m__G.oCam[0].mFAL.LoadBMPtoBufN(fileNames[0], 0);
                 m__G.oCam[0].DrawCSHCross(Brushes.OrangeRed);
 
                 int numFMIcandidate = m__G.mFAL.GetNumFMICandidate();
+                if (!isFile && numFMIcandidate == 0)
+                    throw new InvalidOperationException("Load a fiducial mark model before replaying a raw camera BMP.");
+
                 for (int ci = 0; ci < numFMIcandidate; ci++)
                 {
                     m__G.mFAL.mCandidateIndex = ci;
                     ChangeFiducialMark(ci);
 
                     m__G.oCam[0].mFAL.mbGetHistogram = true;
-                    m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, true);
-                    m__G.oCam[0].mFAL.mbGetHistogram = false;
+                    try
+                    {
+                        bool processed = m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, isFile);
+                        if (!isFile && !processed)
+                            throw new InvalidOperationException("The fiducial mark model is unavailable.");
+                    }
+                    finally
+                    {
+                        m__G.oCam[0].mFAL.mbGetHistogram = false;
+                    }
 
-                    string strtmp = openFile.FileNames[0] + ">> \r\n";
+                    string strtmp = fileNames[0] + ">> \r\n";
 
                     for (int i = 0; i < 12; i++)
                     {
@@ -4642,8 +4699,8 @@ namespace CSH030Ex
                 long endTime = 0;
                 SupremeTimer.QueryPerformanceFrequency(ref m__G.TimerFrequency);
                 int i = 0;
-                m__G.oCam[0].mTrgBufLength = openFile.FileNames.Length;
-                foreach (string filename in openFile.FileNames)
+                m__G.oCam[0].mTrgBufLength = fileNames.Length;
+                foreach (string filename in fileNames)
                 {
                     //m__G.oCam[0].LoadBMPtoBufN(filename, i++);
                     m__G.oCam[0].mFAL.LoadBMPtoBufN(filename, i++);

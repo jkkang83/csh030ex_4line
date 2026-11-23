@@ -314,20 +314,17 @@ namespace CSH030Ex
         {
             try
             {
-                int lindex = index / 100;
+                int logIndex = index / 100;
+                string resultDirectory = Path.Combine(m_RootDirectory, "Result");
+                mSystemLogFile = Path.Combine(resultDirectory, $"SystemLog_{logIndex}.txt");
 
-                mSystemLogFile = m_RootDirectory + "\\Result\\" + "SystemLog_" + lindex.ToString() + ".txt";
-
-                StreamWriter lwriter;
-                lwriter = new StreamWriter(mSystemLogFile);
-                lwriter.Close();
+                Directory.CreateDirectory(resultDirectory);
+                File.WriteAllText(mSystemLogFile, string.Empty);
             }
-            catch(Exception e)
+            catch (Exception e)
             {
                 MessageBox.Show(e.ToString());
             }
-           
-            
         }
 
         public void wrSytemLog(string msg)

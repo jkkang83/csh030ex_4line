@@ -223,7 +223,8 @@ namespace S2System.Vision
         private MIL_ID[] milQuaterImg = new MIL_ID[MAX_DEFAULT_GRAB_COUNT];
 
         public int mTrgBufLength = 10000;
-        private MIL_ID[] milCommonImageGrab = new MIL_ID[MAX_TRGGRAB_COUNT];
+        private readonly MIL_ID[] milCommonImageGrab = new MIL_ID[MAX_TRGGRAB_COUNT];
+        private IFrameGrabber frameGrabber;
         static private MIL_ID[] milCommonImageResize = new MIL_ID[MAX_TRGGRAB_COUNT];
         //private MIL_ID[] milCommonImageGrab7000 = new MIL_ID[MAX_TRGGRAB_7000];
         //private MIL_ID[] milCommonImageGrab4500 = new MIL_ID[MAX_TRGGRAB_4500];
@@ -388,8 +389,13 @@ namespace S2System.Vision
         }
 
         //------------------------------------------------------------------------------------------------------------------------------------------------
-        public VisionCamera(double ZoomFactor)
+        public VisionCamera(double ZoomFactor) : this(ZoomFactor, null)
         {
+        }
+
+        internal VisionCamera(double ZoomFactor, IFrameGrabber frameGrabber)
+        {
+            this.frameGrabber = frameGrabber ?? new MatroxFrameGrabber(milCommonImageGrab);
             dZoomFactorX = ZoomFactor;
             dZoomFactorY = ZoomFactor;
             nMaxGrabCount = MAX_GRAB_COUNT;
@@ -662,6 +668,20 @@ namespace S2System.Vision
         }
 
 #if OFFLINE
+        internal void WithReplayFrameGrabber(IFrameGrabber replayFrameGrabber, Action measure)
+        {
+            IFrameGrabber previous = frameGrabber;
+            frameGrabber = replayFrameGrabber;
+            try
+            {
+                measure();
+            }
+            finally
+            {
+                frameGrabber = previous;
+            }
+        }
+
         //  OFFLINE : Init() 중 MIL 할당을 제외한 나머지 초기화만 동일 순서로 수행 (bInit 은 false 유지)
         public bool InitOffline(int lVROI, int lHROI, int lVROIstep, int nCamIndex, bool FlipX = false, bool FlipY = false)
         {
@@ -1316,7 +1336,7 @@ namespace S2System.Vision
         public Mat LoadCropImgWide(int index)
         {
             byte[] buf = new byte[nSizeX * nSizeY];
-            MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, buf);
+            frameGrabber.CopyFrame(index, nSizeX, nSizeY, buf);
 
             Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, buf);
             Mat cropImg = CropImageWide(src);
@@ -1432,7 +1452,7 @@ namespace S2System.Vision
         private void CropImage(int index, int nbuf)
         {
             byte[] buf = new byte[nSizeX * nSizeY];
-            MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, buf);
+            frameGrabber.CopyFrame(index, nSizeX, nSizeY, buf);
 
             Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, buf);    //  buf 로 Mat 생성
 
@@ -1441,7 +1461,7 @@ namespace S2System.Vision
             //   확인 후 재시도
             double meanGray = Cv2.Mean(src).Val0;
             if (meanGray==0)
-                MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, buf);
+                frameGrabber.CopyFrame(index, nSizeX, nSizeY, buf);
 
 
             if (bPseudoOMM)
@@ -2448,7 +2468,7 @@ namespace S2System.Vision
 
             for ( int index = indexFrom; index < indexTo; index ++)
             {
-                MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, p_Value[iBuf]);
+                frameGrabber.CopyFrame(index, nSizeX, nSizeY, p_Value[iBuf]);
 
                 //  수직 80줄 합 계산 
                 for (int j = 20; j < 100; j++)
@@ -3119,7 +3139,7 @@ namespace S2System.Vision
 
             int lModelScale = mFAL.mFidMarkSide[0].MScale;
 
-            MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, p_Value[iBuf]);
+            frameGrabber.CopyFrame(index, nSizeX, nSizeY, p_Value[iBuf]);
             mFAL.mSourceImg[iBuf] = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, p_Value[iBuf]);
             Mat scaledImg = new Mat();
             Cv2.Resize(mFAL.mSourceImg[iBuf], scaledImg, new OpenCvSharp.Size((int)(nSizeX / lModelScale), (int)(nSizeY / lModelScale)), 1.0 / lModelScale, 1.0 / lModelScale, InterpolationFlags.Area);

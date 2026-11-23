@@ -1275,6 +1275,10 @@ namespace CSH030Ex
             }
 
             m_form[formNo].Show();
+#if OFFLINE
+            if (formNo == (int)Page.VISION)
+                m__G.fVision.ShowOfflineAdminMode();
+#endif
             m_form[formNo].BringToFront();
 
 
@@ -5109,7 +5113,9 @@ namespace CSH030Ex
             SendParameterState = string.Empty;
             SendParameterState = UpdateFWFile + "," + mUpdatePIDfile[0] + "," + mBU252FWfile + "," + mBU252Calfile;
             //SaveProductMaker();
-            SaveModel();
+            if (!SaveModel())
+                return;
+
             WriteCurrentCBstates();
             if (m__G.oCam[0].mFAL != null)
                 if (m__G.oCam[0].mFAL.mFZM != null)
@@ -5325,77 +5331,130 @@ namespace CSH030Ex
                 tbTesterNumber.Text = m__G.mTesterNumber.ToString();
             }
         }
+        private const string DefaultProductModelName = "New-A";
+
         public void ReadModel()
         {
-            string strFileName = m__G.m_RootDirectory + "\\DoNotTouch\\" + "Model.txt";
-            if (!File.Exists(strFileName)) //Default
+            string path = Path.Combine(m__G.m_RootDirectory, "DoNotTouch", "Model.txt");
+            string[] lines;
+            try
             {
-                StreamWriter wr = new StreamWriter(strFileName);
-                wr.WriteLine("1");
-                wr.WriteLine("New-A");
-                wr.Close();
+                lines = File.ReadAllLines(path);
             }
-            if (File.Exists(strFileName))
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
             {
-                StreamReader rr = new StreamReader(strFileName);
-                List<string> line = new List<string>();
-                while (true)
-                {
-                    string rd = rr.ReadLine();
-                    if (rd == null) break;
-                    line.Add(rd);
-                }
-                rr.Close();
-
-                if (line.Count < 1)
-                {
-                    StreamWriter wr = new StreamWriter(strFileName);
-                    wr.WriteLine("1");
-                    wr.WriteLine("New-A");
-                    wr.Close();
-                    ReadModel();
-                }
-
-                lbxProductModel.Items.Clear();
-                for (int i = 1; i < line.Count; i++)
-                {
-                    lbxProductModel.Items.Add(line[i]);
-                }
-                lbxProductModel.SelectedIndex = int.Parse(line[0]);
-                m__G.sModelName = line[lbxProductModel.SelectedIndex + 1];
+                lines = new string[0];
             }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                ShowModelFileError("읽기", path, ex);
+                return;
+            }
+
+            string[] models = lines.Skip(1).ToArray();
+            int selectedIndex;
+            if (!int.TryParse(lines.FirstOrDefault(), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out selectedIndex))
+            {
+                selectedIndex = -1;
+            }
+
+            selectedIndex = GetValidModelIndex(models, selectedIndex);
+            if (selectedIndex == -1)
+            {
+                models = new[] { DefaultProductModelName };
+                selectedIndex = 0;
+                TryWriteModelFile(path, models, selectedIndex);
+            }
+
+            lbxProductModel.Items.Clear();
+            lbxProductModel.Items.AddRange(models);
+            lbxProductModel.SelectedIndex = selectedIndex;
+            m__G.sModelName = models[selectedIndex];
         }
-        public void SaveModel()
+
+        public bool SaveModel()
         {
-            string strFileName = m__G.m_RootDirectory + "\\DoNotTouch\\" + "Model.txt";
-            if (!File.Exists(strFileName)) //Default
+            string path = Path.Combine(m__G.m_RootDirectory, "DoNotTouch", "Model.txt");
+            string[] models = lbxProductModel.Items.Cast<object>()
+                .Select(item => Convert.ToString(item, CultureInfo.InvariantCulture))
+                .ToArray();
+            int selectedIndex = GetValidModelIndex(models, lbxProductModel.SelectedIndex);
+            bool needsDefaultModel = selectedIndex == -1;
+            if (needsDefaultModel)
             {
-                StreamWriter wr = new StreamWriter(strFileName);
-                wr.WriteLine("1");
-                wr.WriteLine("New 1");
-                wr.WriteLine("");
-                wr.Close();
-                ReadModel();
+                models = new[] { DefaultProductModelName };
+                selectedIndex = 0;
             }
-            if (File.Exists(strFileName))
+
+            if (!TryWriteModelFile(path, models, selectedIndex))
+                return false;
+
+            if (needsDefaultModel)
             {
-                List<string> line = new List<string>();
-                line.Add(lbxProductModel.SelectedIndex.ToString());
+                lbxProductModel.Items.Clear();
+                lbxProductModel.Items.AddRange(models);
+            }
 
-                for (int i = 0; i < lbxProductModel.Items.Count; i++)
-                {
-                    line.Add(lbxProductModel.Items[i].ToString());
-                }
+            lbxProductModel.SelectedIndex = selectedIndex;
+            m__G.sModelName = models[selectedIndex];
+            return true;
+        }
 
-                StreamWriter wr = new StreamWriter(strFileName);
-                for (int i = 0; i < line.Count; i++)
+        private static int GetValidModelIndex(string[] models, int selectedIndex)
+        {
+            if (selectedIndex >= 0 && selectedIndex < models.Length &&
+                !string.IsNullOrWhiteSpace(models[selectedIndex]))
+            {
+                return selectedIndex;
+            }
+
+            // Preserve file row positions so existing zero-based selections stay valid.
+            return Array.FindIndex(models, name => !string.IsNullOrWhiteSpace(name));
+        }
+
+        private bool TryWriteModelFile(string path, string[] models, int selectedIndex)
+        {
+            string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                string[] lines = new string[models.Length + 1];
+                lines[0] = selectedIndex.ToString(CultureInfo.InvariantCulture);
+                Array.Copy(models, 0, lines, 1, models.Length);
+                File.WriteAllLines(tempPath, lines);
+
+                if (File.Exists(path))
+                    File.Replace(tempPath, path, null);
+                else
+                    File.Move(tempPath, path);
+
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                ShowModelFileError("저장", path, ex);
+                return false;
+            }
+            finally
+            {
+                try
                 {
-                    wr.WriteLine(line[i]);
+                    File.Delete(tempPath);
                 }
-                wr.Close();
-                m__G.sModelName = line[lbxProductModel.SelectedIndex + 1];
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Debug.WriteLine(ex.Message);
+                }
             }
         }
+
+        private void ShowModelFileError(string operation, string path, Exception error)
+        {
+            MessageBox.Show(this, $"모델 설정 파일 {operation}에 실패했습니다.\r\n{path}\r\n\r\n{error.Message}",
+                "Model Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
         private void cbVietnamese_CheckedChanged(object sender, EventArgs e)
         {
             //m__G.mbVet = cbVietnamese.Checked;
