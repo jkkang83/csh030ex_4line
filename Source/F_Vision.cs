@@ -5579,6 +5579,8 @@ namespace CSH030Ex
                 double ellapsedTime = (endTime - beginTime) / (double)(lTimerFrequency);
 
                 strtmp = strGrp[ci % 2] + "#\tLed\tX\tY\tZ\tTX\tTY\tTZ\tX1\tY1\tX2\tY2\tX3\tY3\tX4\tY4\tX5\tY5";
+                if (!m__G.m_bPseudoOMM)
+                    strtmp += "\tSubNX\tSubNY\tSubSX\tSubSY\tSubEX\tSubEY";
                 for (int findex = 0; findex < imgIndex; findex++)
                 {
                     //if (IsShow)
@@ -5621,6 +5623,9 @@ namespace CSH030Ex
                             if (m__G.oCam[0].mAzimuthPts[findex][i].X == 0) continue;
                             strtmp += m__G.oCam[0].mAzimuthPts[findex][i].X.ToString("F3") + "\t" + m__G.oCam[0].mAzimuthPts[findex][i].Y.ToString("F3") + "\t";
                         }
+                        //  보조마크 N, S, E ( 검출 실패값도 그대로 기록 )
+                        for (int i = 0; i < 3; i++)
+                            strtmp += m__G.oCam[0].mSubMarkPts[findex][i].X.ToString("F3") + "\t" + m__G.oCam[0].mSubMarkPts[findex][i].Y.ToString("F3") + "\t";
                     }
                     else
                     {
