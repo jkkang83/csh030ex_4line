@@ -670,11 +670,19 @@ namespace S2System.Vision
 #if OFFLINE
         internal void ReplaySingleFrame(IFrameGrabber replayFrameGrabber, Action measure)
         {
+            WithReplayFrameGrabber(replayFrameGrabber, () =>
+            {
+                frameGrabber.GrabSingleFrame(0);
+                measure();
+            });
+        }
+
+        internal void WithReplayFrameGrabber(IFrameGrabber replayFrameGrabber, Action measure)
+        {
             IFrameGrabber previous = frameGrabber;
             frameGrabber = replayFrameGrabber;
             try
             {
-                frameGrabber.GrabSingleFrame(0);
                 measure();
             }
             finally

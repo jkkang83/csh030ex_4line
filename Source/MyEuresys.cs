@@ -7,9 +7,14 @@ namespace S2System.Vision
 {
     internal sealed class MyEuresys : IFrameGrabber
     {
+        internal const int MaxReplayFrames = 100;
+        private const int BufferCount = 4;
+        private const int ReceiveTimeoutMs = 2000;
         private readonly int frameWidth;
         private readonly int frameHeight;
-        private byte[] pixels;
+        private byte[][] frames;
+
+        internal int ReceivedFrameCount { get; private set; }
 
         internal MyEuresys(int width, int height)
         {
@@ -25,9 +30,17 @@ namespace S2System.Vision
             if (frameIndex != 0)
                 throw new ArgumentOutOfRangeException(nameof(frameIndex));
 
-            pixels = null;
+            GrabFrames(1);
+        }
 
-            byte[] captured;
+        internal void GrabFrames(int frameCount)
+        {
+            if (frameCount < 1 || frameCount > MaxReplayFrames)
+                throw new ArgumentOutOfRangeException(nameof(frameCount));
+
+            frames = null;
+            ReceivedFrameCount = 0;
+            var captured = new byte[frameCount][];
             using (var genTL = new EGenTL(CtiPath.Playlink))
             using (var grabber = new EGrabber(genTL, 0, 0))
             {
@@ -35,13 +48,28 @@ namespace S2System.Vision
                 if (!string.Equals(Path.GetFileName(producerPath), "playlink.cti", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("The opened GenTL producer is not playlink.cti.");
 
-                grabber.ReallocBuffers(1);
-                grabber.Start(1);
+                if (frameCount == 1)
+                    grabber.ReallocBuffers(1);
+                else
+                    grabber.ReallocBuffers(BufferCount);
+                grabber.Start((ulong)frameCount);
                 try
                 {
-                    using (var buffer = new ScopedBuffer(grabber, 2000))
+                    for (int index = 0; index < frameCount; index++)
                     {
-                        captured = ReadPixels(genTL, buffer);
+                        try
+                        {
+                            using (var buffer = new ScopedBuffer(grabber, ReceiveTimeoutMs))
+                            {
+                                captured[index] = ReadPixels(genTL, buffer);
+                            }
+                            ReceivedFrameCount++;
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new InvalidOperationException(
+                                $"Playlink received {index}/{frameCount} frames. Frame {index + 1}: {ex.Message}", ex);
+                        }
                     }
                 }
                 finally
@@ -50,7 +78,27 @@ namespace S2System.Vision
                 }
             }
 
-            pixels = captured;
+            frames = captured;
+        }
+
+        internal ulong GetFrameFingerprint(int frameIndex)
+        {
+            // FNV-1a over the packed Mono8 pixels, as recorded in the converter manifest.
+            ulong hash = 14695981039346656037UL;
+            foreach (byte pixel in GetFrame(frameIndex))
+                hash = unchecked((hash ^ pixel) * 1099511628211UL);
+
+            return hash;
+        }
+
+        private byte[] GetFrame(int frameIndex)
+        {
+            if (frames == null)
+                throw new InvalidOperationException("Grab Playlink frames before reading their pixels.");
+            if (frameIndex < 0 || frameIndex >= frames.Length)
+                throw new ArgumentOutOfRangeException(nameof(frameIndex));
+
+            return frames[frameIndex];
         }
 
         private byte[] ReadPixels(EGenTL genTL, ScopedBuffer buffer)
@@ -86,10 +134,7 @@ namespace S2System.Vision
 
         public void CopyFrame(int frameIndex, int width, int height, byte[] destination)
         {
-            if (frameIndex != 0)
-                throw new ArgumentOutOfRangeException(nameof(frameIndex));
-            if (pixels == null)
-                throw new InvalidOperationException("Grab a Playlink frame before reading its pixels.");
+            byte[] pixels = GetFrame(frameIndex);
             if (width != frameWidth || height != frameHeight)
                 throw new ArgumentException("The requested size does not match the Playlink frame.");
             if (destination == null)

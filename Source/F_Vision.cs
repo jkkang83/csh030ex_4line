@@ -4621,25 +4621,107 @@ namespace CSH030Ex
         }
 #endif
 
+#if OFFLINE && EURESYS_PLAYLINK
+        private async void btnPlaylinkReplay_Click(object sender, EventArgs e)
+#else
         private void btnPlaylinkReplay_Click(object sender, EventArgs e)
+#endif
         {
 #if OFFLINE && EURESYS_PLAYLINK
-            VisionCamera camera = m__G.oCam[0];
+            int frameCount = 1;
+            if (!string.IsNullOrWhiteSpace(tbFrameToGrab.Text) &&
+                (!int.TryParse(tbFrameToGrab.Text, out frameCount) ||
+                    frameCount < 1 || frameCount > MyEuresys.MaxReplayFrames))
+            {
+                MessageBox.Show(this, $"Enter 1 to {MyEuresys.MaxReplayFrames} in Frame to grab.");
+                return;
+            }
 
+            VisionCamera camera = m__G.oCam[0];
             try
             {
-                m__G.mFAL.mCandidateIndex = 0;
-                camera.DrawClear();
                 var replay = new MyEuresys(camera.SizeX, camera.SizeY);
-                camera.ReplaySingleFrame(replay, () => MeasureBmpFiles(new[] { "Euresys Playlink" }, false));
-                tbVsnLog.AppendText("Euresys Playlink frame processed via IFrameGrabber.\r\n");
+                if (frameCount == 1)
+                {
+                    m__G.mFAL.mCandidateIndex = 0;
+                    camera.DrawClear();
+                    tbGrabbedFrame.Text = "0";
+                    camera.ReplaySingleFrame(replay, () => MeasureBmpFiles(new[] { "Euresys Playlink" }, false));
+                    tbGrabbedFrame.Text = "1";
+                    tbVsnLog.AppendText("Euresys Playlink frame processed via IFrameGrabber.\r\n");
+                    return;
+                }
+
+                using (var manifestDialog = new OpenFileDialog())
+                {
+                    manifestDialog.Title = "Select the manifest for the registered Playlink container";
+                    manifestDialog.Filter = "Playlink frame manifest (*.tsv)|*.tsv";
+                    if (manifestDialog.ShowDialog(this) != DialogResult.OK)
+                        return;
+
+                    await ReplayPlaylinkSequence(camera, replay, manifestDialog.FileName, frameCount);
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Euresys Playlink replay failed: " + ex.Message);
+                if (!IsDisposed)
+                    MessageBox.Show(this, "Euresys Playlink replay failed: " + ex.Message);
             }
 #endif
         }
+
+#if OFFLINE && EURESYS_PLAYLINK
+        private async Task ReplayPlaylinkSequence(VisionCamera camera, MyEuresys replay, string manifestPath, int frameCount)
+        {
+            string[] lines = File.ReadAllLines(manifestPath);
+            if (lines.Length <= frameCount || lines[0] != "fnv1a64\tfile")
+                throw new InvalidDataException("The manifest must contain at least the requested number of frames.");
+
+            var frameNames = new string[frameCount];
+            var expected = new ulong[frameCount];
+            for (int index = 0; index < frameCount; index++)
+            {
+                string[] columns = lines[index + 1].Split(new[] { '\t' }, 2);
+                if (columns.Length != 2 || columns[0].Length != 16 ||
+                    !ulong.TryParse(columns[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out expected[index]) ||
+                    string.IsNullOrWhiteSpace(columns[1]))
+                    throw new InvalidDataException($"Invalid manifest record for frame {index + 1}.");
+
+                frameNames[index] = $"Playlink {index + 1}/{frameCount}: {columns[1]}";
+            }
+
+            tbGrabbedFrame.Text = "0";
+            tbVsnLog.AppendText($"Playlink: acquiring {frameCount} frames.\r\n");
+            Enabled = false;
+            try
+            {
+                await Task.Run(() => replay.GrabFrames(frameCount));
+                if (IsDisposed)
+                    return;
+
+                tbGrabbedFrame.Text = frameCount.ToString(CultureInfo.InvariantCulture);
+                for (int index = 0; index < frameCount; index++)
+                {
+                    if (replay.GetFrameFingerprint(index) != expected[index])
+                        throw new InvalidDataException($"Pixel or frame order mismatch at {frameNames[index]}.");
+                }
+
+                tbVsnLog.AppendText($"Playlink: {frameCount}/{frameCount} frames matched the manifest in order.\r\n");
+                m__G.mFAL.mCandidateIndex = 0;
+                camera.DrawClear();
+                camera.WithReplayFrameGrabber(replay, () => MeasureBmpFiles(frameNames, false));
+                tbVsnLog.AppendText($"Euresys Playlink sequence processed: {frameCount} frames.\r\n");
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    tbGrabbedFrame.Text = replay.ReceivedFrameCount.ToString(CultureInfo.InvariantCulture);
+                    Enabled = true;
+                }
+            }
+        }
+#endif
 
         private void MeasureBmpFiles(string[] fileNames, bool isFile)
         {
@@ -4674,7 +4756,7 @@ namespace CSH030Ex
             for (int mi = 0; mi < 5; mi++)
                 m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[10000];
 
-            if (fileNames.Length == 1)
+            if (fileNames.Length == 1 || !isFile)
             {
                 if (isFile)
                     m__G.oCam[0].mFAL.LoadBMPtoBufN(fileNames[0], 0);
@@ -4689,32 +4771,35 @@ namespace CSH030Ex
                     m__G.mFAL.mCandidateIndex = ci;
                     ChangeFiducialMark(ci);
 
-                    m__G.oCam[0].mFAL.mbGetHistogram = true;
-                    try
+                    for (int index = 0; index < fileNames.Length; index++)
                     {
-                        bool processed = m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, isFile);
-                        if (!isFile && !processed)
-                            throw new InvalidOperationException("The fiducial mark model is unavailable.");
+                        m__G.oCam[0].mFAL.mbGetHistogram = true;
+                        try
+                        {
+                            bool processed = m__G.oCam[0].FineCOG(index == 0, index, 0, false, true, false, isFile);
+                            if (!isFile && !processed)
+                                throw new InvalidOperationException("The fiducial mark model is unavailable.");
+                        }
+                        finally
+                        {
+                            m__G.oCam[0].mFAL.mbGetHistogram = false;
+                        }
+
+                        string strtmp = fileNames[index] + ">> \r\n";
+
+                        for (int i = 0; i < 12; i++)
+                        {
+                            if (m__G.oCam[0].mAzimuthPts[index][i].X == 0) continue;
+                            strtmp += m__G.oCam[0].mAzimuthPts[index][i].X.ToString("F3") + "\t" + m__G.oCam[0].mAzimuthPts[index][i].Y.ToString("F3") + "\t";
+                        }
+                        strtmp += "\r\nContrast\t";
+                        for (int i = 0; i < 5; i++)
+                            strtmp += m__G.oCam[0].mFAL.mEffectiveContrast[i].ToString() + "\t";
+
+                        strtmp += "( > 20 )\tT-B = " + m__G.oCam[0].mTgradientRatio[index].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[index].ToString("F2");
+
+                        tbVsnLog.AppendText(strtmp + "\r\n");
                     }
-                    finally
-                    {
-                        m__G.oCam[0].mFAL.mbGetHistogram = false;
-                    }
-
-                    string strtmp = fileNames[0] + ">> \r\n";
-
-                    for (int i = 0; i < 12; i++)
-                    {
-                        if (m__G.oCam[0].mAzimuthPts[0][i].X == 0) continue;
-                        strtmp += m__G.oCam[0].mAzimuthPts[0][i].X.ToString("F3") + "\t" + m__G.oCam[0].mAzimuthPts[0][i].Y.ToString("F3") + "\t";
-                    }
-                    strtmp += "\r\nContrast\t";
-                    for (int i = 0; i < 5; i++)
-                        strtmp += m__G.oCam[0].mFAL.mEffectiveContrast[i].ToString() + "\t";
-
-                    strtmp += "( > 20 )\tT-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
-
-                    tbVsnLog.Text += strtmp + "\r\n";
                 }
                 // ScaleNOpticalRotation();
             }
