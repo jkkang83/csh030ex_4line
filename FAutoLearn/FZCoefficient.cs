@@ -6683,6 +6683,8 @@ namespace FAutoLearn
 
                     err = 999;
                     err_1 = 999;
+                    errMem = new double[10];
+                    errMemCnt = 0;
 
                     for (itr = 0; itr < 25; itr++)
                     {
@@ -6783,10 +6785,10 @@ namespace FAutoLearn
 
                         if (err > 5 * err_1)    //  오차가 직전 오차보다 오히려 5배이상 커지면 직전을 최종 값으로 선택한다.
                         {
-                            res1st = errMem[(errMemCnt - 1) % 6];
+                            res1st = oldres;
                             break;
                         }
-                        res1st = res1st + (res1st - oldres) / 4;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        //res1st = res1st + (res1st - oldres) / 4;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
                         err_1 = err;
                         oldres = res1st;
                         errMem[errMemCnt] = res1st;
