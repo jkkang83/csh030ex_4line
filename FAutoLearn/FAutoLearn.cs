@@ -11099,7 +11099,7 @@ namespace FAutoLearn
                             continue;
                         }
 
-                    if (aVline_i_k > 35 && aVline[i][k + 1] < aVline_i_k && aVline[i][k - 1] <= aVline_i_k && aVline_i_k < 252 && aVline[i][k - 1] < 252)   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
+                    if (aVline_i_k > 30 && aVline[i][k + 1] < aVline_i_k && aVline[i][k - 1] <= aVline_i_k && aVline_i_k < 252 && aVline[i][k - 1] < 252)   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
                     {
                         if (peakCount == 10)
                             break;
