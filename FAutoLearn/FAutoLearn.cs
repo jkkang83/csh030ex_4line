@@ -11264,6 +11264,41 @@ namespace FAutoLearn
                     {
                         if (peakCount > 4)
                         {
+                            int best = -1, nValid = 0;
+                            for (int s = 0; s + 3 < peakCount; s++)
+                            {
+                                int span = peakIndex[s + 3] - peakIndex[s];
+
+                                if (span <= 14 || span >= 24)   // 마크 전체 길이
+                                {
+                                    continue;
+                                }
+                                int g1 = peakIndex[s + 1] - peakIndex[s];
+                                int g2 = peakIndex[s + 2] - peakIndex[s + 1];
+                                int g3 = peakIndex[s + 3] - peakIndex[s + 2];
+                                int score = Math.Max(g1, Math.Max(g2, g3)) - Math.Min(g1, Math.Min(g2, g3));
+
+                                if (score > 3)      // 간격 균일도 (실측 최대 3)
+                                {
+                                    continue;
+                                }
+
+                                nValid++;
+                                best = s;
+                            }
+
+                            if (nValid > 1)     // 후보가 2개 이상이면 모호하므로 기존 로직으로
+                            {
+                                best = -1;
+                            }
+
+                            if (best >= 0)
+                            {
+                                resVline[si] = new int[3] { xPos, peakIndex[best] + j0, peakIndex[best + 3] + j0 };
+                                foundMark = true;
+                                break;
+                            }
+
                             int peakAvg = 0;
                             for ( int pi = 0; pi<peakCount; pi++)
                             {
