@@ -146,6 +146,8 @@
     </Compile>
     <Compile Include="MyCalculate.cs" />
     <Compile Include="MyDbgHelper.cs" />
+    <Compile Include="IFrameGrabber.cs" />
+    <Compile Include="MatroxFrameGrabber.cs" />
     <Compile Include="MyMatrox.cs" />
     <Compile Include="MyMicroLibrary.cs" />
     <Compile Include="MySimpleGraph.cs" />

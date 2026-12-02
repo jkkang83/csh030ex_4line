@@ -195,6 +195,8 @@
     <Compile Include="Motion\PI_Motion.cs" />
     <Compile Include="Motion\SK_Motion.cs" />
     <Compile Include="MyDbgHelper.cs" />
+    <Compile Include="IFrameGrabber.cs" />
+    <Compile Include="MatroxFrameGrabber.cs" />
     <Compile Include="MyMatrox.cs" />
     <Compile Include="MyMicroLibrary.cs" />
     <Compile Include="MySingleton.cs" />
