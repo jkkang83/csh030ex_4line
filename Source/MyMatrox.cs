@@ -436,6 +436,8 @@ namespace S2System.Vision
 
         public bool ChangeDataFormat(MIL_INT DigNum, string DataFormat)
         {
+            if (IsEuresys)
+                return false;
             if (milDigitizer != MIL.M_NULL)
             {
                 MIL.MdigFree(milDigitizer);
@@ -455,6 +457,105 @@ namespace S2System.Vision
 
             return true;
         }
+        public bool IsEuresys { get; private set; }
+        internal const string EuresysTriggerUnavailable = "Euresys external trigger is unavailable in this build.";
+
+#if EURESYS_GRABLINK_LIVE
+        private readonly object grablinkAcquisitionLock = new object();
+        private GrablinkFrameGrabber grablink;
+        private CancellationTokenSource grablinkLiveCancellation;
+        private Task grablinkLiveTask;
+        internal event Action<string> GrablinkLiveError;
+
+        private byte[] grablinkPreviewPixels;
+        internal byte[] GrablinkPreviewPixels => Volatile.Read(ref grablinkPreviewPixels);
+
+        internal bool InitEuresys(int height, int width, int step)
+        {
+            IsEuresys = true;
+            if (!InitManagedVision(height, width, 0, false, false))
+                return false;
+
+            grablink = new GrablinkFrameGrabber(width, height);
+            frameGrabber = grablink;
+            bInit = true;
+            return true;
+        }
+
+        private void ShowGrablinkFrame(byte[] pixels)
+        {
+            Volatile.Write(ref grablinkPreviewPixels, pixels);
+        }
+
+        private void SaveGrablinkFrame(string filename, byte[] pixels, bool scaled)
+        {
+            if (pixels == null)
+                throw new InvalidOperationException("Grab a frame before saving its image.");
+            using (var source = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, pixels))
+            {
+                if (!scaled)
+                {
+                    source.SaveImage(filename);
+                    return;
+                }
+
+                using (var result = new Mat())
+                {
+                    Cv2.Resize(source, result, new Size(), mModelScale, mModelScale, InterpolationFlags.Area);
+                    result.SaveImage(filename);
+                }
+            }
+        }
+
+        private void GrablinkSingleFrame(int index, bool show)
+        {
+            lock (grablinkAcquisitionLock)
+            {
+                HaltA();
+                frameGrabber.GrabSingleFrame(index);
+                if (show)
+                    ShowGrablinkFrame(grablink.GetFrame(index));
+            }
+        }
+
+        private void StartGrablinkLive()
+        {
+            grablinkLiveCancellation = new CancellationTokenSource();
+            CancellationToken token = grablinkLiveCancellation.Token;
+            var firstFrame = new TaskCompletionSource<bool>();
+            grablinkLiveTask = Task.Run(() =>
+            {
+                try
+                {
+                    grablink.ReceiveFrames(token, pixels =>
+                    {
+                        ShowGrablinkFrame(pixels);
+                        firstFrame.TrySetResult(true);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    if (!firstFrame.TrySetException(ex) && !token.IsCancellationRequested)
+                        GrablinkLiveError?.Invoke(ex.Message);
+                }
+                finally
+                {
+                    firstFrame.TrySetCanceled();
+                }
+            });
+
+            try
+            {
+                firstFrame.Task.GetAwaiter().GetResult();
+            }
+            catch
+            {
+                HaltA();
+                throw;
+            }
+        }
+#endif
+
         public bool Init(int lVROI, int lHROI, int lVROIstep, int nCamIndex, string SystemName, MIL_INT SystemNum, MIL_INT DigNum, string DataFormat = "M_RS170", bool FlipX = false, bool FlipY = false)
         {
             me++;
@@ -691,8 +792,14 @@ namespace S2System.Vision
             }
         }
 
-        //  OFFLINE : Init() 중 MIL 할당을 제외한 나머지 초기화만 동일 순서로 수행 (bInit 은 false 유지)
         public bool InitOffline(int lVROI, int lHROI, int lVROIstep, int nCamIndex, bool FlipX = false, bool FlipY = false)
+        {
+            return InitManagedVision(lVROI, lHROI, nCamIndex, FlipX, FlipY);
+        }
+#endif
+
+#if OFFLINE || EURESYS_GRABLINK_LIVE
+        private bool InitManagedVision(int lVROI, int lHROI, int nCamIndex, bool FlipX, bool FlipY)
         {
             m_nCam = nCamIndex;
             nSizeX = lHROI;
@@ -728,23 +835,46 @@ namespace S2System.Vision
                 return;
 
             mModelScale = scale;
+            if (IsEuresys)
+                return;
             for (int n = 0; n < MAX_TRGGRAB_COUNT; n++)
-                if (milCommonImageResize[n] != MIL.M_NULL) MIL.MbufFree(milCommonImageResize[n]);
+            {
+                if (milCommonImageResize[n] != MIL.M_NULL)
+                {
+                    MIL.MbufFree(milCommonImageResize[n]);
+                    milCommonImageResize[n] = MIL.M_NULL;
+                }
+            }
 
-            for (int n = 0; n < MAX_TRGGRAB_COUNT; n++)
+            for (int n = 0; !IsEuresys && n < MAX_TRGGRAB_COUNT; n++)
                 MIL.MbufAlloc2d(milSystem, (int)(nSizeX * mModelScale), (int)(nSizeY * mModelScale), 8, MIL.M_IMAGE + MIL.M_PROC + MIL.M_NON_PAGED, ref milCommonImageResize[n]);
 
          }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void Free()
         {
-            if (IsLiveA == true)
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                lock (grablinkAcquisitionLock)
+                {
+                    HaltA();
+                    ShowGrablinkFrame(null);
+                    grablink = null;
+                    frameGrabber = null;
+                    bInit = false;
+                }
+                return;
+            }
+#endif
+            if (IsLiveA)
                 HaltA();
 
-            userHookData.milExit = 1;
-
-            // Fire Event
-            MIL.MthrControl(userHookData.milEvent, MIL.M_EVENT_SET, MIL.M_SIGNALED);
+            if (milEvent != MIL.M_NULL)
+            {
+                userHookData.milExit = 1;
+                MIL.MthrControl(userHookData.milEvent, MIL.M_EVENT_SET, MIL.M_SIGNALED);
+            }
 
             if (milThread != MIL.M_NULL)
             {
@@ -752,7 +882,8 @@ namespace S2System.Vision
                 milThread = MIL.M_NULL;
             }
 
-            userHookDataHandle.Free();
+            if (userHookDataHandle.IsAllocated)
+                userHookDataHandle.Free();
 
             if (milEvent != MIL.M_NULL)
             {
@@ -838,6 +969,8 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void SelectWindow(IntPtr wndHandle)
         {
+            if (IsEuresys)
+                return;
 #if OFFLINE
             if (!bInit) return;     //  OFFLINE : MIL 미초기화 상태에서 MIL 호출 방지
 #endif
@@ -856,6 +989,8 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DisplayZoom(double dZoomX, double dZoomY)
         {
+            if (IsEuresys)
+                return;
 #if OFFLINE
             if (!bInit) return;     //  OFFLINE : MIL 미초기화 상태에서 MIL 호출 방지
 #endif
@@ -872,6 +1007,8 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DisplayFit()
         {
+            if (IsEuresys)
+                return;
             MIL.MdispControl(milDisplay, MIL.M_SCALE_DISPLAY, MIL.M_ENABLE);
         }
 
@@ -880,6 +1017,8 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DrawClear()
         {
+            if (IsEuresys)
+                return;
 #if OFFLINE
             if (!bInit) return;     //  OFFLINE : MIL 미초기화 상태에서 MIL 호출 방지
 #endif
@@ -889,6 +1028,8 @@ namespace S2System.Vision
 
         public void DrawCross(double Color)
         {
+            if (IsEuresys)
+                return;
             MIL.MgraColor(MIL.M_DEFAULT, Color);
             MIL.MgraLine(MIL.M_DEFAULT, milOverlayImage, 0, SizeY / 2, SizeX, SizeY / 2);
             MIL.MgraLine(MIL.M_DEFAULT, milOverlayImage, SizeX / 2, 0, SizeX / 2, SizeY);
@@ -899,6 +1040,8 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DrawSetDCalloc()
         {
+            if (IsEuresys)
+                return;
 #if OFFLINE
             if (!bInit) return;     //  OFFLINE : MIL 미초기화 상태에서 MIL 호출 방지 (gr == null 이면 Draw 생략됨)
 #endif
@@ -915,6 +1058,8 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DrawSetDCfree()
         {
+            if (IsEuresys)
+                return;
 #if OFFLINE
             if (!bInit) return;     //  OFFLINE : MIL 미초기화 상태에서 MIL 호출 방지
 #endif
@@ -1190,6 +1335,18 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void LiveA()
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                lock (grablinkAcquisitionLock)
+                {
+                    HaltA();
+                    bLiveA = true;
+                    StartGrablinkLive();
+                }
+                return;
+            }
+#endif
             if (IsLiveA == true)
                 HaltA();
 
@@ -1291,8 +1448,15 @@ namespace S2System.Vision
         public bool mbDrawReference = false;
         public Mat GrabLoadCropImg(int index, bool bDrawReference)
         {
-            frameGrabber.GrabSingleFrame(index);
-            MIL.MbufCopy(milCommonImageGrab[index], milImageDisp);
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+                GrablinkSingleFrame(index, show: true);
+            else
+#endif
+            {
+                frameGrabber.GrabSingleFrame(index);
+                MIL.MbufCopy(milCommonImageGrab[index], milImageDisp);
+            }
             Mat cropImg = MbufToCropMat(index);
 
             //Cv2.ImWrite("D:\\CVImage.bmp", src);
@@ -1318,8 +1482,16 @@ namespace S2System.Vision
         }
         public Mat LoadCropImgFromLive(int index, bool bDrawReference)
         {
-            byte[] buf = new byte[nSizeX * nSizeY];
-            MIL.MbufGet2d(milImageDisp, 0, 0, nSizeX, nSizeY, buf);
+            byte[] buf;
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+                buf = GrablinkPreviewPixels ?? throw new InvalidOperationException("No Grablink preview frame is available.");
+            else
+#endif
+            {
+                buf = new byte[nSizeX * nSizeY];
+                MIL.MbufGet2d(milImageDisp, 0, 0, nSizeX, nSizeY, buf);
+            }
             Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, buf);
             Mat cropImg = CropImage(src);
 
@@ -1744,12 +1916,29 @@ namespace S2System.Vision
 
         public void CopyFromLive(int i=1)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                byte[] pixels = GrablinkPreviewPixels;
+                if (pixels == null)
+                    throw new InvalidOperationException("No Grablink preview frame is available.");
+                grablink.StoreFrame(i, pixels);
+                return;
+            }
+#endif
             MIL.MbufCopy(milImageDisp, milCommonImageGrab[i]);
             MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_DEFAULT);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DispCommonImage(int i=0)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                ShowGrablinkFrame(grablink.GetFrame(i));
+                return;
+            }
+#endif
             MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
         }
 
@@ -1789,6 +1978,13 @@ namespace S2System.Vision
 
         public void SaveCompressedImage(int index, string FullbmpName)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                SaveGrablinkFrame(FullbmpName, grablink.GetFrame(index), scaled: true);
+                return;
+            }
+#endif
             try
             {
                 MIL.MbufExport(FullbmpName, MIL.M_BMP, milCommonImageResize[index]);
@@ -1800,6 +1996,11 @@ namespace S2System.Vision
         }
         public void GrabA(int i=0)
         {
+            if (IsEuresys)
+            {
+                GrabB(i);
+                return;
+            }
             if (IsLiveA == true)
             {
                 HaltA();
@@ -1823,7 +2024,14 @@ namespace S2System.Vision
         }
         public void GrabB(int i = 0, bool autoTest = false)
         {
-            if (IsLiveA == true)
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                GrablinkSingleFrame(i, show: true);
+                return;
+            }
+#endif
+            if (IsLiveA)
             {
                 HaltA();
                 Thread.Sleep(1);
@@ -1847,6 +2055,11 @@ namespace S2System.Vision
         }
         public void GrabC(int i = 0)
         {
+            if (IsEuresys)
+            {
+                GrabB(i);
+                return;
+            }
             if (IsLiveA == true)
             {
                 HaltA();
@@ -1868,6 +2081,14 @@ namespace S2System.Vision
         }
         public void ResizeImgs( int ifrom, int iNum)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                for (int i = ifrom; i < ifrom + iNum; i++)
+                    DispCommonImage(i);
+                return;
+            }
+#endif
             for ( int i=ifrom; i< ifrom+iNum; i++)
             {
                 MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
@@ -1877,14 +2098,33 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void HaltA()
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                lock (grablinkAcquisitionLock)
+                {
+                    bLiveA = false;
+                    if (grablinkLiveCancellation != null)
+                    {
+                        grablinkLiveCancellation.Cancel();
+                        grablinkLiveTask.GetAwaiter().GetResult();
+                        grablinkLiveCancellation.Dispose();
+                        grablinkLiveCancellation = null;
+                        grablinkLiveTask = null;
+                    }
+                }
+                return;
+            }
+#endif
             bLiveA = false;
-
             MIL.MdigHalt(milDigitizer);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         // 0 = Infinite, 1~ Fixed Grab
         public void Grab_Process(int nNumber)
         {
+            if (IsEuresys)
+                throw new NotSupportedException(EuresysTriggerUnavailable);
             if (IsLive == true)
                 Halt_Process();
 
@@ -1899,6 +2139,11 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void Halt_Process()
         {
+            if (IsEuresys)
+            {
+                HaltA();
+                return;
+            }
             bLive = false;
             MIL.MdigProcess(milDigitizer, milImageGrab, MAX_DEFAULT_GRAB_COUNT, MIL.M_STOP, MIL.M_DEFAULT, userHookFuncDelegate, GCHandle.ToIntPtr(userHookDataHandle));
             MIL.MdigControl(milDigitizer, MIL.M_GRAB_ABORT, MIL.M_DEFAULT);
@@ -1906,17 +2151,30 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void GrabA_User(int index)
         {
-            frameGrabber.GrabSingleFrame(index);
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+                GrablinkSingleFrame(index, show: false);
+            else
+#endif
+                frameGrabber.GrabSingleFrame(index);
             SupremeTimer.QueryPerformanceCounter(ref GrabT1[index]);
         }
         public void GrabB_User(int index)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                GrablinkSingleFrame(index, show: false);
+                return;
+            }
+#endif
             MIL.MdigGrab(milDigitizer, milCommonImageGrab[index]);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void GrabA_UserWait()
         {
-            MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
+            if (!IsEuresys)
+                MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         //------------------------------------------------------------------------------------------------------------------------------------------------c
@@ -1978,7 +2236,7 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void ShowBalancingImage()
         {
-            MIL.MbufGet2d(milCommonImageGrab[0], 0, 0, nSizeX, nSizeY, p_Value[0]);
+            frameGrabber.CopyFrame(0, nSizeX, nSizeY, p_Value[0]);
             int edgeBin = p_Value[0][nSizeX / 4 - 1 + (nSizeY / 4) * 3 * nSizeX];
             for ( int x = 0; x< nSizeX;x++ )
             {
@@ -1988,6 +2246,16 @@ namespace S2System.Vision
                         p_Value[0][x + y * nSizeX] = 255;
                 }
             }
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                var pixels = (byte[])p_Value[0].Clone();
+                grablink.StoreFrame(0, pixels);
+                ShowGrablinkFrame(pixels);
+                SaveGrablinkFrame(@"C:\CSHTest\Result\RawData\Image\Balancing.bmp", pixels, scaled: false);
+                return;
+            }
+#endif
             MIL.MbufPut2d(milCommonImageGrab[0], 0, 0, nSizeX, nSizeY, p_Value[0]);
             MIL.MbufCopy(milCommonImageGrab[0], milImageDisp);
             string FullbmpName = "C:\\CSHTest\\Result\\RawData\\Image\\Balancing.bmp"; 
@@ -1996,6 +2264,13 @@ namespace S2System.Vision
         }
         public void SaveImageBuf(string strFileName, int index = 1)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                SaveGrablinkFrame(strFileName, index < 0 ? GrablinkPreviewPixels : grablink.GetFrame(index), scaled: false);
+                return;
+            }
+#endif
             if (index>=0)
                 MIL.MbufExport(strFileName, MIL.M_BMP, milCommonImageGrab[index]);
             //MIL.MbufSave(strFileName, milCommonImageGrab[index]);
@@ -2012,6 +2287,13 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void BufCopy2Disp_TRG(int nIndex)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                DispCommonImage(nIndex);
+                return;
+            }
+#endif
             //MIL.MbufCopy(OISXImageData[nIndex], milImageDisp);
             MIL.MbufCopy(milCommonImageGrab[nIndex], milImageDisp);
         }
@@ -2030,6 +2312,13 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void BufCopy2Disp_OISX(int nIndex)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                DispCommonImage(nIndex);
+                return;
+            }
+#endif
             MIL.MbufCopy(milCommonImageGrab[nIndex], milImageDisp);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2038,6 +2327,13 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void ClearDisp()
         {
+#if EURESYS_GRABLINK_LIVE
+            if (IsEuresys)
+            {
+                ShowGrablinkFrame(null);
+                return;
+            }
+#endif
             MIL.MbufClear(milImageDisp, 64);  //  여기 정상
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2539,6 +2835,9 @@ namespace S2System.Vision
         Mat[] scaledImg = new Mat[30];
         public void ResizeGrab(int i)
         {
+            // Grablink resizes on demand when exporting a frame.
+            if (IsEuresys)
+                return;
             MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_AVERAGE);
         }
         //public bool FineCOG(int index, int iBuf, bool IsShowBox = false, bool need6D = true)
@@ -3223,6 +3522,8 @@ namespace S2System.Vision
 
         public bool Process_VisionGrab(int testItem, int GrabCount, ref int grabbedcount)
         {
+            if (IsEuresys)
+                throw new NotSupportedException(EuresysTriggerUnavailable);
             if (!Process_VisionGrabWait())
             {
                 return false;
@@ -3508,6 +3809,8 @@ namespace S2System.Vision
 
         public long ExternalTriggerOrgTmp(ref double fperSec, ref int frameCount)
         {
+            if (IsEuresys)
+                throw new NotSupportedException(EuresysTriggerUnavailable);
             mTriggerDateTime = DateTime.Now;
 
             mTriggerGrabFinish = true;
@@ -3540,6 +3843,8 @@ namespace S2System.Vision
 
         public long ExternalTriggerOrg(ref double fperSec, ref int frameCount)
         {
+            if (IsEuresys)
+                throw new NotSupportedException(EuresysTriggerUnavailable);
             //mMatroxMsg = "Target Frame Count to Grab = " + mTargetTriggerCount.ToString() + "\r\n";
 
             mGrabTiming = new long[10000];

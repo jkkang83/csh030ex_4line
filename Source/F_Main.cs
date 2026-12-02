@@ -236,6 +236,14 @@ namespace CSH030Ex
                 UIControltmr.Elapsed += UIControltmr_Elapsed;
 
 
+                if (Program.UseEuresysGrabber)
+                {
+                    Splasher.Show();
+                    Splasher.Status = "Euresys Grablink Duo selected";
+                    mImageGrabberType = Global.EuresysGrabberType;
+                    return;
+                }
+
                 List<string> lDeviceList = GetPnPDeviceInfo("%Matrox%").Select(x => x.Name).ToList();
                 string[] lDeviceStr = lDeviceList.ToArray();
                 string lDeviceAll = "";
@@ -449,6 +457,8 @@ namespace CSH030Ex
 
                 m__G.CloseVision();
 
+                if (m_form == null)
+                    return;
                 for (int i = 0; i < (int)Page.NUM_OF_PAGE; i++)
                 {
                     if (m_form[i] != null)
@@ -600,7 +610,11 @@ namespace CSH030Ex
                 //bool IsSwap = true;// CheckCameraSwap();
                 Splasher.Status = "Initializing Vision";
                 if (!m__G.Initial_Vision(mImageGrabberType))
+                {
                     Splasher.Status = m__G.oCam[0].mMatroxMsg;
+                    if (Program.UseEuresysGrabber)
+                        throw new InvalidOperationException(m__G.oCam[0].mMatroxMsg);
+                }
 
                 // Form 배열에 담기 For Loop 돌리기 위해
                 m_form = new Form[(int)Page.NUM_OF_PAGE];
@@ -819,7 +833,14 @@ namespace CSH030Ex
             }
             catch (Exception ex)
             {
-                //MessageBox.Show(ex.ToString());
+                if (Program.UseEuresysGrabber)
+                {
+                    Splasher.Close();
+                    MessageBox.Show(this, ex.Message, "Vision initialization", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    m__G.CloseVision();
+                    BeginInvoke(new Action(() => Close()));
+                    return;
+                }
                 Splasher.Status = "Unknown Error occurs.";
                 //Thread.Sleep(400);
             }

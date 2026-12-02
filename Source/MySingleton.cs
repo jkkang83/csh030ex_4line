@@ -1164,6 +1164,8 @@ namespace CSH030Ex
         //-------------------------------------------------------------------------------------------------------------
         public string mDcfFilePathC = "";
         public string mDcfFilePathT = "";
+        internal const int EuresysGrabberType = 3;
+
         public bool Initial_Vision(int grabberType, bool IsSwap = false)
         {
             oCam[0] = new VisionCamera(1.0);
@@ -1190,6 +1192,13 @@ namespace CSH030Ex
             //  OFFLINE : MIL 보드/라이선스가 없으므로 MIL 할당 없이 초기화
             res = oCam[0].InitOffline(mVROI[0], mHROI, mVROIstep, 0);
 #else
+#if EURESYS_GRABLINK_LIVE
+            if (grabberType == EuresysGrabberType)
+            {
+                res = oCam[0].InitEuresys(mVROI[0], mHROI, mVROIstep);
+            }
+            else
+#endif
             if (!IsSwap)
             {
                 res = oCam[0].Init(mVROI[0], mHROI, mVROIstep, 0, lSystemName, 0, 0, mDcfFilePathT);

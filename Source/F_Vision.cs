@@ -588,7 +588,7 @@ namespace CSH030Ex
             try
             {
                 m__G = Global.GetInstance();
-                cbContinuosMode.Enabled = true;
+                cbContinuosMode.Enabled = !Program.UseEuresysGrabber;
                 //string which = "true";
                 //int i = 0;
 
@@ -669,6 +669,8 @@ namespace CSH030Ex
             catch (Exception ex)
             {
                 MessageBox.Show(ex.ToString());
+                if (Program.UseEuresysGrabber)
+                    return;
             }
             radioButton10Step.Checked = true;
             cbLiveWithMarks.Checked = false;
@@ -765,6 +767,18 @@ namespace CSH030Ex
         public string camID0 = "";
         public string camID1 = "";
         public bool mHybridStageAvailable = true;
+        private void SelectCameraPreview()
+        {
+#if EURESYS_GRABLINK_LIVE
+            if (Program.UseEuresysGrabber)
+            {
+                AttachGrablinkVisionPreview();
+                return;
+            }
+#endif
+            m__G.oCam[0].SelectWindow(panelCam0.Handle);
+        }
+
         public void InitBaslerCam()
         {
             //string which = "true";
@@ -792,6 +806,8 @@ namespace CSH030Ex
 
                 if (!File.Exists(m__G.m_RootDirectory + "\\DoNotTouch\\CameraID.txt"))
                 {
+                    if (Program.UseEuresysGrabber)
+                        throw new FileNotFoundException("CameraID.txt is missing.");
                     MessageBox.Show("Camera ID not exists.");
                     return;
                 }
@@ -831,6 +847,8 @@ namespace CSH030Ex
                 }
                 if (camID0 == "")
                 {
+                    if (Program.UseEuresysGrabber)
+                        throw new InvalidOperationException("Basler camera could not be opened. Check CameraID.txt and the pylon Camera Link configuration.");
                     MessageBox.Show("Camera ID is not found. Check Camera ID and Restart Application.");
                     return;
                 }
@@ -862,7 +880,15 @@ namespace CSH030Ex
                 m__G.SetTesterID(camID0);
                 ReadOrgROI(camCount);
 
-                BaslerCam[0].Parameters[PLCamera.TriggerMode].SetValue("On");
+                if (Program.UseEuresysGrabber)
+                {
+                    ConfigureGrablinkCamera();
+                    cbContinuosMode.Checked = true;
+                }
+                else
+                {
+                    BaslerCam[0].Parameters[PLCamera.TriggerMode].SetValue("On");
+                }
 
                 //BaslerCam[1] = null;
                 m__G.mCamCount = 1;
@@ -891,13 +917,13 @@ namespace CSH030Ex
                 if (InvokeRequired)
                     BeginInvoke((MethodInvoker)delegate
                     {
-                        m__G.oCam[0].SelectWindow(panelCam0.Handle);
+                        SelectCameraPreview();
                         //panelCam0.Size = new Size((int)(mHROI*1.833), 627);
                         //panelCam0.Location = new Point(1940 - (int)(mHROI * 1.833), 4);
                     });
                 else
                 {
-                    m__G.oCam[0].SelectWindow(panelCam0.Handle);
+                    SelectCameraPreview();
                     //panelCam0.Size = new Size((int)(mHROI * 1.833), 627);
                     //panelCam0.Location = new Point(1940 - (int)(mHROI * 1.833), 4);
                 }
@@ -906,7 +932,7 @@ namespace CSH030Ex
 
                 BaslerCam[0].Parameters[PLCamera.ClTapGeometry].SetValue("Geometry1X10_1Y");
 
-                if(m__G.m_bReverseCamera == false)
+                if (!Program.UseEuresysGrabber && !m__G.m_bReverseCamera)
                 {
                     BaslerCam[0].Parameters[PLCamera.ReverseX].SetValue(true);
                     BaslerCam[0].Parameters[PLCamera.ReverseY].SetValue(false);
@@ -919,6 +945,13 @@ namespace CSH030Ex
                 
                 BaslerCam[0].Parameters[PLCamera.GainRaw].SetValue(v_OrgGain[0]);
                 BaslerCam[0].Parameters[PLCamera.GammaEnable].SetValue(true);
+#if EURESYS_GRABLINK_LIVE
+                if (Program.UseEuresysGrabber)
+                {
+                    BaslerCam[0].Parameters[PLCamera.GammaSelector].SetValue("User");
+                    m__G.oCam[0].GrablinkLiveError += ShowGrablinkLiveError;
+                }
+#endif
 #endif
 
                 m__G.oCam[0].SetBlobAreaMinMax(m_BlobAreaMin, m_BlobAreaMax);
@@ -938,11 +971,11 @@ namespace CSH030Ex
                         btnLEDDOWN.Enabled = true;
                         btnLEDUP.Enabled = true;
                         btnHalt2.Enabled = true;
-                        button11.Enabled = true;
+                        button11.Enabled = !Program.UseEuresysGrabber;
 
                         radioButton10Step.Checked = true;
                         rb1step.Checked = true;
-                        cbContinuosMode.Enabled = true;
+                        cbContinuosMode.Enabled = !Program.UseEuresysGrabber;
                     });
             }
             TransferModelFileList();
@@ -1233,7 +1266,14 @@ namespace CSH030Ex
             //cbContinuosMode.Checked = true;
             //Thread.Sleep(200);
 
-            StartLive();
+            try
+            {
+                StartLive();
+            }
+            catch (Exception ex) when (Program.UseEuresysGrabber)
+            {
+                ShowGrablinkLiveError(ex.Message);
+            }
 
             //m__G.oCam[1].DrawDC_Circle(Brushes.Red, 200);    // DrawCircle khkim_170920
             //Imae Crop === 
@@ -1245,8 +1285,33 @@ namespace CSH030Ex
 
         }
 
+        private void ShowGrablinkLiveError(string message)
+        {
+            if (IsDisposed || Disposing || !IsHandleCreated)
+                return;
+            if (InvokeRequired)
+            {
+                try
+                {
+                    BeginInvoke(new Action(() => ShowGrablinkLiveError(message)));
+                }
+                catch (InvalidOperationException) when (!IsHandleCreated || IsDisposed || Disposing)
+                {
+                    // The application closed before the receive failure could be displayed.
+                }
+                return;
+            }
+
+            GrabHalt();
+            tbVsnLog.AppendText("Grablink Live: " + message + Environment.NewLine);
+            MessageBox.Show(this, message, "Grablink Live", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
         public void StartLive()
         {
+            if (Program.UseEuresysGrabber && !mLoaded)
+                throw new InvalidOperationException("Initialize the Basler camera before starting Grablink Live.");
+
             if(BaslerCam[0].Parameters[PLCamera.TriggerMode].GetValue() == "On") CameraReset(2, true);
             if (cbContinuosMode.InvokeRequired)
             {
@@ -1783,6 +1848,10 @@ namespace CSH030Ex
             int top = fovU;
             int left = fovL;
 
+            if (Program.UseEuresysGrabber &&
+                (width != m__G.oCam[Cam].SizeX || height != m__G.oCam[Cam].SizeY))
+                throw new InvalidOperationException($"Basler AOI {width}×{height} does not match the configured Grablink image {m__G.oCam[Cam].SizeX}×{m__G.oCam[Cam].SizeY}.");
+
             if (width + left > 2040)
                 left = 2040 - width;
             if (height + fovU > 1079)
@@ -1800,6 +1869,8 @@ namespace CSH030Ex
         }
         public void ChangeROIHeight(int Cam, int newHeight)
         {
+            if (Program.UseEuresysGrabber && newHeight != m__G.oCam[Cam].SizeY)
+                throw new InvalidOperationException($"Grablink requires the configured image height {m__G.oCam[Cam].SizeY}.");
             long oldOffsetY = BaslerCam[Cam].Parameters[PLCamera.OffsetY].GetValue();           // 사이즈 width 조절
             if (oldOffsetY + newHeight >= 1080)
                 oldOffsetY -= (oldOffsetY + newHeight - 1080);
@@ -2158,18 +2229,23 @@ namespace CSH030Ex
 
         public void ReadOrgROI(int camCount = 2)
         {
-            string filename = m__G.m_RootDirectory + "\\DoNotTouch\\LastOrgROI" + camID0 + ".txt";
+            string filename = Path.Combine(m__G.m_RootDirectory, "DoNotTouch", "LastOrgROI" + camID0 + ".txt");
+            ReadOrgROIFile(filename, camCount);
+        }
+
+        private void ReadOrgROIFile(string filename, int camCount)
+        {
             if (!File.Exists(filename)) return;
-            StreamReader sr = new StreamReader(filename);
-            int tmp = 0;
-            for (int i = 0; i < camCount; i++)
+            using (var reader = new StreamReader(filename))
             {
-                v_OrgROIH_min[i] = Convert.ToInt32(sr.ReadLine());
-                tmp = Convert.ToInt32(sr.ReadLine());
-                v_OrgROIV_min[i] = Convert.ToInt32(sr.ReadLine());
-                tmp = Convert.ToInt32(sr.ReadLine());
+                for (int i = 0; i < camCount; i++)
+                {
+                    v_OrgROIH_min[i] = Convert.ToInt32(reader.ReadLine());
+                    Convert.ToInt32(reader.ReadLine());
+                    v_OrgROIV_min[i] = Convert.ToInt32(reader.ReadLine());
+                    Convert.ToInt32(reader.ReadLine());
+                }
             }
-            sr.Close();
         }
         //public void SaveZeroGap(int camCount = 2)
         //{
@@ -6235,6 +6311,11 @@ namespace CSH030Ex
         }
         private void button11_Click(object sender, EventArgs e)
         {
+            if (Program.UseEuresysGrabber)
+            {
+                tbVsnLog.AppendText("Grablink batch capture is unavailable in this build." + Environment.NewLine);
+                return;
+            }
             m__G.oCam[0].HaltA();
             m__G.mDoingStatus = "Checking Vision";
 
@@ -6312,6 +6393,11 @@ namespace CSH030Ex
 
         public void btnTriggerGrab()
         {
+            if (Program.UseEuresysGrabber)
+            {
+                m__G.fManage.AddViewLog(VisionCamera.EuresysTriggerUnavailable + Environment.NewLine);
+                return;
+            }
             m__G.mbSuddenStop[0] = true;        //  왜 ?
             //MessageBox.Show("m__G.mbSuddenStop[0] = true in btnTriggerGrab()");
             int lgrabbedFrame = 0;
@@ -6750,6 +6836,8 @@ namespace CSH030Ex
 
         private void cbContinuosMode_CheckedChanged(object sender, EventArgs e)
         {
+            if (Program.UseEuresysGrabber)
+                return;
             m__G.oCam[0].HaltA();
 
             btnLive2.Enabled = false;
@@ -6782,8 +6870,32 @@ namespace CSH030Ex
             long memoryUsed = currentProc.PrivateMemorySize64;
             tbVsnLog.Text += "Memory\t" + (memoryUsed / 1000000.0).ToString("F3") + "\tMB is used by the Application\r\n";
         }
+        private void ConfigureGrablinkCamera()
+        {
+            var parameters = BaslerCam[0].Parameters;
+            parameters[PLCamera.TriggerSelector].SetValue("AcquisitionStart");
+            parameters[PLCamera.TriggerMode].SetValue("Off");
+            parameters[PLCamera.TriggerSelector].SetValue("FrameStart");
+            parameters[PLCamera.TriggerMode].SetValue("Off");
+            parameters[PLCamera.PixelFormat].SetValue("Mono8");
+            parameters[PLCamera.ClTapGeometry].SetValue("Geometry1X10_1Y");
+        }
+
         public void CameraReset(int grabgerType = 1, bool IsContinuous = true)
         {
+            if (Program.UseEuresysGrabber)
+            {
+                if (!IsContinuous)
+                {
+                    m__G.fManage.AddViewLog(VisionCamera.EuresysTriggerUnavailable + Environment.NewLine);
+                    return;
+                }
+
+                m__G.oCam[0].HaltA();
+                ConfigureGrablinkCamera();
+                return;
+            }
+
             String[] strFileName = new string[2] { "", "" };
             //if (m__G.oCam[0].IsInit == true)
             //    m__G.oCam[0].Free();
@@ -9517,13 +9629,25 @@ namespace CSH030Ex
         }
         private void Grab_Initial_Click(object sender, EventArgs e)
         {
-            GrabInitalMark();
-
-            //FindCarrierToDummyShift();
+            try
+            {
+                if (Program.UseEuresysGrabber && !mLoaded)
+                    throw new InvalidOperationException("Initialize the Basler camera before grabbing a frame.");
+                GrabInitalMark();
+            }
+            catch (Exception ex) when (Program.UseEuresysGrabber)
+            {
+                GrabHalt();
+                tbVsnLog.AppendText("Grab Initial Mark: " + ex.Message + Environment.NewLine);
+                MessageBox.Show(this, ex.Message, "Grab Initial Mark", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void button9_Click_1(object sender, EventArgs e)
         {
+            if (Program.UseEuresysGrabber)
+                GrabHalt();
+
             int camCount = 2;
 
 
@@ -9544,7 +9668,10 @@ namespace CSH030Ex
             }
             ReadOrgROI(camCount);
 
-            BaslerCam[0].Parameters[PLCamera.TriggerMode].SetValue("On");
+            if (Program.UseEuresysGrabber)
+                ConfigureGrablinkCamera();
+            else
+                BaslerCam[0].Parameters[PLCamera.TriggerMode].SetValue("On");
 
             m__G.mCamCount = 1;
 
@@ -9560,10 +9687,10 @@ namespace CSH030Ex
             if (InvokeRequired)
                 BeginInvoke((MethodInvoker)delegate
                 {
-                    m__G.oCam[0].SelectWindow(panelCam0.Handle);
+                    SelectCameraPreview();
                 });
             else
-                m__G.oCam[0].SelectWindow(panelCam0.Handle);
+                SelectCameraPreview();
 
             m__G.oCam[0].DisplayZoom(ZoomFactor, ZoomFactor);
 
@@ -9585,7 +9712,7 @@ namespace CSH030Ex
             SetRawGainNGamma(m__G.sRecipe.iRawGain, m__G.sRecipe.iGamma);
             SetEdgeBand(m__G.sRecipe.iEdgeBand);
 
-            cbContinuosMode.Enabled = true;
+            cbContinuosMode.Enabled = !Program.UseEuresysGrabber;
 
         }
         public void ReadSerialPort()
@@ -20802,6 +20929,11 @@ namespace CSH030Ex
 
         private void btnRepeatTriggerGrab_Click(object sender, EventArgs e)
         {
+            if (Program.UseEuresysGrabber)
+            {
+                tbVsnLog.AppendText("Grablink batch capture is unavailable in this build." + Environment.NewLine);
+                return;
+            }
             if (!cbContinuosMode.Checked)
             {
                 tbVsnLog.Text += "Need to Check Continuos Mode.";

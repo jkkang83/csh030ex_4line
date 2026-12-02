@@ -10,6 +10,35 @@ namespace CSH030Ex
 {
     static class Program
     {
+        internal static bool UseEuresysGrabber { get; private set; }
+
+#if !OFFLINE
+        private static bool LoadVisionGrabber()
+        {
+            string path = Path.Combine(@"C:\CSHTest", "DoNotTouch", "VisionGrabber.txt");
+            try
+            {
+                string board = File.Exists(path) ? File.ReadAllText(path).Trim() : "Matrox";
+                if (string.Equals(board, "Matrox", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                if (!string.Equals(board, "Euresys", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("VisionGrabber.txt must contain Matrox or Euresys.");
+
+#if EURESYS_GRABLINK_LIVE
+                UseEuresysGrabber = true;
+                return true;
+#else
+                throw new InvalidOperationException("Euresys requires a build with the Euresys x64 SDK.");
+#endif
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                MessageBox.Show(path + Environment.NewLine + ex.Message, "Vision grabber", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+        }
+#endif
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
@@ -84,7 +113,13 @@ namespace CSH030Ex
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                //Splasher.Show();
+#if !OFFLINE
+                if (!LoadVisionGrabber())
+                {
+                    mutex.ReleaseMutex();
+                    return;
+                }
+#endif
                 Application.Run(new F_Main());
                 //Splasher.Close();
 

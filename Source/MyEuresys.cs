@@ -103,6 +103,12 @@ namespace S2System.Vision
 
         private byte[] ReadPixels(EGenTL genTL, ScopedBuffer buffer)
         {
+            return ReadMono8Pixels(genTL, buffer, frameWidth, frameHeight, "Playlink");
+        }
+
+        internal static byte[] ReadMono8Pixels(EGenTL genTL, ScopedBuffer buffer,
+            int frameWidth, int frameHeight, string source)
+        {
             ulong width = buffer.GetInfo<ulong>(BUFFER_INFO_CMD.BUFFER_INFO_WIDTH);
             ulong height = buffer.GetInfo<ulong>(BUFFER_INFO_CMD.BUFFER_INFO_DELIVERED_IMAGEHEIGHT);
             ulong pixelFormat = buffer.GetInfo<ulong>(BUFFER_INFO_CMD.BUFFER_INFO_PIXELFORMAT);
@@ -114,7 +120,7 @@ namespace S2System.Vision
             }
 
             if (buffer.GetInfo<bool>(BUFFER_INFO_CMD.BUFFER_INFO_IS_INCOMPLETE))
-                throw new InvalidDataException("Playlink delivered an incomplete frame.");
+                throw new InvalidDataException($"{source} delivered an incomplete frame.");
 
             int pitch = checked(frameWidth + (int)buffer.GetInfo<ulong>(BUFFER_INFO_CMD.BUFFER_INFO_XPADDING));
             int offset = checked((int)buffer.GetInfo<ulong>(BUFFER_INFO_CMD.BUFFER_INFO_IMAGEOFFSET));
@@ -123,7 +129,7 @@ namespace S2System.Vision
             ulong capacity = buffer.GetInfo<ulong>(BUFFER_INFO_CMD.BUFFER_INFO_SIZE);
             IntPtr address = buffer.GetInfo<IntPtr>(BUFFER_INFO_CMD.BUFFER_INFO_BASE);
             if (address == IntPtr.Zero || (ulong)imageEnd > Math.Min(dataSize, capacity))
-                throw new InvalidDataException("Playlink returned an invalid image buffer.");
+                throw new InvalidDataException($"{source} returned an invalid image buffer.");
 
             var packedPixels = new byte[checked(frameWidth * frameHeight)];
             for (int row = 0; row < frameHeight; row++)

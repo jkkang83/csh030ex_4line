@@ -250,6 +250,8 @@ namespace CSH030Ex
 
                     break;
                 case "R_S": //Request Inspection
+                    if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable, replyToHost: true))
+                        break;
                             //Thread.Sleep(10);
                     m__G.mDoingStatus = "Triggered Measure";
                     lfrmCnt = int.Parse(arry[1]);
@@ -275,6 +277,8 @@ namespace CSH030Ex
 
                     break;
                 case "R_C": //Request Continuous Inspection
+                    if (RejectGrablinkInspection(GrablinkBatchUnavailable, replyToHost: true))
+                        break;
                     Thread.Sleep(1);
                     frmCnt = int.Parse(arry[1]);
                     if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("[{0}] - R_C Recieve, trg :{1}\r\n", RunNum++, frmCnt));
@@ -1243,8 +1247,23 @@ namespace CSH030Ex
             axis.MajorGrid.Interval = 0;
             axis.LabelStyle.Format = gridInterval >= 1 ? "0" : gridInterval >= 0.2 ? "0.0" : "0.00";
         }
+        private const string GrablinkBatchUnavailable = "Euresys continuous batch inspection is unavailable in this build.";
+
+        private bool RejectGrablinkInspection(string message, bool replyToHost = false)
+        {
+            if (!Program.UseEuresysGrabber)
+                return false;
+
+            AddViewLog(message + Environment.NewLine);
+            if (replyToHost)
+                Network.SendData(mA_E_buffs);
+            return true;
+        }
+
         public void RepeatStartTest(int frmCnt = 0)
         {
+            if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable))
+                return;
             if (btnStartTriggeredGrab.Enabled == false)
                 return;
 
@@ -1885,6 +1904,8 @@ namespace CSH030Ex
         bool mbStartTriggerTest = false;
         public void StartTriggerTestWrapper(int frmCnt = 0)
         {
+            if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable))
+                return;
             //if (mbStartTriggerTest)
             //{
             //    SuddenStop();
@@ -1929,6 +1950,8 @@ namespace CSH030Ex
         }
         public void StartTriggerTestNew()
         {
+            if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable))
+                return;
             mbStartTriggerTest = true;
             long triggeredTime = 0;
 
@@ -2697,6 +2720,8 @@ namespace CSH030Ex
         }
         public void StartTriggerTest(int frmCnt = 0)
         {
+            if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable))
+                return;
             mbStartTriggerTest = true;
             long triggeredTime = 0;
 
@@ -3231,6 +3256,8 @@ namespace CSH030Ex
 
         public void StartContinuousTest(int frmCnt = 1)
         {
+            if (RejectGrablinkInspection(GrablinkBatchUnavailable))
+                return;
             Stopwatch sw = new Stopwatch();
             sw.Restart(); sw.Start();
             if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("StartContinuousTest \r\n"));
