@@ -11565,9 +11565,23 @@ namespace FAutoLearn
                                     minPeak = 9999;
                                 }
                             }
-                            if (peakCount > 3 && aVline_i_k < lastPeak / 3)
-                                ;
-                            else
+                            //  4개 이상 찾은 뒤에는 평균 피크의 절반 이상인 피크만 추가한다. (마크 아래 배경 노이즈 배제)
+                            bool isValidPeak = true;
+                            if (peakCount > 3)
+                            {
+                                int peakAvg = 0;
+                                for (int pi = 0; pi < peakCount; pi++)
+                                {
+                                    peakAvg += peakEach[pi];
+                                }
+                                peakAvg /= peakCount;
+
+                                if (aVline_i_k < peakAvg / 2)
+                                {
+                                    isValidPeak = false;
+                                }
+                            }
+                            if (isValidPeak)
                             {
                                 peakIndex[peakCount] = k;
                                 peakEach[peakCount] = aVline_i_k;
@@ -11575,7 +11589,9 @@ namespace FAutoLearn
                                 peakCount++;
                                 afterValley = false;
                                 if ((minPeak > lastPeak) || peakCount == 1)
+                                {
                                     minPeak = lastPeak;
+                                }
                             }
                         }
                     }
