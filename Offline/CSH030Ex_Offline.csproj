@@ -100,53 +100,189 @@
     <!-- Offline 전용 -->
     <Compile Include="OfflineMode.cs" />
     <!-- 이하 ..\Source\CSH030Ex.csproj 와 동일 (링크) -->
-    <Compile Include="..\Source\F_VisionPassForm.cs"><Link>F_VisionPassForm.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\F_VisionPassForm.Designer.cs"><Link>F_VisionPassForm.Designer.cs</Link><DependentUpon>F_VisionPassForm.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\Form1.cs"><Link>Form1.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\Form1.Designer.cs"><Link>Form1.Designer.cs</Link><DependentUpon>Form1.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\Form2.cs"><Link>Form2.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\Form2.Designer.cs"><Link>Form2.Designer.cs</Link><DependentUpon>Form2.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\Form3.cs"><Link>Form3.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\Form3.Designer.cs"><Link>Form3.Designer.cs</Link><DependentUpon>Form3.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\F_Main.cs"><Link>F_Main.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\F_Main.Designer.cs"><Link>F_Main.Designer.cs</Link><DependentUpon>F_Main.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\F_Manage.cs"><Link>F_Manage.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\F_Manage.Designer.cs"><Link>F_Manage.Designer.cs</Link><DependentUpon>F_Manage.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\F_Graph.cs"><Link>F_Graph.cs</Link></Compile>
-    <Compile Include="..\Source\F_Vision.cs"><Link>F_Vision.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\F_Vision.Designer.cs"><Link>F_Vision.Designer.cs</Link><DependentUpon>F_Vision.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\F_SubMarkView.cs"><Link>F_SubMarkView.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\Motion\AxisStatus.cs"><Link>Motion\AxisStatus.cs</Link></Compile>
-    <Compile Include="..\Source\Motion\F_Motion_SK_PI.cs"><Link>Motion\F_Motion_SK_PI.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\Motion\F_Motion_SK_PI.Designer.cs"><Link>Motion\F_Motion_SK_PI.Designer.cs</Link><DependentUpon>F_Motion_SK_PI.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\Motion\PI_GCS2.cs"><Link>Motion\PI_GCS2.cs</Link></Compile>
-    <Compile Include="..\Source\Motion\PI_Motion.cs"><Link>Motion\PI_Motion.cs</Link></Compile>
-    <Compile Include="..\Source\Motion\SK_Motion.cs"><Link>Motion\SK_Motion.cs</Link></Compile>
-    <Compile Include="..\Source\MyDbgHelper.cs"><Link>MyDbgHelper.cs</Link></Compile>
-    <Compile Include="..\Source\MyMatrox.cs"><Link>MyMatrox.cs</Link></Compile>
-    <Compile Include="..\Source\MyMicroLibrary.cs"><Link>MyMicroLibrary.cs</Link></Compile>
-    <Compile Include="..\Source\MySingleton.cs"><Link>MySingleton.cs</Link></Compile>
-    <Compile Include="..\Source\NETWORK.cs"><Link>NETWORK.cs</Link></Compile>
-    <Compile Include="..\Source\Program.cs"><Link>Program.cs</Link></Compile>
-    <Compile Include="..\Source\Properties\AssemblyInfo.cs"><Link>Properties\AssemblyInfo.cs</Link></Compile>
-    <Compile Include="..\Source\SocketInterface.cs"><Link>SocketInterface.cs</Link></Compile>
-    <Compile Include="..\Source\Splasher.cs"><Link>Splasher.cs</Link></Compile>
-    <Compile Include="..\Source\TestItemOnOff.cs"><Link>TestItemOnOff.cs</Link><SubType>Form</SubType></Compile>
-    <Compile Include="..\Source\TestItemOnOff.Designer.cs"><Link>TestItemOnOff.Designer.cs</Link><DependentUpon>TestItemOnOff.cs</DependentUpon></Compile>
-    <Compile Include="..\Source\Properties\Resources.Designer.cs"><Link>Properties\Resources.Designer.cs</Link><AutoGen>True</AutoGen><DependentUpon>Resources.resx</DependentUpon><DesignTime>True</DesignTime></Compile>
-    <Compile Include="..\Source\Properties\Settings.Designer.cs"><Link>Properties\Settings.Designer.cs</Link><AutoGen>True</AutoGen><DependentUpon>Settings.settings</DependentUpon><DesignTimeSharedInput>True</DesignTimeSharedInput></Compile>
-    <EmbeddedResource Include="..\Source\F_VisionPassForm.resx"><Link>F_VisionPassForm.resx</Link><DependentUpon>F_VisionPassForm.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\Form1.resx"><Link>Form1.resx</Link><DependentUpon>Form1.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\Form2.resx"><Link>Form2.resx</Link><DependentUpon>Form2.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\Form3.resx"><Link>Form3.resx</Link><DependentUpon>Form3.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\F_Main.resx"><Link>F_Main.resx</Link><DependentUpon>F_Main.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\F_Manage.resx"><Link>F_Manage.resx</Link><DependentUpon>F_Manage.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\F_Vision.resx"><Link>F_Vision.resx</Link><DependentUpon>F_Vision.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\Motion\F_Motion_SK_PI.resx"><Link>Motion\F_Motion_SK_PI.resx</Link><DependentUpon>F_Motion_SK_PI.cs</DependentUpon></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\Properties\Resources.resx"><Link>Properties\Resources.resx</Link></EmbeddedResource>
-    <EmbeddedResource Include="..\Source\TestItemOnOff.resx"><Link>TestItemOnOff.resx</Link><DependentUpon>TestItemOnOff.cs</DependentUpon></EmbeddedResource>
-    <None Include="..\Source\App.config"><Link>App.config</Link></None>
-    <None Include="..\Source\Resources\Alert.wav"><Link>Resources\Alert.wav</Link><CopyToOutputDirectory>Always</CopyToOutputDirectory></None>
+    <Compile Include="..\Source\F_VisionPassForm.cs">
+      <Link>F_VisionPassForm.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\F_VisionPassForm.Designer.cs">
+      <Link>F_VisionPassForm.Designer.cs</Link>
+      <DependentUpon>F_VisionPassForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\Form1.cs">
+      <Link>Form1.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\Form1.Designer.cs">
+      <Link>Form1.Designer.cs</Link>
+      <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\Form2.cs">
+      <Link>Form2.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\Form2.Designer.cs">
+      <Link>Form2.Designer.cs</Link>
+      <DependentUpon>Form2.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\Form3.cs">
+      <Link>Form3.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\Form3.Designer.cs">
+      <Link>Form3.Designer.cs</Link>
+      <DependentUpon>Form3.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\F_Main.cs">
+      <Link>F_Main.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\F_Main.Designer.cs">
+      <Link>F_Main.Designer.cs</Link>
+      <DependentUpon>F_Main.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\F_Manage.cs">
+      <Link>F_Manage.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\F_Manage.Designer.cs">
+      <Link>F_Manage.Designer.cs</Link>
+      <DependentUpon>F_Manage.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\F_Graph.cs">
+      <Link>F_Graph.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\CalibrationRomReadForm.cs">
+      <Link>CalibrationRomReadForm.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\CalibrationRomReader.cs">
+      <Link>CalibrationRomReader.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\F_Vision.cs">
+      <Link>F_Vision.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\F_Vision.Designer.cs">
+      <Link>F_Vision.Designer.cs</Link>
+      <DependentUpon>F_Vision.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\F_SubMarkView.cs">
+      <Link>F_SubMarkView.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\Motion\AxisStatus.cs">
+      <Link>Motion\AxisStatus.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\Motion\F_Motion_SK_PI.cs">
+      <Link>Motion\F_Motion_SK_PI.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\Motion\F_Motion_SK_PI.Designer.cs">
+      <Link>Motion\F_Motion_SK_PI.Designer.cs</Link>
+      <DependentUpon>F_Motion_SK_PI.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\Motion\PI_GCS2.cs">
+      <Link>Motion\PI_GCS2.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\Motion\PI_Motion.cs">
+      <Link>Motion\PI_Motion.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\Motion\SK_Motion.cs">
+      <Link>Motion\SK_Motion.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\MyDbgHelper.cs">
+      <Link>MyDbgHelper.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\MyMatrox.cs">
+      <Link>MyMatrox.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\MyMicroLibrary.cs">
+      <Link>MyMicroLibrary.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\MySingleton.cs">
+      <Link>MySingleton.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\NETWORK.cs">
+      <Link>NETWORK.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\Program.cs">
+      <Link>Program.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\Properties\AssemblyInfo.cs">
+      <Link>Properties\AssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\SocketInterface.cs">
+      <Link>SocketInterface.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\Splasher.cs">
+      <Link>Splasher.cs</Link>
+    </Compile>
+    <Compile Include="..\Source\TestItemOnOff.cs">
+      <Link>TestItemOnOff.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Source\TestItemOnOff.Designer.cs">
+      <Link>TestItemOnOff.Designer.cs</Link>
+      <DependentUpon>TestItemOnOff.cs</DependentUpon>
+    </Compile>
+    <Compile Include="..\Source\Properties\Resources.Designer.cs">
+      <Link>Properties\Resources.Designer.cs</Link>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Resources.resx</DependentUpon>
+      <DesignTime>True</DesignTime>
+    </Compile>
+    <Compile Include="..\Source\Properties\Settings.Designer.cs">
+      <Link>Properties\Settings.Designer.cs</Link>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+    <EmbeddedResource Include="..\Source\F_VisionPassForm.resx">
+      <Link>F_VisionPassForm.resx</Link>
+      <DependentUpon>F_VisionPassForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\Form1.resx">
+      <Link>Form1.resx</Link>
+      <DependentUpon>Form1.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\Form2.resx">
+      <Link>Form2.resx</Link>
+      <DependentUpon>Form2.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\Form3.resx">
+      <Link>Form3.resx</Link>
+      <DependentUpon>Form3.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\F_Main.resx">
+      <Link>F_Main.resx</Link>
+      <DependentUpon>F_Main.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\F_Manage.resx">
+      <Link>F_Manage.resx</Link>
+      <DependentUpon>F_Manage.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\F_Vision.resx">
+      <Link>F_Vision.resx</Link>
+      <DependentUpon>F_Vision.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\Motion\F_Motion_SK_PI.resx">
+      <Link>Motion\F_Motion_SK_PI.resx</Link>
+      <DependentUpon>F_Motion_SK_PI.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\Properties\Resources.resx">
+      <Link>Properties\Resources.resx</Link>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Source\TestItemOnOff.resx">
+      <Link>TestItemOnOff.resx</Link>
+      <DependentUpon>TestItemOnOff.cs</DependentUpon>
+    </EmbeddedResource>
+    <None Include="..\Source\App.config">
+      <Link>App.config</Link>
+    </None>
+    <None Include="..\Source\Resources\Alert.wav">
+      <Link>Resources\Alert.wav</Link>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FAutoLearn\FAutoLearn.csproj">

@@ -132,6 +132,8 @@
     <Compile Include="F_Graph.Designer.cs">
       <DependentUpon>F_Graph.cs</DependentUpon>
     </Compile>
+    <Compile Include="CalibrationRomReadForm.cs" />
+    <Compile Include="CalibrationRomReader.cs" />
     <Compile Include="F_Vision.cs">
       <SubType>Form</SubType>
     </Compile>

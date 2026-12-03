@@ -576,8 +576,13 @@ namespace CSH030Ex
             mHowLongItTook = time;
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
+        private bool IsVisionDesigner => DesignMode || System.ComponentModel.LicenseManager.UsageMode == System.ComponentModel.LicenseUsageMode.Designtime;
+
         private void FVision_Load(object sender, EventArgs e)
         {
+            if (IsVisionDesigner)
+                return;
+
             try
             {
                 m__G = Global.GetInstance();
@@ -5081,6 +5086,11 @@ namespace CSH030Ex
 
         }
         public int saveCount = 0;
+        private void btnReadRom_Click(object sender, EventArgs e)
+        {
+            CalibrationRomReadForm.Open(this, m__G, camID0, () => F_Main.isTesting || motorizedMeasurementRun);
+        }
+
         private void btnAllLEDOn_Click(object sender, EventArgs e)
         {
             if (!m_bAllLEDOn)
@@ -17797,6 +17807,8 @@ namespace CSH030Ex
 
         private void FVision_FormClosing(object sender, FormClosingEventArgs e)
         {
+            if (IsVisionDesigner) return;
+
             if (m__G.mGageCounter != null)
             {
                 if (m__G.m_bCalibrationModel)
@@ -17839,6 +17851,8 @@ namespace CSH030Ex
 
         private void FVision_VisibleChanged(object sender, EventArgs e)
         {
+            if (IsVisionDesigner) return;
+
             ResetMasterTiltPanel();
             if (!Visible)
                 VisibleAdmin(false);

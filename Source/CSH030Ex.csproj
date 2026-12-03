@@ -175,6 +175,10 @@
       <DependentUpon>F_Manage.cs</DependentUpon>
     </Compile>
     <Compile Include="F_Graph.cs" />
+    <Compile Include="CalibrationRomReadForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CalibrationRomReader.cs" />
     <Compile Include="F_Vision.cs">
       <SubType>Form</SubType>
     </Compile>

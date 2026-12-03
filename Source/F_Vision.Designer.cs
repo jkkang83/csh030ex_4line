@@ -128,6 +128,7 @@
             this.button8 = new System.Windows.Forms.Button();
             this.btnBack = new System.Windows.Forms.Button();
             this.btnAllLEDOn = new System.Windows.Forms.Button();
+            this.btnReadRom = new System.Windows.Forms.Button();
             this.btnUptoNthMeasure = new System.Windows.Forms.Button();
             this.btnLive2 = new System.Windows.Forms.Button();
             this.btnHalt2 = new System.Windows.Forms.Button();
@@ -2787,8 +2788,25 @@
             this.BtnAdminMode.UseVisualStyleBackColor = false;
             this.BtnAdminMode.Click += new System.EventHandler(this.BtnAdminMode_Click);
             // 
+            // btnReadRom
+            // 
+            this.btnReadRom.BackColor = System.Drawing.Color.White;
+            this.btnReadRom.BackgroundImage = ((System.Drawing.Image)(resources.GetObject("btnReadRom.BackgroundImage")));
+            this.btnReadRom.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnReadRom.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btnReadRom.Font = new System.Drawing.Font("맑은 고딕", 12F, System.Drawing.FontStyle.Bold);
+            this.btnReadRom.ForeColor = System.Drawing.Color.White;
+            this.btnReadRom.Location = new System.Drawing.Point(3, 77);
+            this.btnReadRom.Name = "btnReadRom";
+            this.btnReadRom.Size = new System.Drawing.Size(143, 60);
+            this.btnReadRom.TabIndex = 514;
+            this.btnReadRom.Text = "EEPROM";
+            this.btnReadRom.UseVisualStyleBackColor = false;
+            this.btnReadRom.Click += new System.EventHandler(this.btnReadRom_Click);
+            // 
             // PanelAdmin1
             // 
+            this.PanelAdmin1.Controls.Add(this.btnReadRom);
             this.PanelAdmin1.Controls.Add(this.btnAllLEDOn);
             this.PanelAdmin1.Controls.Add(this.cbSaveNthImg);
             this.PanelAdmin1.Controls.Add(this.button1);
@@ -2990,6 +3008,7 @@
         private System.Windows.Forms.RadioButton rbLED1;
         private System.Windows.Forms.RadioButton rbLED2;
         private System.Windows.Forms.Button btnAllLEDOn;
+        private System.Windows.Forms.Button btnReadRom;
         private System.Windows.Forms.Label label7;
         private System.Windows.Forms.TextBox tbImgNumber;
         private System.Windows.Forms.Button button1;
