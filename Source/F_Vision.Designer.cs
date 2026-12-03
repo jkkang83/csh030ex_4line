@@ -82,6 +82,7 @@
             this.btnTest = new System.Windows.Forms.Button();
             this.chkProbeReset = new System.Windows.Forms.CheckBox();
             this.btn45Test = new System.Windows.Forms.Button();
+            this.btnPTX = new System.Windows.Forms.Button();
             this.tbStep = new System.Windows.Forms.TextBox();
             this.label25 = new System.Windows.Forms.Label();
             this.btnRangeTest = new System.Windows.Forms.Button();
@@ -810,6 +811,7 @@
             this.grbCalibration.Controls.Add(this.btnTest);
             this.grbCalibration.Controls.Add(this.chkProbeReset);
             this.grbCalibration.Controls.Add(this.btn45Test);
+            this.grbCalibration.Controls.Add(this.btnPTX);
             this.grbCalibration.Controls.Add(this.tbStep);
             this.grbCalibration.Controls.Add(this.label25);
             this.grbCalibration.Controls.Add(this.btnRangeTest);
@@ -949,7 +951,7 @@
             this.chkProbeReset.UseVisualStyleBackColor = true;
             // 
             // btn45Test
-            // 
+            //
             this.btn45Test.BackColor = System.Drawing.Color.Indigo;
             this.btn45Test.BackgroundImage = global::CSH030Ex.Properties.Resources.BtnGN;
             this.btn45Test.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
@@ -958,11 +960,27 @@
             this.btn45Test.ForeColor = System.Drawing.Color.Black;
             this.btn45Test.Location = new System.Drawing.Point(144, 135);
             this.btn45Test.Name = "btn45Test";
-            this.btn45Test.Size = new System.Drawing.Size(120, 36);
+            this.btn45Test.Size = new System.Drawing.Size(59, 36);
             this.btn45Test.TabIndex = 491;
-            this.btn45Test.Text = "Prism45";
+            this.btn45Test.Text = "P45";
             this.btn45Test.UseVisualStyleBackColor = false;
             this.btn45Test.Click += new System.EventHandler(this.btn45Test_Click);
+            //
+            // btnPTX
+            //
+            this.btnPTX.BackColor = System.Drawing.Color.Indigo;
+            this.btnPTX.BackgroundImage = global::CSH030Ex.Properties.Resources.BtnGN;
+            this.btnPTX.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnPTX.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btnPTX.Font = new System.Drawing.Font("맑은 고딕", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.btnPTX.ForeColor = System.Drawing.Color.Black;
+            this.btnPTX.Location = new System.Drawing.Point(205, 135);
+            this.btnPTX.Name = "btnPTX";
+            this.btnPTX.Size = new System.Drawing.Size(59, 36);
+            this.btnPTX.TabIndex = 491;
+            this.btnPTX.Text = "PTX";
+            this.btnPTX.UseVisualStyleBackColor = false;
+            this.btnPTX.Click += new System.EventHandler(this.btnPTX_Click);
             // 
             // tbStep
             // 
@@ -3154,6 +3172,7 @@
         private System.Windows.Forms.TextBox tbEulerPhi;
         private System.Windows.Forms.Button btnApplyEulerAngle;
         private System.Windows.Forms.Button btn45Test;
+        private System.Windows.Forms.Button btnPTX;
         private System.Windows.Forms.TextBox tbUncalibratedInfo;
         private System.Windows.Forms.CheckBox chkProbeReset;
         private System.Windows.Forms.Button btnTest;

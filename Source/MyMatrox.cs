@@ -2525,6 +2525,9 @@ namespace S2System.Vision
         public bool bScaveOMMimage = false;
         public bool FineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false)
         {
+            mTgradientRatio[index] = double.NaN;
+            mBgradientRatio[index] = double.NaN;
+            mCurMeanBin = double.NaN;
             if (mFAL.mFidMarkSide[0] == null)
                 return false;
 

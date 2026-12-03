@@ -8781,6 +8781,8 @@ namespace FAutoLearn
 
         public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
         {
+            mTopGradientRatio[iIndex] = double.NaN;
+            mBtmGradientRatio[iIndex] = double.NaN;
             //  q_Value[iBuf] 에서 Object 를 찾은 뒤ㄹ
             //  mSourceImg[iBuf] 에서 정밀좌표를 추출한다.
             if (IsFirst)
@@ -9436,9 +9438,6 @@ namespace FAutoLearn
 
                         smr[si].pos.Y = (yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8;    //  3 Line  ConvergePeakX3( )
 
-                        if (si == 2)
-                            mBtmGradientRatio[iIndex] = yT[8];
-
                     }
                     else if (lfMark.yPosType == 3)     //  Shape
                     {
@@ -9887,6 +9886,8 @@ namespace FAutoLearn
 
                             if (si == 0)
                                 mTopGradientRatio[iIndex] = yT[8];
+                            else if (si == 2)
+                                mBtmGradientRatio[iIndex] = yT[8];
 
                         }
                         else if (lfMark.yPosType == 3)     //  Shape

@@ -9690,7 +9690,7 @@ namespace FAutoLearn
         //double maxPeriod = 2.0 * Math.PI / 1.6;
 
         //SineFitResult result = FitToSine(points);
-        public static SineFitResult FitToSine(Point2d[] points)
+        public static SineFitResult FitToSine(Point2d[] points, int axis = 0)
         {
             if (points == null)
                 throw new ArgumentNullException(nameof(points));
@@ -9698,7 +9698,7 @@ namespace FAutoLearn
             if (points.Length < 3)
                 throw new ArgumentException("데이터는 최소 3개 이상 필요합니다.");
 
-            var finalAc = SolveAmplitudeAndOffset(points);
+            var finalAc = SolveAmplitudeAndOffset(points, axis);
 
             return new SineFitResult
             {
@@ -9710,13 +9710,25 @@ namespace FAutoLearn
                 Slope     = finalAc.slope,
             };
         }
-        private static (double A, double P, double Offset, double ppOrg, double ppFinal, double slope) SolveAmplitudeAndOffset(Point2d[] points)
+        private static double FitFrequency(int axis, double fullstroke, double factor)
+        {
+            switch (axis)
+            {
+                case 3: factor = 1.89; break;
+                case 4: factor = 2.39; break;
+                case 5: factor = 2.70; break;
+                case 7: factor = 2.20; break;
+                case 8: factor = 2.00; break;
+            }
+            return factor * Math.PI / fullstroke;
+        }
+        private static (double A, double P, double Offset, double ppOrg, double ppFinal, double slope) SolveAmplitudeAndOffset(Point2d[] points, int axis = 0)
         {
             int n = points.Length;
             double[] error = new double[11];
             double[] slope = new double[11];
             double fullstroke = Math.Abs(points[n - 1].X - points[0].X);
-            double period = 2.2*Math.PI / fullstroke;
+            double period = FitFrequency(axis, fullstroke, 2.2);
             double offset = 0;
             int[] index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
             double minY = 9999;
@@ -9782,7 +9794,7 @@ namespace FAutoLearn
             return (oldAmplitude, period, offset, ppOrg, ppFinal, slopeFinal);
         }
 
-        public static SineFitResult FitToCosine(Point2d[] points)
+        public static SineFitResult FitToCosine(Point2d[] points, int axis = 0)
         {
             if (points == null)
                 throw new ArgumentNullException(nameof(points));
@@ -9790,7 +9802,7 @@ namespace FAutoLearn
             if (points.Length < 3)
                 throw new ArgumentException("데이터는 최소 3개 이상 필요합니다.");
 
-            var finalAc = SolveAmplitudeAndOffsetCos(points);
+            var finalAc = SolveAmplitudeAndOffsetCos(points, axis);
 
             return new SineFitResult
             {
@@ -9802,13 +9814,13 @@ namespace FAutoLearn
                 Slope = finalAc.slope,
             };
         }
-        private static (double A, double P, double Offset, double ppOrg, double ppFinal, double slope) SolveAmplitudeAndOffsetCos(Point2d[] points)
+        private static (double A, double P, double Offset, double ppOrg, double ppFinal, double slope) SolveAmplitudeAndOffsetCos(Point2d[] points, int axis = 0)
         {
             int n = points.Length;
             double[] error = new double[11];
             double[] slope = new double[11];
             double fullstroke = Math.Abs(points[n - 1].X - points[0].X);
-            double period = 3.2 * Math.PI / fullstroke;
+            double period = FitFrequency(axis, fullstroke, 3.0);
             double offset = 0;
             int[] index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
             double minY = 9999;
