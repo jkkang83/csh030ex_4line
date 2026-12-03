@@ -73,6 +73,7 @@
             this.tbBreakIndex = new System.Windows.Forms.TextBox();
             this.grbCalibration = new System.Windows.Forms.GroupBox();
             this.cbP45_5Times = new System.Windows.Forms.CheckBox();
+            this.cbP45_1Times = new System.Windows.Forms.CheckBox();
             this.cbLongTerm = new System.Windows.Forms.CheckBox();
             this.tbRepeatMeasure = new System.Windows.Forms.TextBox();
             this.label39 = new System.Windows.Forms.Label();
@@ -802,6 +803,7 @@
             // grbCalibration
             // 
             this.grbCalibration.Controls.Add(this.cbP45_5Times);
+            this.grbCalibration.Controls.Add(this.cbP45_1Times);
             this.grbCalibration.Controls.Add(this.cbLongTerm);
             this.grbCalibration.Controls.Add(this.tbRepeatMeasure);
             this.grbCalibration.Controls.Add(this.label39);
@@ -834,12 +836,21 @@
             this.grbCalibration.Text = "Calibration";
             this.grbCalibration.Enter += new System.EventHandler(this.groupBox1_Enter);
             // 
+            this.cbP45_1Times.AutoSize = true;
+            this.cbP45_1Times.Font = new System.Drawing.Font("맑은 고딕", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.cbP45_1Times.ForeColor = System.Drawing.Color.White;
+            this.cbP45_1Times.Location = new System.Drawing.Point(330, 178);
+            this.cbP45_1Times.Name = "cbP45_1Times";
+            this.cbP45_1Times.Size = new System.Drawing.Size(71, 19);
+            this.cbP45_1Times.TabIndex = 501;
+            this.cbP45_1Times.Text = "1 Times";
+            this.cbP45_1Times.UseVisualStyleBackColor = true;
             // cbP45_5Times
             // 
             this.cbP45_5Times.AutoSize = true;
             this.cbP45_5Times.Font = new System.Drawing.Font("맑은 고딕", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.cbP45_5Times.ForeColor = System.Drawing.Color.White;
-            this.cbP45_5Times.Location = new System.Drawing.Point(283, 178);
+            this.cbP45_5Times.Location = new System.Drawing.Point(259, 178);
             this.cbP45_5Times.Name = "cbP45_5Times";
             this.cbP45_5Times.Size = new System.Drawing.Size(71, 19);
             this.cbP45_5Times.TabIndex = 501;
@@ -956,29 +967,29 @@
             this.btn45Test.BackgroundImage = global::CSH030Ex.Properties.Resources.BtnGN;
             this.btn45Test.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.btn45Test.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
-            this.btn45Test.Font = new System.Drawing.Font("맑은 고딕", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.btn45Test.Font = new System.Drawing.Font("맑은 고딕", 10F, System.Drawing.FontStyle.Bold);
             this.btn45Test.ForeColor = System.Drawing.Color.Black;
-            this.btn45Test.Location = new System.Drawing.Point(144, 135);
+            this.btn45Test.Location = new System.Drawing.Point(144, 140);
             this.btn45Test.Name = "btn45Test";
-            this.btn45Test.Size = new System.Drawing.Size(59, 36);
+            this.btn45Test.Size = new System.Drawing.Size(57, 36);
             this.btn45Test.TabIndex = 491;
-            this.btn45Test.Text = "P45";
+            this.btn45Test.Text = "P45 C";
             this.btn45Test.UseVisualStyleBackColor = false;
             this.btn45Test.Click += new System.EventHandler(this.btn45Test_Click);
             //
             // btnPTX
             //
             this.btnPTX.BackColor = System.Drawing.Color.Indigo;
-            this.btnPTX.BackgroundImage = global::CSH030Ex.Properties.Resources.BtnGN;
+            this.btnPTX.BackgroundImage = ((System.Drawing.Image)(resources.GetObject("btnPTX.BackgroundImage")));
             this.btnPTX.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.btnPTX.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
-            this.btnPTX.Font = new System.Drawing.Font("맑은 고딕", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.btnPTX.Font = new System.Drawing.Font("맑은 고딕", 10F, System.Drawing.FontStyle.Bold);
             this.btnPTX.ForeColor = System.Drawing.Color.Black;
-            this.btnPTX.Location = new System.Drawing.Point(205, 135);
+            this.btnPTX.Location = new System.Drawing.Point(207, 140);
             this.btnPTX.Name = "btnPTX";
-            this.btnPTX.Size = new System.Drawing.Size(59, 36);
-            this.btnPTX.TabIndex = 491;
-            this.btnPTX.Text = "PTX";
+            this.btnPTX.Size = new System.Drawing.Size(57, 36);
+            this.btnPTX.TabIndex = 508;
+            this.btnPTX.Text = "PTX C";
             this.btnPTX.UseVisualStyleBackColor = false;
             this.btnPTX.Click += new System.EventHandler(this.btnPTX_Click);
             // 
@@ -3198,6 +3209,7 @@
         private System.Windows.Forms.Panel PanelAdmin1;
         private System.Windows.Forms.Panel PanelAdmin2;
         private System.Windows.Forms.CheckBox cbP45_5Times;
+            private System.Windows.Forms.CheckBox cbP45_1Times;
         private System.Windows.Forms.CheckBox cbLongTerm;
     }
 }

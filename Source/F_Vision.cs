@@ -4636,7 +4636,6 @@ namespace CSH030Ex
                         strtmp += m__G.oCam[0].mFAL.mEffectiveContrast[i].ToString() + "\t";
 
                     strtmp += "( > 20 )\tT-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
-                    strtmp += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
                     tbVsnLog.Text += strtmp + "\r\n";
                 }
                 // ScaleNOpticalRotation();
@@ -4738,7 +4737,11 @@ namespace CSH030Ex
                             double orgTZ = m__G.oCam[0].mC_pTZ[fileCnt] * minscale;
                             double[] lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(
                                 m__G.oCam[0].mC_pTX[fileCnt] * minscale, orgTY, orgTZ, true);
-                            CompensatePrism(lPrismTXTYTZ, orgTY, orgTZ);
+                            double compPTYforT45 = 0;
+                            double compPTYforPTX = 0;
+                            lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], orgTY, orgTZ, ref compPTYforT45);
+                            lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], orgTY, orgTZ, ref compPTYforPTX);
+                            lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
 
                             strtmp += fileCnt.ToString() + "\t" +
@@ -7035,8 +7038,8 @@ namespace CSH030Ex
         public double[] ms_tyCos = new double[1] { 0 };
         public double[] ms_tzCos = new double[1] { 0 };
 
-        public double[] ms_p45 = { 0, 0, 0, 1 };
-        public double[] ms_pTX = { 0, 0, 0, 1 };
+        public double[] ms_p45 = new double[4] { 0, 0, 0, 0 };
+        public double[] ms_pTX = new double[4] { 0, 0, 0, 0 };
         //private void btnCalcScales_Click(object sender, EventArgs e)
         //{
         //    double rX_NtoS = 0;
@@ -7125,9 +7128,34 @@ namespace CSH030Ex
         //    DrawMarkPositions();
         //}
 
-        public void SaveScaleNTheta()
+        public void SaveScaleNTheta(int nBackup = 0, int axis = -1)
         {
             string filename = m__G.m_RootDirectory + "\\DoNotTouch\\ScaleNTheta" + camID0 + ".txt";
+            string[] strAxis = new string[7] { "", "X,", "Y", "Z", "TX", "TY", "TZ" };
+            string curAxis = strAxis[axis + 1];
+
+            try
+            {
+                if (nBackup > 0)
+                {
+                    if (File.Exists(filename))
+                    {
+                        string OldscaleFile = "D:\\data\\DoNotTouch\\ScaleNTheta" + camID0 + "_" + curAxis + nBackup.ToString() + ".txt";
+                        if (!File.Exists(filename))
+                            File.Copy(filename, OldscaleFile);
+                        else
+                        {
+                            OldscaleFile = "D:\\data\\DoNotTouch\\ScaleNTheta" + camID0 + "_" + curAxis + nBackup.ToString() + "_" + DateTime.Now.ToString("fff") + ".txt";
+                            File.Copy(filename, OldscaleFile);
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                AddVsnLog("Fail to copy backup");
+            }
+
 
             StreamWriter wr = new StreamWriter(filename);
 
@@ -7196,7 +7224,6 @@ namespace CSH030Ex
             wr.Close();
 
             AddVsnLog("Saved scales");
-
         }
         // 옛날 스테이지 Scale
         public bool SKLoadScaleNTheta()
@@ -7514,8 +7541,6 @@ namespace CSH030Ex
                 if (eachLine.Length < 29)
                     return false;
                 string[] eachData = new string[eachLine.Length];
-                ms_p45 = new double[] { 0, 0, 0, 1 };
-                ms_pTX = new double[] { 0, 0, 0, 1 };
                 double[][] dScales = new double[33][];
                 if (eachLine.Length < 35)
                 {
@@ -7687,13 +7712,25 @@ namespace CSH030Ex
                         {
                             dScales[i][0] = double.Parse(strdata[0]);
                         }
-                        else if ((i == 47 || i == 48) && strdata.Length >= 4)
+                        else if (i < 48)
                         {
-                            double[] coefficients = i == 47 ? ms_p45 : ms_pTX;
-                            for (int k = 0; k < 4; k++)
-                                coefficients[k] = double.Parse(strdata[k]);
-                            if (coefficients.All(value => value == 0))
-                                coefficients[3] = 1;
+                            if (strdata.Length > 3)
+                            {
+                                ms_p45[0] = double.Parse(strdata[0]);
+                                ms_p45[1] = double.Parse(strdata[1]);
+                                ms_p45[2] = double.Parse(strdata[2]);
+                                ms_p45[3] = double.Parse(strdata[3]);
+                            }
+                        }
+                        else
+                        {
+                            if (strdata.Length > 3)
+                            {
+                                ms_pTX[0] = double.Parse(strdata[0]);
+                                ms_pTX[1] = double.Parse(strdata[1]);
+                                ms_pTX[2] = double.Parse(strdata[2]);
+                                ms_pTX[3] = double.Parse(strdata[3]);
+                            }
                         }
                     }
                 }
@@ -11721,8 +11758,8 @@ namespace CSH030Ex
 
         public void InitializeScaleNTheta()
         {
-            ms_p45 = new double[] { 0, 0, 0, 1 };
-            ms_pTX = new double[] { 0, 0, 0, 1 };
+            ms_p45 = new double[4] { 0.00000E-00, 0.00000E-00, 0.00000E-00, 1.00000E+00 };// defalult value  //-3.61608E-06, 2.02432E-05, 1.00322E-05, 1.00034E+00  cos, sin, 2nd, 1st // { 4.27927E-06, 6.63110E-05, 5.23107E-05, 1.00177E+00 };
+            ms_pTX = new double[4] { 0.00000E-06, 0.00000E-05, 0.00000E-05, 1.00000E+00 };
             ms_scaleX = new double[3] { 0, 1, 0 };
             ms_scaleY = new double[3] { 0, 1, 0 };
             ms_scaleZ = new double[3] { 0, 1, 0 };
@@ -14187,7 +14224,7 @@ namespace CSH030Ex
             AddVsnLog(lstr);
             return true;
         }
-        public void SaveMeasuredData(List<List<double[]>> stabilizedDataList, string fileName, string dirName, List<double[]> prismFitData = null)
+        public void SaveMeasuredData(List<List<double[]>> stabilizedDataList, string fileName, string dirName)
         {
             if (stabilizedDataList == null || stabilizedDataList.Count == 0) return;
 
@@ -14214,14 +14251,14 @@ namespace CSH030Ex
                     if (!m__G.m_bPrismCS)
                         lwr.WriteLine("#,X,Y,Z,TX,TY,TZ,X1,Y1,X2,Y2,X3,Y3,X4,Y4,X5,Y5,pX,pY,pZ,pTX,pTY,pTZ,eX,eY,eZ,eTX,eTY,eTZ"); //, ,pTY1_0,pTY2_0,pTY1_1,pTY2_1,pTY1_2,TY2_2,pZ_1,pZ2_2,pTX_0,pTX_1,pTX_2");
                     else
-                        lwr.WriteLine("#,X,Y,Z,TX,TY,TZ,X1,Y1,X2,Y2,X3,Y3,X4,Y4,X5,Y5,pX,pY,pZ,pTX,pTY,pTZ,eX,eY,eZ,eTX,eTY,eTZ,prismTX,prismTY,prismTZ,pprismTX,pprismTY,pprismTZ,epTX,epTY,epTZ,stdTX,stdTY,stdTZ,stdpTX,stdpTY,stdpTZ"); //, ,pTY1_0,pTY2_0,pTY1_1,pTY2_1,pTY1_2,TY2_2,pZ_1,pZ2_2,pTX_0,pTX_1,pTX_2");
+                        lwr.WriteLine("#,X,Y,Z,prismTX,prismTY,prismTZ,X1,Y1,X2,Y2,X3,Y3,X4,Y4,X5,Y5,pX,pY,pZ,pprismTX,pprismTY,pprismTZ,eX,eY,eZ,epTX,epTY,epTZ,prismTX,prismTY,prismTZ,pprismTX,pprismTY,pprismTZ,epTX,epTY,epTZ,stdTX,stdTY,stdTZ,stdpTX,stdpTY,stdpTZ"); //, ,pTY1_0,pTY2_0,pTY1_1,pTY2_1,pTY1_2,TY2_2,pZ_1,pZ2_2,pTX_0,pTX_1,pTX_2");
                     double errAvgX = 0;
                     double errAvgY = 0;
                     double errAvgZ = 0;
                     double errAvgTX = 0;
                     double errAvgTY = 0;
                     double errAvgTZ = 0;
-                    if (mbRunScanTest && !m__G.m_bPrismCS)
+                    if (mbRunScanTest)
                     {
                         for (int j = 0; j < stabilizedData.Count; j++)
                         {
@@ -14253,42 +14290,62 @@ namespace CSH030Ex
                     for (int j = 0; j < stabilizedData.Count; j++)
                     {
 
-                        string slstr = j.ToString() + "," +
-                                   string.Join(",", stabilizedData[j].Take(23)
-                                   .Select(x => x.ToString("F5"))) + ",";
-
-                        slstr += (stabilizedData[j][0] - stabilizedData[j][16]).ToString("F5") + "," +
-                                 (stabilizedData[j][1] - stabilizedData[j][17]).ToString("F5") + "," +
-                                 (stabilizedData[j][2] - stabilizedData[j][18]).ToString("F5") + "," +
-                                 (stabilizedData[j][3] - stabilizedData[j][19]).ToString("F5") + "," +
-                                 (stabilizedData[j][4] - stabilizedData[j][20]).ToString("F5") + "," +
-                                 (stabilizedData[j][5] - stabilizedData[j][21]).ToString("F5") + ",";
+                        string slstr = j.ToString() + ",";
 
                         if (m__G.m_bPrismCS && stabilizedDataList.Count == 1)
                         {
                             double[] lProbePrismTXTYTZ = new double[3];
                             double[] lErrorPrismTXTYTZ = new double[3];
                             lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[j][19], stabilizedData[j][20], stabilizedData[j][21], true, true);
+
                             //  현재 값이 min 단위다, rad 로 바꾼 뒤 min 으로 다시바꿔야 한다.
-                        double[] prism = (double[])mPrismTXTYTZ[j].Clone();
-                        CompensatePrism(prism, stabilizedData[j][4], stabilizedData[j][5]);
+                            double compPTYforT45 = 0;
+                            double compPTYforPTX = 0;
+                            double p45TZ = CompensateP45TZ(mPrismTXTYTZ[j][2], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforT45);
+                            mPrismTXTYTZ[j][2] = p45TZ;//  rad to min
+
+                            double p45TX = CompensateP45TX(mPrismTXTYTZ[j][0], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforPTX);
+                            mPrismTXTYTZ[j][0] = p45TX;//  rad to min
+
+                            mPrismTXTYTZ[j][1] = mPrismTXTYTZ[j][1] - compPTYforT45 - compPTYforPTX;   //  원래 있어야하는 코드
+
+                            //lErrorPrismTXTYTZ[0] = mPrismTXTYTZ[j][0] - lProbePrismTXTYTZ[0];
+                            //lErrorPrismTXTYTZ[1] = mPrismTXTYTZ[j][1] - lProbePrismTXTYTZ[1];  //  CSH_Prism_TY - Probe_TX
+                            //lErrorPrismTXTYTZ[2] = mPrismTXTYTZ[j][2] - lProbePrismTXTYTZ[2];
+
+                            stabilizedData[j][3] = mPrismTXTYTZ[j][0];
+                            stabilizedData[j][4] = mPrismTXTYTZ[j][1];
+                            stabilizedData[j][5] = mPrismTXTYTZ[j][2];
+
+                            stabilizedData[j][19] = lProbePrismTXTYTZ[0];
+                            stabilizedData[j][20] = lProbePrismTXTYTZ[1];
+                            stabilizedData[j][21] = lProbePrismTXTYTZ[2];
+
+                            slstr += string.Join(",", stabilizedData[j].Take(23).Select(x => x.ToString("F5"))) + ",";
+
+                            slstr += (stabilizedData[j][0] - stabilizedData[j][16]).ToString("F5") + "," +
+                                     (stabilizedData[j][1] - stabilizedData[j][17]).ToString("F5") + "," +
+                                     (stabilizedData[j][2] - stabilizedData[j][18]).ToString("F5") + "," +
+                                     (stabilizedData[j][3] - stabilizedData[j][19]).ToString("F5") + "," +
+                                     (stabilizedData[j][4] - stabilizedData[j][20]).ToString("F5") + "," +
+                                     (stabilizedData[j][5] - stabilizedData[j][21]).ToString("F5") + ",";
 
 
-                        if (prismFitData != null)
-                        {
-                            double[] row = (double[])stabilizedData[j].Clone();
-                            Array.Copy(prism, 0, row, 3, 3);
-                            Array.Copy(lProbePrismTXTYTZ, 0, row, 19, 3);
-                            prismFitData.Add(row);
+                            //slstr += mPrismTXTYTZ[j][0].ToString("F5") + "," + mPrismTXTYTZ[j][1].ToString("F5") + "," + mPrismTXTYTZ[j][2].ToString("F5") + "," +
+                            //         lProbePrismTXTYTZ[0].ToString("F5") + "," + lProbePrismTXTYTZ[1].ToString("F5") + "," + lProbePrismTXTYTZ[2].ToString("F5") + "," +
+                            //         lErrorPrismTXTYTZ[0].ToString("F5") + "," + lErrorPrismTXTYTZ[1].ToString("F5") + "," + lErrorPrismTXTYTZ[2].ToString("F5");
                         }
+                        else
+                        {
+                            slstr += string.Join(",", stabilizedData[j].Take(23).Select(x => x.ToString("F5"))) + ",";
 
-                            lErrorPrismTXTYTZ[0] = prism[0] - lProbePrismTXTYTZ[0];
-                            lErrorPrismTXTYTZ[1] = prism[1] - lProbePrismTXTYTZ[1];  //  CSH_Prism_TY - Probe_TX
-                            lErrorPrismTXTYTZ[2] = prism[2] - lProbePrismTXTYTZ[2];
+                            slstr += (stabilizedData[j][0] - stabilizedData[j][16]).ToString("F5") + "," +
+                                     (stabilizedData[j][1] - stabilizedData[j][17]).ToString("F5") + "," +
+                                     (stabilizedData[j][2] - stabilizedData[j][18]).ToString("F5") + "," +
+                                     (stabilizedData[j][3] - stabilizedData[j][19]).ToString("F5") + "," +
+                                     (stabilizedData[j][4] - stabilizedData[j][20]).ToString("F5") + "," +
+                                     (stabilizedData[j][5] - stabilizedData[j][21]).ToString("F5") + ",";
 
-                            slstr += prism[0].ToString("F5") + "," + prism[1].ToString("F5") + "," + prism[2].ToString("F5") + "," +
-                                     lProbePrismTXTYTZ[0].ToString("F5") + "," + lProbePrismTXTYTZ[1].ToString("F5") + "," + lProbePrismTXTYTZ[2].ToString("F5") + "," +
-                                     lErrorPrismTXTYTZ[0].ToString("F5") + "," + lErrorPrismTXTYTZ[1].ToString("F5") + "," + lErrorPrismTXTYTZ[2].ToString("F5");
                         }
                         lwr.WriteLine(slstr);
                     }
@@ -14296,101 +14353,385 @@ namespace CSH030Ex
             }
 
             lwr.Close();
+
+            //for ( int i=0; i< 3; i++)
+            //{
+            //    var lines = m__G.oCam[0].mFAL.mEdgePos[i].Select(row => string.Join(",", row));
+            //    string filename = "D:\\MarkPeriodicError\\" + i.ToString() + ".csv";
+            //    if (lines == null)
+            //    {
+            //    }
+            //    else
+            //    {
+            //        File.WriteAllLines(filename, lines);
+            //    }
+            //}
         }
 
-        public int PolySinCos(List<double[]> allData, int curAxis, int numPerPos = 1,
-            int iterationIndex = 1, bool updateScaleNTheta = true, bool b2ndOnly = false, int axis = 0)
+        public int PolySinCos(List<double[]> allData, int curAxis, int numPerPos = 1, int iterationIndex = 1, bool updateScaleNTheta = true, bool b2ndOnly = false,  int axis = 0)
         {
-            if (axis == 0) axis = curAxis;
-            if (curAxis < 3 || curAxis > 5 || (axis == 7 && curAxis != 5) || (axis == 8 && curAxis != 3))
-                throw new ArgumentOutOfRangeException(nameof(curAxis));
-            if (numPerPos < 1 || allData.Count / numPerPos < 3 || allData.Count % numPerPos != 0)
-            {
-                AddVsnLog("Incomplete sweep. Skipping calibration fit.");
+            if (numPerPos == 1)
                 return -1;
-            }
 
-            var original = new Point2d[allData.Count / numPerPos];
-            for (int i = 0; i < original.Length; i++)
+            int res = 0;
+            int offset = curAxis;
+            double radToMin = (60 * 180 / Math.PI);
+            //if (mOrgFile.Contains("TX"))                      offset = 3;
+            //else if (mOrgFile.Contains("TY"))                offset = 4;
+            //else if (mOrgFile.Contains("TZ"))                offset = 5;
+            //else if (mOrgFile.Contains("_X"))                offset = 0;
+            //else if (mOrgFile.Contains("_Y"))                offset = 1;
+            //else if (mOrgFile.Contains("_Z"))                offset = 2;
+
+            int mCurAxis = curAxis;
+
+            List<double[]> dataList = new List<double[]>();
+
+            //Point2d[] ptsRaw = null;
+            Point2d[] ptsShort = null;
+            Point2d[] ptsComp = null;
+            List<Point2d> l3stdev = new List<Point2d>();
+
+            int len = allData.Count;
+            //ptsRaw = new Point2d[allData.Count];
+            int dataCountInALine = allData[0].Length;
+            int i = 0;
+            int j = 0;
+            int k = 0;
+
+            try
             {
-                double measured = 0, reference = 0;
-                for (int k = 0; k < numPerPos; k++)
+                for (i = 0; i < len; i += numPerPos)
                 {
-                    double[] row = allData[i * numPerPos + k];
-                    measured += row[curAxis] / numPerPos;
-                    reference += row[16 + curAxis] / numPerPos;
+                    double[] oneData = new double[dataCountInALine];
+                    double[] lineData = new double[dataCountInALine];
+                    double[] dArray = new double[numPerPos];
+                    for (k = 0; k < numPerPos; k++)
+                    {
+                        for (j = 0; j < dataCountInALine; j++)
+                        {
+                            lineData[j] = allData[i + k][j];
+                            oneData[j] += lineData[j] / numPerPos;
+                        }
+                        //ptsRaw[i + k] = new Point2d(lineData[offset], lineData[22 + offset]);
+                        dArray[k] = lineData[offset];
+                    }
+                    l3stdev.Add(new Point2d(lineData[offset], 3 * m__G.oCam[0].mFAL.GetStdev(dArray)));
+                    dataList.Add(oneData);
                 }
-                original[i] = new Point2d(measured, measured - reference);
             }
-            if (original.First().X == original.Last().X || original.Select(p => p.X).Distinct().Count() < 3 ||
-                original.Any(p => double.IsNaN(p.X) || double.IsInfinity(p.X) || double.IsNaN(p.Y) || double.IsInfinity(p.Y)))
+            catch (Exception e)
             {
-                AddVsnLog("Invalid sweep points. Skipping calibration fit.");
-                return -1;
+                AddVsnLog(e.ToString());
             }
 
-            const double radToMin = 10800.0 / Math.PI;
-            var model = m__G.oCam[0].mFAL.mFZM;
-            double[] polynomial = new double[3];
-            Point2d[] residual = original;
-            double cosine = 0, sine = 0, frequency = 0, offset = 0;
-            for (int pass = 0; !b2ndOnly && pass < 4; pass++)
+
+            double avg3Stdev = 0;
+            for (i = 0; i < l3stdev.Count; i++)
+                avg3Stdev += l3stdev[i].Y;
+            avg3Stdev = avg3Stdev / l3stdev.Count;
+
+            //  4 ~ 6   : TX, TY, TZ
+            //  26 ~ 28 :  eTX, eTY, eTZ
+
+            FAutoLearn.FAutoLearn mFAL = new FAutoLearn.FAutoLearn();
+            double[] lpoly2nd = new double[3];
+
+            double errMin = 9999;
+            double errMax = -9999;
+            double coef2nd = 0;
+            double coef1st = 0;
+            double ppNew = 0;
+            string calStr = "";
+
+
+            Point2d[] rawData = new Point2d[dataList.Count];
+            Point2d[] rawDataOrg = new Point2d[dataList.Count];
+            Point2d[] ptsCos = new Point2d[rawData.Length];
+            Point2d[] ptsSin = new Point2d[rawData.Length];
+            Point2d[] ptsPoly = new Point2d[rawData.Length];
+
+            try
             {
-                model.mcLMS2ndPoly(residual, residual.Length, ref polynomial);
-                residual = residual.Select(p => new Point2d(p.X,
-                    p.Y - (polynomial[0] * p.X * p.X + polynomial[1] * p.X + polynomial[2]))).ToArray();
-                var c = FitToCosine(residual, axis);
-                residual = residual.Select(p => new Point2d(p.X,
-                    p.Y - c.Amplitude * radToMin * Math.Cos(c.Period * p.X) - c.Offset)).ToArray();
-                var s = FitToSine(residual, axis);
-                residual = residual.Select(p => new Point2d(p.X,
-                    p.Y - s.Amplitude * radToMin * Math.Sin(s.Period * p.X) - s.Offset)).ToArray();
-                cosine += c.Amplitude;
-                sine += s.Amplitude;
-                offset += c.Offset + s.Offset;
-                frequency = s.Period;
+                for (i = 0; i < rawData.Length; i++)
+                {
+                    double posErr = (dataList[i][offset] - dataList[i][16 + offset]);
+                    rawData[i] = new Point2d(dataList[i][offset], posErr);
+                    rawDataOrg[i] = new Point2d(dataList[i][offset], posErr);
+                }
+            }
+            catch (Exception e)
+            {
+                ;
             }
 
-            // Refit the polynomial against the original error after removing the accumulated harmonics.
-            residual = original.Select(p => new Point2d(p.X, p.Y - offset - radToMin *
-                (cosine * Math.Cos(frequency * p.X) + sine * Math.Sin(frequency * p.X)))).ToArray();
-            model.mcLMS2ndPoly(residual, residual.Length, ref polynomial);
-            if (motorizedMeasurementAbort || new[] { cosine, sine, polynomial[0], polynomial[1] }
-                .Any(x => double.IsNaN(x) || double.IsInfinity(x)))
-                return -1;
+            /////////////////////////////////////////////////////////////////////////////////////////////////////////
+            ////////////////////////////////////////////////////////////////////////////////////////////////////
+            ///  현재 축을 더 Iteration 할 필요가 있는지 판단하기
+            ///
+            double ppNewOrg = 0;
+            double c0 = 0;
+            double c1 = 0;
+            mFAL.mFZM.mcLMS1stPoly(rawData, rawData.Length, ref c0, ref c1);
+            ptsPoly = new Point2d[rawData.Length];
 
-            if (axis == 7 || axis == 8)
+            errMin = 9999;
+            errMax = -9999;
+            for (i = 0; i < rawData.Length; i++)
             {
-                double[] coefficients = axis == 7 ? ms_p45 : ms_pTX;
-                coefficients[0] -= cosine;
-                coefficients[1] -= sine;
-                coefficients[2] -= polynomial[0];
-                coefficients[3] -= polynomial[1];
+                double x = rawData[i].X;
+                double y = rawData[i].Y - (c0 * x + c1);
+                ptsPoly[i] = new Point2d(x, y);
+                if (y < errMin)
+                    errMin = y;
+                if (y > errMax)
+                    errMax = y;
+            }
+            ppNewOrg = Math.Max(Math.Abs(errMax), Math.Abs(errMin));    //  여기까지가 Greg 가 정의한 오차,  (그런데 이값 기준으로 최적화하면 최적화 안됨).
+            //ppNewOrg = Math.Abs(errMax - errMin);   // 이거 아니니까 쓰지말 것
+            if (curAxis < 3)
+            {
+                if (ppNewOrg < 0.3)  //  0.3um 이하인 경우 False 리턴해서 해당 축은 반복스캔하지 않도록 한다.
+                {
+                    res = -1;
+                }
             }
             else
             {
-                double[] scale = curAxis == 3 ? ms_scaleTX : curAxis == 4 ? ms_scaleTY : ms_scaleTZ;
-                double[] cos = curAxis == 3 ? ms_txCos : curAxis == 4 ? ms_tyCos : ms_tzCos;
-                double[] sin = curAxis == 3 ? ms_txSin : curAxis == 4 ? ms_tySin : ms_tzSin;
-                cos[0] -= cosine;
-                sin[0] -= sine;
-                scale[0] -= polynomial[0];
-                scale[1] -= polynomial[1];
+                if (ppNewOrg * 60 < 5)  //  5.0 sec 이하인 경우 False 리턴해서 해당 축은 반복스캔하지 않도록 한다.  편측 값이므로서 이 값 자체가  사양을 만족해야함.
+                    res = -1;
             }
-            AddVsnLog($"Fit {iterationIndex}, axis {axis}, cos {-cosine:E5}, sin {-sine:E5}, quadratic {-polynomial[0]:E5}, linear {-polynomial[1]:E5}");
+            ////////////////////////////////////////////////////////////////////////////////////////////////////
+            /////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+            if (curAxis < 3)
+            {
+                lpoly2nd = new double[3];
+                mFAL.mFZM.mcLMS2ndPoly(rawData, rawData.Length, ref lpoly2nd);
+
+                var lResult = FitLineMinWidth(rawData); //  어떤 축의 위치별 평균치에 대한 List 를 받아서 Line Fit 한다
+                ptsShort = rawData.ToArray();
+
+                if (!m__G.m_bPrismCS)
+                {
+                    if (curAxis == 0)
+                    {
+                        ms_scaleX[0] -= lpoly2nd[0];
+                        ms_scaleX[1] -= lpoly2nd[1];
+                    }
+                    else if (curAxis == 1)
+                    {
+                        ms_scaleY[0] -= lpoly2nd[0];
+                        ms_scaleY[1] -= lpoly2nd[1];
+                    }
+                    else if (curAxis == 2)
+                    {
+                        ms_scaleZ[0] -= lpoly2nd[0];
+                        ms_scaleZ[1] -= lpoly2nd[1];
+                    }
+                }
+                for (i = 0; i < ptsSin.Length; i++)
+                {
+                    double x = ptsSin[i].X;
+                    double y = ptsSin[i].Y - (lpoly2nd[0] * x * x + lpoly2nd[1] * x + lpoly2nd[2]);
+                    ptsPoly[i] = new Point2d(x, y);
+                    if (y < errMin)
+                        errMin = y;
+                    if (y > errMax)
+                        errMax = y;
+                }
+            }
+            else
+            {
+                /////////////////////////////////////////////////////////////////////////////////////////////////////////
+                ////////////////////////////////////////////////////////////////////////////////////////////////////
+                /////
+                ///         Input : rawData
+                //
+                SineFitResult SinResSum = new SineFitResult();
+                SineFitResult CosResSum = new SineFitResult();
+                for (int itrCnt = 0; itrCnt < 4; itrCnt++)
+                {
+                    //  Cos Sin 보상 결과에 대해서 2차식 보상을 한번 더 한다.
+                    //  Fit To 2nd Poly
+                    //   먼저 2차 보상계수 추출
+                    lpoly2nd = new double[3];
+                    mFAL.mFZM.mcLMS2ndPoly(rawData, rawData.Length, ref lpoly2nd);
+                    ptsPoly = new Point2d[rawData.Length];
+
+                    errMin = 9999;
+                    errMax = -9999;
+                    for (i = 0; i < rawData.Length; i++)
+                    {
+                        double x = rawData[i].X;
+                        double y = rawData[i].Y - (lpoly2nd[0] * x * x + lpoly2nd[1] * x + lpoly2nd[2]);
+                        ptsPoly[i] = new Point2d(x, y);
+                        if (y < errMin)
+                            errMin = y;
+                        if (y > errMax)
+                            errMax = y;
+                    }
+                    // 
+                    coef2nd = -lpoly2nd[0];// * 3437.746771;
+                    coef1st = -lpoly2nd[1];
+                    //ppNew = errMax - errMin;
+                    //if (itrCnt==0)
+                    //    ppNewOrg = Math.Max(Math.Abs(errMax), Math.Abs(errMin));
+                    ////////////////////////////////////////////////////////////////////////////////////////////////////
+                    /////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+                    if (b2ndOnly)
+                        break;
+
+                    //  다음 Cos 보상
+                    SineFitResult result = FitToCosine(ptsPoly, axis);
+                    CosResSum.Amplitude += result.Amplitude;
+                    CosResSum.Slope += result.Slope;
+                    CosResSum.Period = result.Period;
+                    CosResSum.Offset += result.Offset;
+                    ptsCos = new Point2d[rawData.Length];
+
+
+                    for (i = 0; i < rawData.Length; i++)
+                    {
+                        double cosCompY = ptsPoly[i].Y - result.Amplitude * radToMin * Math.Cos(result.Period * ptsPoly[i].X) - result.Offset;
+                        ptsCos[i] = new Point2d(ptsPoly[i].X, cosCompY);
+                    }
+
+                    //  다음 Sin 보상
+                    SineFitResult result2 = FitToSine(ptsCos, axis);
+                    SinResSum.Amplitude += result2.Amplitude;
+                    SinResSum.Slope += result2.Slope;
+                    SinResSum.Period = result2.Period;
+                    SinResSum.Offset += result2.Offset;
+                    ptsSin = new Point2d[rawData.Length];
+
+                    for (i = 0; i < rawData.Length; i++)
+                    {
+                        double resData = ptsCos[i].Y - result2.Amplitude * radToMin * Math.Sin(result2.Period * ptsCos[i].X) - result2.Offset;
+                        ptsSin[i] = new Point2d(ptsCos[i].X, resData);
+                    }
+
+                    rawData = new Point2d[ptsSin.Length];
+                    for (i = 0; i < ptsSin.Length; i++)
+                    {
+                        rawData[i] = new Point2d(ptsSin[i].X, ptsSin[i].Y);
+                    }
+                }
+
+                ptsCos = new Point2d[rawDataOrg.Length];
+                for (i = 0; i < rawDataOrg.Length; i++)
+                {
+                    double cosCompY = rawDataOrg[i].Y - CosResSum.Amplitude * radToMin * Math.Cos(CosResSum.Period * rawDataOrg[i].X) - CosResSum.Offset;
+                    ptsCos[i] = new Point2d(rawDataOrg[i].X, cosCompY);
+                }
+                ptsSin = new Point2d[rawData.Length];
+                for (i = 0; i < rawData.Length; i++)
+                {
+                    double resData = ptsCos[i].Y - SinResSum.Amplitude * radToMin * Math.Sin(SinResSum.Period * ptsCos[i].X) - SinResSum.Offset;
+                    ptsSin[i] = new Point2d(ptsCos[i].X, resData);
+                }
+
+                lpoly2nd = new double[3];
+                mFAL.mFZM.mcLMS2ndPoly(ptsSin, ptsSin.Length, ref lpoly2nd);
+                ptsPoly = new Point2d[ptsSin.Length];
+
+                for (i = 0; i < ptsSin.Length; i++)
+                {
+                    double x = ptsSin[i].X;
+                    double y = ptsSin[i].Y - (lpoly2nd[0] * x * x + lpoly2nd[1] * x + lpoly2nd[2]);
+                    ptsPoly[i] = new Point2d(x, y);
+                    if (y < errMin)
+                        errMin = y;
+                    if (y > errMax)
+                        errMax = y;
+                }
+                coef2nd = -lpoly2nd[0];// * 3437.746771;
+                coef1st = -lpoly2nd[1];
+                ppNew = errMax - errMin;
+
+
+                calStr += "Cos Compensation : Amp = \t" + (-CosResSum.Amplitude).ToString("E3") + "\tSlope =\t" + (-CosResSum.Slope).ToString("E3") + "\t" + CosResSum.Offset.ToString("F5") + "\r\n";
+                calStr += "Sin Compensation : Amp = \t" + (-SinResSum.Amplitude).ToString("E3") + "\tSlope =\t" + (-SinResSum.Slope).ToString("E3") + "\t" + SinResSum.Offset.ToString("F5") + "\r\n";
+
+                if (!m__G.m_bPrismCS)
+                {
+                    if (curAxis == 3)
+                    {
+                        ms_txSin[0] += (-SinResSum.Amplitude);
+                        ms_txCos[0] += (-CosResSum.Amplitude);
+                        ms_scaleTX[0] += coef2nd;
+                        ms_scaleTX[1] += coef1st;
+                    }
+                    else if (curAxis == 4)
+                    {
+                        ms_tySin[0] += (-SinResSum.Amplitude);
+                        ms_tyCos[0] += (-CosResSum.Amplitude);
+                        ms_scaleTY[0] += coef2nd;
+                        ms_scaleTY[1] += coef1st;
+                    }
+                    else if (curAxis == 5)
+                    {
+                        ms_tzSin[0] += (-SinResSum.Amplitude);
+                        ms_tzCos[0] += (-CosResSum.Amplitude);
+                        ms_scaleTZ[0] += coef2nd;
+                        ms_scaleTZ[1] += coef1st;
+                    }
+                }
+                else
+                {
+                    if (curAxis == (int)Axis.TZ) // if (curAxis == 4)
+                    {
+                        ms_p45[0] += (-CosResSum.Amplitude);
+                        ms_p45[1] += (-SinResSum.Amplitude);
+                        ms_p45[2] += coef2nd;
+                        ms_p45[3] += coef1st;
+                    }
+                    else if (curAxis == (int)Axis.TX)
+                    {
+                        ms_pTX[0] += (-CosResSum.Amplitude);
+                        ms_pTX[1] += (-SinResSum.Amplitude);
+                        ms_pTX[2] += coef2nd;
+                        ms_pTX[3] += coef1st;
+                    }
+                }
+
+            }
+            //if (ms_p45[3] > 1.1 || ms_p45[3] < 0.9)
+            //    ms_p45[3] = 1.0;
+            //if (ms_p45[2] > 0.01 || ms_p45[2] < -0.01)
+            //    ms_p45[3] = 0;
+
+            double ppOrg_Last = 0;
+            double ppNew_Last = 0;
+            if (curAxis < 3)
+            {
+                ppOrg_Last = ppNewOrg;
+                ppNew_Last = ppNew;
+            }
+            else
+            {
+                ppOrg_Last = ppNewOrg * 60;
+                ppNew_Last = ppNew * 60;
+            }
+            calStr += "To add 2nd : =\t" + coef2nd.ToString("E3") + "\tTo add 1st =\t" + coef1st.ToString("E3") + "\t PPnew =\t" + ppNew_Last.ToString("F5") + "\t PPorg =\t" + ppOrg_Last.ToString("F5") + "\r\n";
+
             if (updateScaleNTheta)
             {
-                SaveScaleNTheta();
+                SaveScaleNTheta(iterationIndex);
                 LoadScaleNTheta();
             }
-            return 0;
+            AddVsnLog(calStr);
+            try
+            {
+                File.WriteAllText("D:\\data\\FitHistory.txt", calStr);
+            }
+            catch (Exception e)
+            {
+                AddVsnLog("While iterating calibration, " + e.ToString());
+            }
+            return res;
         }
-        public double CompensateP45TZ(double lp45TZ)
-        {
-            double correction = 0;
-            return CompensateP45TZ(lp45TZ, 0, 0, ref correction);
-        }
-
         public double CompensateP45TZ(double lp45TZ/*min*/, double orgTY/*min*/, double orgTZ/*min*/, ref double compPTY/*min*/) // return min
         {
             //  input min, return min
@@ -14434,15 +14775,6 @@ namespace CSH030Ex
                          / (orgTZ * orgTZ + orgTY * orgTY * cosAngle);
             return Math.Asin(sinTY) / radPerMin; // 라디안 -> 각분
         }
-
-        private void CompensatePrism(double[] prism, double orgTY, double orgTZ)
-        {
-            double compPTYforT45 = 0, compPTYforPTX = 0;
-            prism[2] = CompensateP45TZ(prism[2], orgTY, orgTZ, ref compPTYforT45);
-            prism[0] = CompensateP45TX(prism[0], orgTY, orgTZ, ref compPTYforPTX);
-            prism[1] = prism[1] - compPTYforT45 - compPTYforPTX;
-        }
-
 
         public void SaveMeasuredData_noTime(List<List<double[]>> stabilizedDataList, string fileName, string dirName, DateTime startTime)
         {
@@ -17354,6 +17686,8 @@ namespace CSH030Ex
 
         public async void RunScanTest(int itrCnt=1)
         {
+            int callIndex = 0;
+            int[] bNeedMoreRepeat = new int[6] { 2, 2, 2, 2, 2, 2 };
             if (motorizedMeasurementRun)
             {
                 AddVsnLog($"Motorized Measurement is running. Can not start RunScanTest()");
@@ -17487,6 +17821,7 @@ namespace CSH030Ex
                             {
                                 for (Axis sweepAxis = mStartAxis; sweepAxis <= Axis.TZ; sweepAxis++)
                                 {
+                                    if (bNeedMoreRepeat[(int)sweepAxis] == 0) continue;
                                     isCheckedSaveImg = chkSaveImg.Checked;
                                     FindCSHorg(true);   // Probe 리셋
 
@@ -17500,9 +17835,11 @@ namespace CSH030Ex
                                     //Thread.Sleep(1000);
                                     var stabilizedDataList = new List<List<double[]>> { ScanAxis(sweepAxis, loneWayStroke[(int)sweepAxis], lStep[(int)sweepAxis], false, false, false) };
                                     SaveMeasuredData(stabilizedDataList, $"{sweepAxis}_ScanA", "Scan");
-                            if (sweepAxis >= Axis.TX && !motorizedMeasurementAbort && !m__G.m_bPrismCS)
-                                PolySinCos(stabilizedDataList[0], (int)sweepAxis, mNumRepeatInSweep, itr + 1,
-                                    itr < itrCnt - 1, false, (int)sweepAxis);
+                                bool b2ndOnly = itr == 0 && itrCnt > 1 && !cbP45_1Times.Checked;
+                                if (itr < itrCnt - 1)
+                                    bNeedMoreRepeat[(int)sweepAxis] += PolySinCos(stabilizedDataList[0], (int)sweepAxis, mNumRepeatInSweep, ++callIndex, true, b2ndOnly);   //  X, Y, Z 축 할때도 이 함수를 호출하는가?
+                                else
+                                    bNeedMoreRepeat[(int)sweepAxis] += PolySinCos(stabilizedDataList[0], (int)sweepAxis, mNumRepeatInSweep, ++callIndex, false, b2ndOnly);
 
                                     //MotorXYZ(orgPos[0], orgPos[1] + 800, orgPos[2]);
                                     //Thread.Sleep(1000);
@@ -17539,12 +17876,14 @@ namespace CSH030Ex
                         }
                         else
                         {
-                            for (int i = 0; i < 1; i++)
+                            for (int i = 0; i < itrCnt && bNeedMoreRepeat[(int)axis] != 0; i++)
                             {
                                 var stabilizedDataList = new List<List<double[]>> { ScanAxis(axis, onewayStroke, step, isCheckedSaveImg, false, false) };
                                 SaveMeasuredData(stabilizedDataList, $"{axis}_Scan", "Scan");
-                        if (axis >= Axis.TX && axis <= Axis.TZ && !motorizedMeasurementAbort && !m__G.m_bPrismCS)
-                            PolySinCos(stabilizedDataList[0], (int)axis, mNumRepeatInSweep, i + 1, false, false, (int)axis);
+                                if (i < itrCnt - 1)
+                                    bNeedMoreRepeat[(int)axis] += PolySinCos(stabilizedDataList[0], (int)axis, mNumRepeatInSweep, ++callIndex, true);
+                                else
+                                    bNeedMoreRepeat[(int)axis] += PolySinCos(stabilizedDataList[0], (int)axis, mNumRepeatInSweep, ++callIndex, false);
                                 AddVsnLog($"--- {i + 1}번째 {axis} Axis Scan Completed ---");
                             }
                         }
@@ -18201,19 +18540,15 @@ namespace CSH030Ex
         public string mDataFile100 = "";
         private CancellationTokenSource prism45Cts;
 
-        private void btn45Test_Click(object sender, EventArgs e) => RunPrismTest(true);
-        private void btnPTX_Click(object sender, EventArgs e) => RunPrismTest(false);
-
-        private async void RunPrismTest(bool pT45orpTX)
+        private async void btn45Test_Click(object sender, EventArgs e)
         {
-            var button = pT45orpTX ? btn45Test : btnPTX;
 
             if (motorizedMeasurementRun)
             {
                 prism45Cts?.Cancel();
                 AddVsnLog($"Stop P45Test due to motorizedMeasurementRun");
                 motorizedMeasurementAbort = true;
-                button.Enabled = false;
+                btn45Test.Enabled = false;
                 return;
             }
 
@@ -18221,7 +18556,12 @@ namespace CSH030Ex
             sw.Start();
 
             motorizedMeasurementRun = true;
-            button.Text = "Stop";
+            btn45Test.Text = "Stop";
+            btn45Test.BackgroundImage = CSH030Ex.Properties.Resources.BtnYP;
+            cboAxis.SelectedItem = Axis.ALL;
+
+            manualLED = false;
+
 
             try
             {
@@ -18240,23 +18580,32 @@ namespace CSH030Ex
 
                 // 시간 예약 해제
                 //await Task.Delay(waitTime, token);
-                int itrCnt = 1;
-                if (cbP45_5Times.Checked)
-                    itrCnt = 5;
+                int itrCnt = 2;
+                if (cbP45_1Times.Checked)
+                {
+                    itrCnt = 1;
+                }
                 if (cbLongTerm.Checked)
                 {
                     mbLongTerm = true;
-                    itrCnt = 20;
+                    itrCnt = 30;
                 }
                 else
                     mbLongTerm = false;
 
                 await Task.Run(() =>
                 {
+                    LoadScaleNTheta();
+                    AddVsnLog($"Turn On Lighting.");
+                    m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
+                    m__G.fGraph.mDriverIC.SetLEDpower(2, (int)((mLEDcurrent[1]) * 500));
                     //Prism45SeparationTest();
                     //m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0); // Prism45SeparationTest사용할때는 SetTXTYOffset써야함.
-                    Thread.Sleep(8000);
-                    Prism45Test(itrCnt, pT45orpTX);
+                    Thread.Sleep(1000);
+
+                    Prism45Test(itrCnt, true);
+                    //Prism45Test2(itrCnt);
+
                 }, token);
             }
             catch (Exception ex)
@@ -18265,16 +18614,103 @@ namespace CSH030Ex
             }
             finally
             {
+                MotorSetHCS(0, 0, 0); // 좌표계 원상복귀
                 motorizedMeasurementRun = false;
                 motorizedMeasurementAbort = false;
+                btn45Test.Enabled = true;
+                btn45Test.Text = "P45 C";
+                btn45Test.BackgroundImage = CSH030Ex.Properties.Resources.BtnGN;
 
-                btn45Test.Enabled = btnPTX.Enabled = true;
-                button.Text = pT45orpTX ? "P45" : "PTX";
-                m__G.m_bPrismCS = false;
             }
             AddVsnLog($"All completed. Elapsed Time : {sw.ElapsedMilliseconds}ms");
 
         }
+
+        private async void btnPTX_Click(object sender, EventArgs e)
+        {
+            if (motorizedMeasurementRun)
+            {
+                prism45Cts?.Cancel();
+                AddVsnLog($"Stop P45Test due to motorizedMeasurementRun");
+                motorizedMeasurementAbort = true;
+                btnPTX.Enabled = false;
+                return;
+            }
+
+            Stopwatch sw = new Stopwatch();
+            sw.Start();
+
+            motorizedMeasurementRun = true;
+            btnPTX.Text = "Stop";
+            btnPTX.BackgroundImage = CSH030Ex.Properties.Resources.BtnYP;
+            cboAxis.SelectedItem = Axis.ALL;
+
+            manualLED = false;
+
+
+            try
+            {
+                TimeSpan targetTime = new TimeSpan(8, 0, 0);   // 오전 8시
+                DateTime now = DateTime.Now;
+                DateTime todayTarget = DateTime.Today.Add(targetTime);
+
+                // 이미 목표 시각이 지났으면 내일로 넘김
+                if (now > todayTarget)
+                    todayTarget = todayTarget.AddDays(1);
+
+                TimeSpan waitTime = todayTarget - now;
+
+                prism45Cts = new CancellationTokenSource();
+                var token = prism45Cts.Token;
+
+                // 시간 예약 해제
+                //await Task.Delay(waitTime, token);
+                int itrCnt = 2;
+                if (cbP45_1Times.Checked)
+                {
+                    itrCnt = 1;
+                }
+                if (cbLongTerm.Checked)
+                {
+                    mbLongTerm = true;
+                    itrCnt = 30;
+                }
+                else
+                    mbLongTerm = false;
+
+                await Task.Run(() =>
+                {
+                    LoadScaleNTheta();
+                    AddVsnLog($"Turn On Lighting.");
+                    m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
+                    m__G.fGraph.mDriverIC.SetLEDpower(2, (int)((mLEDcurrent[1]) * 500));
+                    //Prism45SeparationTest();
+                    //m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0); // Prism45SeparationTest사용할때는 SetTXTYOffset써야함.
+                    Thread.Sleep(1000);
+
+                    Prism45Test(itrCnt, false);
+                    //Prism45Test2(itrCnt);
+
+                }, token);
+            }
+            catch (Exception ex)
+            {
+                AddVsnLog($"Failed: {ex.Message}");
+            }
+            finally
+            {
+                MotorSetHCS(0, 0, 0); // 좌표계 원상복귀
+                motorizedMeasurementRun = false;
+                motorizedMeasurementAbort = false;
+                btnPTX.Enabled = true;
+                btnPTX.Text = "PTX C";
+                btnPTX.BackgroundImage = CSH030Ex.Properties.Resources.BtnGN;
+
+            }
+            AddVsnLog($"All completed. Elapsed Time : {sw.ElapsedMilliseconds}ms");
+
+        }
+
 
         // 3 -> -3 deg 구동   // xyz stage 만
         public void Prism45SeparationTest()
@@ -18530,8 +18966,16 @@ namespace CSH030Ex
             //////SaveOQCCondition();
 
 
+            int lNumRepeatInSweep = 1;
+            mNumRepeatInSweep = 1;
 
-            Axis pivotAxis = pT45orpTX ? Axis.TY : Axis.TZ;
+            Axis pivotAxis;
+
+            Axis curAxis = Axis.TY; //  pT45
+            if (!pT45orpTX)
+                curAxis = Axis.TZ;
+
+            for (pivotAxis = curAxis; pivotAxis <= curAxis; pivotAxis++) //PTX 동작 시 TY -> TZ 필요
             {
                 if (motorizedMeasurementAbort) return;
                 //AddVsnLog($"Start to find PrismCS {pivotAxis} Rotation");
@@ -18550,24 +18994,52 @@ namespace CSH030Ex
             //FindCSHorg(resetProbe);
 
             MotorMoveAbs6D(mCSHorg.X, mCSHorg.Y, mCSHorg.Z, 0, 0, 0);
-            GrabInitalMark();
-            AddVsnLog("Start to Measure");
-
-            int lNumRepeatInSweep = 1;
-            mNumRepeatInSweep = 1;
+            //GrabInitalMark();
 
             if (tbRepeatMeasure.Text.Length > 0)
                 lNumRepeatInSweep = int.Parse(tbRepeatMeasure.Text);
 
+
+            double uiStep = double.Parse(tbStep.Text);
+
+            if (pivotAxis == Axis.TY)
+            {
+                AddVsnLog("SetPivot P45\t" + PrismCSPivots[1].X.ToString("F4") + "\t" + PrismCSPivots[1].Y.ToString("F4") + "\t" + PrismCSPivots[1].Z.ToString("F4"));
+                MotorSetPivot(PrismCSPivots[1].X, PrismCSPivots[1].Y, PrismCSPivots[1].Z);
+            }
+            else
+            {
+                AddVsnLog("SetPivot PTX\t" + PrismCSPivots[2].X.ToString("F4") + "\t" + PrismCSPivots[2].Y.ToString("F4") + "\t" + PrismCSPivots[2].Z.ToString("F4"));
+                MotorSetPivot(PrismCSPivots[2].X, PrismCSPivots[2].Y, PrismCSPivots[2].Z);
+            }
+
+            //AddVsnLog("SetPivot P45\t" + PrismCSPivots[1].X.ToString("F4") + "\t" + PrismCSPivots[1].Y.ToString("F4") + "\t" + PrismCSPivots[1].Z.ToString("F4"));
+            //MotorSetPivot(PrismCSPivots[1].X, PrismCSPivots[1].Y, PrismCSPivots[1].Z);
+            AddVsnLog("Start to Measure");
+
             // 측정
+            int callIndex = 0;
+            int bNeedMoreRepeat = 2;
             for (int itr = 0; itr < itrCnt; itr++)
             {
-                int i = (int)pivotAxis;
+
+                int icurAxis = 4;
+                if (!pT45orpTX)
+                    icurAxis = 5;
+
+                for (int i = icurAxis; i <= icurAxis; i++) //PTX 동작 시 4-5 -> 5-6
                 {
                     mDataFile100 = "";
                     Axis axis = (Axis)i;
                     Axis prismAxis = Axis.TX;
+                    if (i == 5)
+                        prismAxis = Axis.TZ;
 
+                    if (bNeedMoreRepeat == 0)
+                    {
+                        callIndex++;
+                        continue;
+                    }
                     //if (axis == Axis.TZ) return;
 
                     switch (axis)
@@ -18585,15 +19057,14 @@ namespace CSH030Ex
                     }
                     mDataFile100 = $"PrismDrv_{prismAxis}_{DateTime.Now:yyMMdd_HHmmss}";
 
-                    AddVsnLog("SetPivot " + i.ToString() + "\t" + PrismCSPivots[i - 3].X.ToString("F4") + "\t" + PrismCSPivots[i - 3].Y.ToString("F4") + "\t" + PrismCSPivots[i - 3].Z.ToString("F4"));
-
-                    MotorSetPivot(PrismCSPivots[i - 3].X, PrismCSPivots[i - 3].Y, PrismCSPivots[i - 3].Z);
                     //  MotorSetHCS() 는 좌표계설정, 좌표계 설정이 Pivot 설정보다 앞서야 함 P45 에서는 좌표계 설정은 1회만 하면 됨.
                     //MotorSetHCS(PrismCSRotations[i - 3].X, PrismCSRotations[i - 3].Y, PrismCSRotations[i - 3].Z);
 
                     double onewayStroke = 3.0 * 60; //  +/- 180min
                                                     //double step = 0.01 * 60;    // 0.6min step 
                     double step = 10;    // 10min step 
+                    if (uiStep < step)
+                        step = uiStep;
 
                     mGageFullData.Clear();
                     mCalibrationFullData.Clear();
@@ -18602,14 +19073,15 @@ namespace CSH030Ex
 
                     if (motorizedMeasurementAbort) return;
                     double orgPos = MotorCurPosAxis(axis);
-                    Thread.Sleep(300);
+                    Thread.Sleep(100);
                     mAutoCalibrationIndex = 0;
 
 
-                    SingleFindMark();   //  측정 시험 시 Probe TZ1, TZ2 값을 각각 읽어들여야하고, Hexapod를 순수 Z 방향으로 이동시켰을 때 발생하는 probe 기울기를 보정해야한다.
+                    //SingleFindMark();   //  측정 시험 시 Probe TZ1, TZ2 값을 각각 읽어들여야하고, Hexapod를 순수 Z 방향으로 이동시켰을 때 발생하는 probe 기울기를 보정해야한다.
 
 
                     MotorSetHCS(45 * 60, 0, 0); // 그냥 이것이 P45 좌표계임.
+                    Thread.Sleep(400);
 
                     // 회전
                     double[] targetPositions = new double[] { -(onewayStroke) / 3, -(onewayStroke) * 2 / 3, -onewayStroke - 15, -onewayStroke - 10, -onewayStroke - 5 };
@@ -18626,14 +19098,12 @@ namespace CSH030Ex
                     double pos = orgPos - onewayStroke;
 
                     mNumRepeatInSweep = lNumRepeatInSweep;
-                    MotorSetHCS(45 * 60, 0, 0); // 그냥 이것이 P45 좌표계임.
-
 
                     m__G.m_bPrismCS = true;
 
                     GrabInitalMark();
                     MotorMoveAbsAxis(axis, pos - 10);
-                    Thread.Sleep(300);
+                    Thread.Sleep(400);
                     while (movingStroke <= onewayStroke)
                     {
                         if (motorizedMeasurementAbort) return;
@@ -18648,23 +19118,35 @@ namespace CSH030Ex
 
                     // Data
                     var stabilizedDataList = new List<List<double[]>> { mCalibrationFullData.ToList() };
-                    var fitData = new List<double[]>();
-                    SaveMeasuredData(stabilizedDataList, $"{prismAxis}_Prsm", "Scan", fitData);
-                    if (!motorizedMeasurementAbort && fitData.Count == stabilizedDataList[0].Count)
-                        PolySinCos(fitData, (int)prismAxis, mNumRepeatInSweep, itr + 1,
-                            itr < itrCnt - 1, false, pT45orpTX ? 7 : 8);
+                    SaveMeasuredData(stabilizedDataList, $"{prismAxis}_Prsm", "Scan");
+                    if (m__G.m_bPrismCS)
+                    {
+                        //if (itr < itrCnt - 1)
+                        //    bNeedMoreRepeat += PolySinCos(stabilizedDataList[0], (int)Axis.TZ, mNumRepeatInSweep, ++callIndex, true);
+                        //else
+                        //    bNeedMoreRepeat += PolySinCos(stabilizedDataList[0], (int)Axis.TZ, mNumRepeatInSweep, ++callIndex, false);
+                        if (i == 4)
+                        {
+                            if (itr < itrCnt - 1)
+                                bNeedMoreRepeat += PolySinCos(stabilizedDataList[0], (int)Axis.TZ, mNumRepeatInSweep, ++callIndex, true, false, 7);
+                            else
+                                bNeedMoreRepeat += PolySinCos(stabilizedDataList[0], (int)Axis.TZ, mNumRepeatInSweep, ++callIndex, false, false, 7);
+                        }
+                        else if (i == 5)
+                        {
+                            if (itr < itrCnt - 1)
+                                bNeedMoreRepeat += PolySinCos(stabilizedDataList[0], (int)Axis.TX, mNumRepeatInSweep, ++callIndex, true, false, 8);
+                            else
+                                bNeedMoreRepeat += PolySinCos(stabilizedDataList[0], (int)Axis.TX, mNumRepeatInSweep, ++callIndex, false, false, 8);
+                        }
+                    }
 
                     m__G.m_bPrismCS = false;
+                }
+                if (mbLongTerm && itr < itrCnt - 1)
+                    Thread.Sleep(1800000);//  Waiting for 10minute
 
-
-
-                    //AppendMeasuredData(stabilizedDataList, mDataFile100, "Prism45");
             }
-            MotorSetHCS(0, 0, 0);
-            MotorSetPivot(0, 0, 0);
-            }
-
-
             // 한 축 측정완료시 rawData 메일 전송
             //string attachFilePath = $"{m__G.m_RootDirectory}\\DoNotTouch\\Admin\\StabilizedData_{camID0}_{mDataFile100}.csv";
             //CWilliamEmailer.SendMailToWilliam($"Prism45 {prismAxis}축 구동측정", "Mail Test", attachFilePath);

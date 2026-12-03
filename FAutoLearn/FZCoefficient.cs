@@ -9673,6 +9673,75 @@ namespace FAutoLearn
 
             return (a0, offset, ppOrg, ppFinal);
         }
+        public static (double slope, double offset, double ppOrg, double ppFinal) FitLineMinWidth(Point2d[] points)
+        {
+            if (points == null || points.Length < 2)
+                throw new ArgumentException(
+                    "At least two points are required.");
+
+            double ppOrg = 0;
+            double ppFinal = 0;
+            double[] slope = new double[11];
+            double[] error = new double[11];
+            int[] index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+
+            double minY = 9999;
+            double maxY = -9999;
+            int n = points.Length;
+            double offset = 0;
+            for (int i = 0; i < n; i++)
+            {
+                offset += points[i].Y;
+                if (points[i].Y < minY)
+                    minY = points[i].Y;
+                if (points[i].Y > maxY)
+                    maxY = points[i].Y;
+            }
+            offset /= n;
+            ppOrg = maxY - minY;
+
+            int itr = 10;
+            //  initial equation  : y = (p[n].Y - p[0].Y)/(p[n].X - p[0].X) * ( X - p[0].X) + offset;
+            double a0 = (points[n - 1].Y - points[0].Y) / (points[n - 1].X - points[0].X);
+            double b0 = offset;
+            double err = 0;
+            for (int k = -5; k < 6; k++)
+                slope[k + 5] = a0 + 0.2 * k * (maxY - minY) / (points[n - 1].X - points[0].X);
+
+            double slopeAmp = 0.2 * (maxY - minY) / (points[n - 1].X - points[0].X);
+
+            while (itr > 0)
+            {
+                error = new double[11];
+                index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+
+                for (int k = -5; k < 6; k++)
+                {
+                    minY = 9999;
+                    maxY = -9999;
+                    for (int i = 0; i < n; i++)
+                    {
+                        err = points[i].Y - slope[k + 5] * points[i].X - offset;
+                        if (err < minY)
+                            minY = err;
+                        if (err > maxY)
+                            maxY = err;
+                    }
+                    error[k + 5] = maxY - minY;
+                }
+                Array.Sort(error, index);
+                ppFinal = error[0];
+                a0 = slope[index[0]];
+                slopeAmp /= 2;
+                for (int k = -5; k < 6; k++)
+                    slope[k + 5] = a0 + k * slopeAmp;
+
+
+                itr--;
+            }
+
+            return (a0, offset, ppOrg, ppFinal);
+        }
         //  y = a * sin(m * x) + c
         public class SineFitResult
         {
@@ -9703,24 +9772,12 @@ namespace FAutoLearn
             return new SineFitResult
             {
                 Amplitude = finalAc.A,
-                Period    = finalAc.P,
-                Offset    = finalAc.Offset,
-                PPorg     = finalAc.ppOrg,
-                PPres     = finalAc.ppFinal,
-                Slope     = finalAc.slope,
+                Period = finalAc.P,
+                Offset = finalAc.Offset,
+                PPorg = finalAc.ppOrg,
+                PPres = finalAc.ppFinal,
+                Slope = finalAc.slope,
             };
-        }
-        private static double FitFrequency(int axis, double fullstroke, double factor)
-        {
-            switch (axis)
-            {
-                case 3: factor = 1.89; break;
-                case 4: factor = 2.39; break;
-                case 5: factor = 2.70; break;
-                case 7: factor = 2.20; break;
-                case 8: factor = 2.00; break;
-            }
-            return factor * Math.PI / fullstroke;
         }
         private static (double A, double P, double Offset, double ppOrg, double ppFinal, double slope) SolveAmplitudeAndOffset(Point2d[] points, int axis = 0)
         {
@@ -9728,11 +9785,24 @@ namespace FAutoLearn
             double[] error = new double[11];
             double[] slope = new double[11];
             double fullstroke = Math.Abs(points[n - 1].X - points[0].X);
-            double period = FitFrequency(axis, fullstroke, 2.2);
+            double period = 2.2 * Math.PI / fullstroke; //  Full Stroke 에서 1.1 주기의 오차 Profile 가정   -> 030EX 일 떄
             double offset = 0;
             int[] index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
             double minY = 9999;
             double maxY = -9999;
+
+            if (axis == 3) //TX
+                period = 1.89 * Math.PI / fullstroke;
+            if (axis == 4) //TY
+                period = 2.39 * Math.PI / fullstroke;
+            if (axis == 5) //TZ
+                period = 2.7 * Math.PI / fullstroke;
+
+            if (axis == 8) //PTX
+                period = 2.0 * Math.PI / fullstroke;
+            if (axis == 7) //PT45
+                period = 2.2 * Math.PI / fullstroke;
+
             for (int i = 0; i < n; i++)
             {
                 offset += points[i].Y;
@@ -9746,17 +9816,17 @@ namespace FAutoLearn
             double[] amplitude = new double[11];
             double dAmplitude = (maxY - minY) / 3;
             for (int k = -5; k < 6; k++)
-                amplitude[k+5] = (k + 0.5) * dAmplitude;
+                amplitude[k + 5] = (k + 0.5) * dAmplitude;
 
 
-            int itr = 8;
+            int itr = 20;
             double oldAmplitude = 0;
             double err = 0;
             double ppFinal = 0;
             double slopeFinal = 0;
 
 
-            while (itr>0)
+            while (itr > 0)
             {
                 for (int k = 0; k < 11; k++)
                 {
@@ -9777,13 +9847,13 @@ namespace FAutoLearn
                     slope[k] = lResult.slope;
                 }
                 Array.Sort(error, index);
-                dAmplitude /= 2;
+                dAmplitude = dAmplitude*0.7;
                 ppFinal = error[0];
                 slopeFinal = slope[index[0]];
 
                 oldAmplitude = amplitude[index[0]];
                 for (int k = -5; k < 6; k++)
-                    amplitude[k+5] = (k + 0.5) * dAmplitude + oldAmplitude;
+                    amplitude[k + 5] = (k + 0.5) * dAmplitude + oldAmplitude;
 
                 error = new double[11];
                 index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
@@ -9820,11 +9890,24 @@ namespace FAutoLearn
             double[] error = new double[11];
             double[] slope = new double[11];
             double fullstroke = Math.Abs(points[n - 1].X - points[0].X);
-            double period = FitFrequency(axis, fullstroke, 3.0);
+            double period = 3.0 * Math.PI / fullstroke; // Full Stroke 에서 1.5 주기의 오차 Profile 가정   -> 030EX 일 떄
             double offset = 0;
             int[] index = new int[11] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
             double minY = 9999;
             double maxY = -9999;
+
+            if (axis == 3) //TX
+                period = 1.89 * Math.PI / fullstroke;
+            if (axis == 4) //TY
+                period = 2.39 * Math.PI / fullstroke;
+            if (axis == 5) //TZ
+                period = 2.7 * Math.PI / fullstroke;
+
+            if (axis == 8) //PTX
+                period = 2.0 * Math.PI / fullstroke;
+            if (axis == 7) //PT45
+                period = 2.2 * Math.PI / fullstroke;
+
             for (int i = 0; i < n; i++)
             {
                 offset += points[i].Y;
@@ -9841,7 +9924,7 @@ namespace FAutoLearn
                 amplitude[k + 5] = (k + 0.5) * dAmplitude;
 
 
-            int itr = 9;
+            int itr = 20;
             double oldAmplitude = 0;
             double err = 0;
             double ppFinal = 0;
@@ -9869,7 +9952,7 @@ namespace FAutoLearn
                     slope[k] = lResult.slope;
                 }
                 Array.Sort(error, index);
-                dAmplitude /= 2;
+                dAmplitude = dAmplitude* 0.7;
                 ppFinal = error[0];
                 slopeFinal = slope[index[0]];
 
