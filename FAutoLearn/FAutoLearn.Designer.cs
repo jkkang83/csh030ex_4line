@@ -1686,7 +1686,7 @@
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "FAutoLearn";
-            this.Text = "CSH030EX Model Configuration 261026 - 4Line + OMM";
+            this.Text = "CSH030EX Model Configuration 261204 - 4Line + OMM";
             this.Load += new System.EventHandler(this.Form1_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dataGridView3)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.dataGridView2)).EndInit();

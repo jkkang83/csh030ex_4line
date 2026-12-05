@@ -1,6 +1,8 @@
 ﻿using MathNet.Numerics.LinearAlgebra;
 using MathNet.Numerics.LinearAlgebra.Double;
 using OpenCvSharp;
+using OpenCvSharp.Features2D;
+using OpenCvSharp.Flann;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -49,7 +51,8 @@ namespace FAutoLearn
         public double vSin40 = Math.Sin(40.0 / 180 * Math.PI);//Math.Sin(39.9 / 180 * Math.PI);
         public double vSec40 = 1 / Math.Cos(40.0 / 180 * Math.PI);//;1/Math.Cos(39.9 / 180 * Math.PI);
         public double vCos40 = Math.Cos(40.0 / 180 * Math.PI);//Math.Cos(39.9 / 180 * Math.PI);
-
+        public bool mFiducialSuitabilityCheck = false;
+        public double mFiducialSuitabilityValue = 0;
         public bool mbMasterCCS = false;
         public double[] mMasterCCS = new double[3] { 0, 0, 0 };
 
@@ -5885,7 +5888,7 @@ namespace FAutoLearn
 
         public int[] mPeakOrder = new int[24];   //                mPeakOrder[i] = new int[24]; // 6 *  [ 0 - 1 - 2 - 3 : L - R - T - B ]
 
-        public double[] ConvergePeakX2(int id, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW_, double yH_, ref int peaktype, int iIndex = 0, double[] prevRes=null)
+        public double[] ConvergePeakX2(int id, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW_, double yH_, int iIndex = 0)
         {
             //  오직 X 방향 Edge 추출에만 활용한다.
 
@@ -5907,10 +5910,13 @@ namespace FAutoLearn
             double xW = xW_;
             double yH = yH_ + 7;
 
+
             int fxi0 = xi0;
             double oldf = fxi0;
             double sumXY = 0;
             double sumY = 0;
+            double sumXY2 = 0;
+            double sumY2 = 0;
 
             int kLength = (int)(width / 3 + 1);
 
@@ -5935,29 +5941,26 @@ namespace FAutoLearn
             if (yH > height - 1)
                 yH = height - 1;
 
+            int potentialType = 0;
             double ry = (yia - yi0) - (int)(yia - yi0);
             int xi0_i = 0;
             int pIndex = 0;
             double peak = -99999;
 
-            double pY = 0;
-            double err = 999;
-            double err_1 = 999;
+            int npIndex = 0;
+            double npeak = 99999;
 
-            uint itr = 0;
-            double[] errMem = new double[10];
-            int errMemCnt = 0;
-            double roughpeak_icur = 0;
-            double roughPeak_icur_1 = 0;
             int incCnt = 0;
             int repeatCnt = 0;
 
+            //bool negPeak = false;
             int maxLength = 0;
 
+
+            //if (peaktype % 100 == 2)    
+            //    negPeak = true;
+
             int inversion = (width + 1) / 2;
-            int icur = 0;
-            int newi = 0;
-            double ratioXroughPeak = 0;
 
 
             ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -5970,76 +5973,10 @@ namespace FAutoLearn
 
             try
             {
-                if (prevRes==null)
+                //  Iteration 하기 전에 절대 Peak 위치를 찾아서 거기서부터 출발해야 한다. 안그러면 Peak 가 초기 검색범위에 없어서 실패할 수 있다.
+                while (repeatCnt < 6)
                 {
-                    //  Iteration 하기 전에 절대 Peak 위치를 찾아서 거기서부터 출발해야 한다. 안그러면 Peak 가 초기 검색범위에 없어서 실패할 수 있다.
-                    while (repeatCnt < 6)
-                    {
-                        //  앞쪽 Edge 만 찾는다, X peak 를 찾는게 목적이다.
-                        for (i = 0; i < kLength; i++)
-                        {
-                            xi0_i = (int)(xi0 + i);
-                            double weight = 1;
-                            if (i == 0)
-                                weight = 1 - xi0_r;
-                            else if (i == kLength - 1)
-                                weight = xi0_r;
-
-                            peakIndex[i] = i;
-                            for (int j = yi0; j < yi0 + yH; j++)
-                                roughPeak[i] += (1 - ry) * Xidiffsrc[xi0_i + j * width] + ry * Xidiffsrc[xi0_i + (j + 1) * width];
-
-                            roughPeak[i] = weight * roughPeak[i];
-                            //  좌측 찾고 우측 이어서 찾을 것이므로 부호 불필요
-                            //  첫번째 + peak 찾으면 됨.
-                            roughPeakBk[i] = roughPeak[i];
-                            if (peak < roughPeakBk[i])
-                            {
-                                pIndex = i;
-                                peak = roughPeakBk[i];
-                            }
-                        }
-
-                        if (pIndex > kLength - 4 && incCnt < 6)
-                        {
-                            //  Edge 가 너무 뒤에 있으면 뒤쪽으로 이동해서 다시찾기
-                            kLength++;
-                            incCnt++;
-                        }
-                        if (pIndex < 5)
-                        {
-                            if (xi0 == 0)
-                                break;
-
-                            //  Edge 가 너무 앞에 있으면 앞쪽으로 이동해서 다시찾기
-                            xi0--;
-                            repeatCnt++;
-                            peak = -99999;
-                            roughPeak = new double[kLength + 6];
-                            roughPeakBk = new double[kLength + 6];
-                            peakIndex = new int[kLength + 6];
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
-
-                    //int iFrom = (pIndex - 5 < 0 ? 0 : pIndex - 5);
-                    //int iTo = (kLength - pIndex < 6 ? kLength - 1 : pIndex + 5);
-                    //int effLength = iTo - iFrom + 1;
-                    //effPeak = new double[effLength];
-                    //effIndex = new int[effLength];
-
-                    ////  Potential Peak 앞뒤로 최대 11 개만 이용하도록 복사
-                    //Array.Copy(roughPeakBk, iFrom, effPeak, 0, effLength);
-                    //Array.Copy(peakIndex,   iFrom, effIndex, 0, effLength);
-                    //Array.Sort(effPeak, effIndex);  //  더 빠른 함수로 변경 필요  231116
-                    //fxi0 = effIndex[effIndex.Length - 1];
-                    fxi0 = pIndex;
-                }
-                else
-                {
+                    //  앞쪽 Edge 만 찾는다, X peak 를 찾는게 목적이다.
                     for (i = 0; i < kLength; i++)
                     {
                         xi0_i = (int)(xi0 + i);
@@ -6054,9 +5991,53 @@ namespace FAutoLearn
                             roughPeak[i] += (1 - ry) * Xidiffsrc[xi0_i + j * width] + ry * Xidiffsrc[xi0_i + (j + 1) * width];
 
                         roughPeak[i] = weight * roughPeak[i];
+                        //  좌측 찾고 우측 이어서 찾을 것이므로 부호 불필요
+                        //  첫번째 + peak 찾으면 됨.
                         roughPeakBk[i] = roughPeak[i];
+                        if (peak < roughPeakBk[i])
+                        {
+                            pIndex = i;
+                            peak = roughPeakBk[i];
+                        }
+                    }
+
+                    if (pIndex > kLength - 4 && incCnt < 6)
+                    {
+                        //  Edge 가 너무 뒤에 있으면 뒤쪽으로 이동해서 다시찾기
+                        kLength++;
+                        incCnt++;
+                    }
+                    if (pIndex < 5)
+                    {
+                        if (xi0 == 0)
+                            break;
+
+                        //  Edge 가 너무 앞에 있으면 앞쪽으로 이동해서 다시찾기
+                        xi0--;
+                        repeatCnt++;
+                        peak = -99999;
+                        roughPeak = new double[kLength + 6];
+                        roughPeakBk = new double[kLength + 6];
+                        peakIndex = new int[kLength + 6];
+                    }
+                    else
+                    {
+                        break;
                     }
                 }
+
+                //int iFrom = (pIndex - 5 < 0 ? 0 : pIndex - 5);
+                //int iTo = (kLength - pIndex < 6 ? kLength - 1 : pIndex + 5);
+                //int effLength = iTo - iFrom + 1;
+                //effPeak = new double[effLength];
+                //effIndex = new int[effLength];
+
+                ////  Potential Peak 앞뒤로 최대 11 개만 이용하도록 복사
+                //Array.Copy(roughPeakBk, iFrom, effPeak, 0, effLength);
+                //Array.Copy(peakIndex,   iFrom, effIndex, 0, effLength);
+                //Array.Sort(effPeak, effIndex);  //  더 빠른 함수로 변경 필요  231116
+                //fxi0 = effIndex[effIndex.Length - 1];
+                fxi0 = pIndex;
             }
             catch (Exception e)
             {
@@ -6068,41 +6049,44 @@ namespace FAutoLearn
             //  상황에 따라 고정값 적용이 적합. 즉 Focusing 수준에 따라서 2가지 또는 3가지 값중 선택하는 방식은 가능할 것 같음.
             //  실험적으로 xW = 7 일때 반복성이 가장 좋은 것으로 나타남.
 
+            int icur = 0;
             sumXY = 0;
             sumY = 0;
 
+            int newi = 0;
+            double ratioXroughPeak = 0;
             maxLength = roughPeakBk.Length - 1;
 
-            if ( prevRes == null)
+            //  X축은 -4 ~ 4 범위에서 Max Gradient Point 계산
+            for (newi = -2; newi < 3; newi++)
             {
-                //  X축은 -4 ~ 4 범위에서 Max Gradient Point 계산
-                for (newi = -2; newi < 3; newi++)
-                {
-                    icur = newi + fxi0;// - (int)xi0;  //  xi0 는 나중에 Offset 으로 넣으면 된다.
-                    if (icur < 0) continue;
-                    if (icur >= maxLength) break;
-                    //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
-                    ratioXroughPeak = roughPeakBk[icur];
-                    if (ratioXroughPeak < 0)
-                        ratioXroughPeak = ratioXroughPeak / 5;
+                icur = newi + fxi0;// - (int)xi0;  //  xi0 는 나중에 Offset 으로 넣으면 된다.
+                if (icur < 0) continue;
+                if (icur >= maxLength) break;
+                //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
+                ratioXroughPeak = roughPeakBk[icur];
+                if (ratioXroughPeak < 0)
+                    ratioXroughPeak = ratioXroughPeak / 5;
 
-                    sumXY += ratioXroughPeak * (newi + fxi0);
-                    sumY += ratioXroughPeak;
-                }
-                res1st = sumXY / (double)sumY;
-
-                if (res1st < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
-                    res1st = 5; //  Peak 좌표 , 단지 불량인지확인할 수 있도록 최소조치만 한다.
-
+                sumXY += ratioXroughPeak * (newi + fxi0);
+                sumY += ratioXroughPeak;
             }
-            else
-            {
-                res1st = prevRes[0] - xi0;
-            }
+            res1st = sumXY / (double)sumY;
+
+            if (res1st < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
+                res1st = 5; //  Peak 좌표 , 단지 불량인지확인할 수 있도록 최소조치만 한다.
 
             double simpleRes = res1st;
             double oldres = res1st;
+            double pY = 0;
+            double err = 999;
+            double err_1 = 999;
 
+            uint itr = 0;
+            double[] errMem = new double[10];
+            int errMemCnt = 0;
+            double roughpeak_icur = 0;
+            double roughPeak_icur_1 = 0;
 
             try
             {
@@ -6112,7 +6096,9 @@ namespace FAutoLearn
                     double rx = res1st - irx;
                     sumXY = 0;
                     sumY = 0;
-                    for (newi = -3; newi < 4; newi++)   //  -4 ~ 4 보다 -3 ~ +3 이 더 정확함
+                    sumXY2 = 0;
+                    sumY2 = 0;
+                    for (newi = -3; newi < 4; newi++)   //  -4 ~ 4 보다 -3 ~ +3 이 더 정확함 // Stemco -4, 5 // Calibration -3, 4
                     {
                         icur = newi + irx;// - (int)xi0;
                         if (icur < 0) continue;
@@ -6138,8 +6124,18 @@ namespace FAutoLearn
                         {
                             pY = roughpeak_icur;
                         }
-                        //if (newi == -3 || newi == 3)
-                        //    pY = 0.8 * pY;
+                        //  새로 추가
+                        if (newi == 0)
+                            pY = 1.25 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                        else if (newi == -1 || newi == 1)
+                            pY = 1.15 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                        else if (newi == -2 || newi == 2)
+                            pY = 1.05 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                        if (newi == -3 || newi == 3)
+                            pY = 0.9 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
 
                         sumXY += (newi + res1st) * pY;
                         sumY += pY;
@@ -6199,75 +6195,16 @@ namespace FAutoLearn
             roughPeak = new double[kLength + 6];
             roughPeakBk = new double[kLength + 6];
 
-            xi0 = (int)(width - res1st - 13);
+            xi0 = (int)(width - res1st - 10);
             peak = 0;
 
             try
             {
-                if ( prevRes==null)
+                //  Iteration 하기 전에 절대 Peak 위치를 찾아서 거기서부터 출발해야 한다. 안그러면 Peak 가 초기 검색범위에 없어서 실패할 수 있다.
+                while (repeatCnt < 6)
                 {
-                    //  Iteration 하기 전에 절대 Peak 위치를 찾아서 거기서부터 출발해야 한다. 안그러면 Peak 가 초기 검색범위에 없어서 실패할 수 있다.
-                    while (repeatCnt < 6)
-                    {
-                        //  뒤쪽 Edge 만 찾는다.
-                        for (i = 0; i < res1st + 13; i++)
-                        {
-                            xi0_i = (int)(xi0 + i);
-                            peakIndex[i] = i;
-                            for (int j = yi0; j < yi0 + yH; j++)
-                                roughPeak[i] -= ((1 - ry) * Xidiffsrc[xi0_i + j * width] + ry * Xidiffsrc[xi0_i + (j + 1) * width]);
-
-                            //  우측 찾기 부호반전함.
-
-                            //  첫번째 + peak 찾으면 됨.
-                            roughPeakBk[i] = roughPeak[i];
-                            if (peak < roughPeakBk[i])
-                            {
-                                pIndex = i;
-                                peak = roughPeakBk[i];
-                            }
-                        }
-
-                        if (pIndex > res1st + 5 && incCnt < 6)
-                        {
-                            //  Edge 가 너무 뒤에 있으면 더이상 뒤로 이동은 불가능. 버퍼에 데이터가 없음
-                            ;
-                        }
-                        if (pIndex < 5)
-                        {
-                            if (xi0 == 0)
-                                break;
-
-                            //  Edge 가 너무 앞에 있으면 앞쪽으로 이동해서 다시찾기
-                            xi0--;
-                            repeatCnt++;
-                            peak = -99999;
-                            roughPeak = new double[kLength + 6];
-                            roughPeakBk = new double[kLength + 6];
-                            peakIndex = new int[kLength + 6];
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
-
-                    //int iFrom = (pIndex - 5 < 0 ? 0 : pIndex - 5);
-                    //int iTo = (kLength - pIndex < 6 ? kLength - 1 : pIndex + 5);
-                    //int effLength = iTo - iFrom + 1;
-                    //effPeak = new double[effLength];
-                    //effIndex = new int[effLength];
-
-                    ////  Potential Peak 앞뒤로 최대 11 개만 이용하도록 복사
-                    //Array.Copy(roughPeakBk, iFrom, effPeak, 0, effLength);
-                    //Array.Copy(peakIndex, iFrom, effIndex, 0, effLength);
-                    //Array.Sort(effPeak, effIndex);  //  더 빠른 함수로 변경 필요  231116
-                    //fxi0 = effIndex[effIndex.Length - 1];
-                    fxi0 = pIndex;
-                }
-                else
-                {
-                    for (i = 0; i < res1st + 13; i++)
+                    //  뒤쪽 Edge 만 찾는다.
+                    for (i = 0; i < res1st + 10; i++)
                     {
                         xi0_i = (int)(xi0 + i);
                         peakIndex[i] = i;
@@ -6284,7 +6221,43 @@ namespace FAutoLearn
                             peak = roughPeakBk[i];
                         }
                     }
+
+                    if (pIndex > res1st + 5 && incCnt < 6)
+                    {
+                        //  Edge 가 너무 뒤에 있으면 더이상 뒤로 이동은 불가능. 버퍼에 데이터가 없음
+                        ;
+                    }
+                    if (pIndex < 5)
+                    {
+                        if (xi0 == 0)
+                            break;
+
+                        //  Edge 가 너무 앞에 있으면 앞쪽으로 이동해서 다시찾기
+                        xi0--;
+                        repeatCnt++;
+                        peak = -99999;
+                        roughPeak = new double[kLength + 6];
+                        roughPeakBk = new double[kLength + 6];
+                        peakIndex = new int[kLength + 6];
+                    }
+                    else
+                    {
+                        break;
+                    }
                 }
+
+                //int iFrom = (pIndex - 5 < 0 ? 0 : pIndex - 5);
+                //int iTo = (kLength - pIndex < 6 ? kLength - 1 : pIndex + 5);
+                //int effLength = iTo - iFrom + 1;
+                //effPeak = new double[effLength];
+                //effIndex = new int[effLength];
+
+                ////  Potential Peak 앞뒤로 최대 11 개만 이용하도록 복사
+                //Array.Copy(roughPeakBk, iFrom, effPeak, 0, effLength);
+                //Array.Copy(peakIndex, iFrom, effIndex, 0, effLength);
+                //Array.Sort(effPeak, effIndex);  //  더 빠른 함수로 변경 필요  231116
+                //fxi0 = effIndex[effIndex.Length - 1];
+                fxi0 = pIndex;
             }
             catch (Exception e)
             {
@@ -6299,28 +6272,20 @@ namespace FAutoLearn
             newi = 0;
             ratioXroughPeak = 0;
             maxLength = roughPeakBk.Length - 1;
-            if (prevRes == null)
+            for (newi = -4; newi < 5; newi++)
             {
-                for (newi = -3; newi < 4; newi++)
-                {
-                    icur = newi + fxi0;// - (int)xi0;
-                    if (icur < 0) continue;
-                    if (icur >= maxLength) break;
-                    //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
-                    ratioXroughPeak = roughPeakBk[icur];
-                    sumXY += ratioXroughPeak * (newi + fxi0);
-                    sumY += ratioXroughPeak;
-                }
-                res2nd = sumXY / (double)sumY;
-
-                if (res2nd < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
-                    res2nd = 5; //  Peak 좌표
+                icur = newi + fxi0;// - (int)xi0;
+                if (icur < 0) continue;
+                if (icur >= maxLength) break;
+                //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
+                ratioXroughPeak = roughPeakBk[icur];
+                sumXY += ratioXroughPeak * (newi + fxi0);
+                sumY += ratioXroughPeak;
             }
-            else
-            {
-                res2nd = prevRes[1] - xi0;
-            }
+            res2nd = sumXY / (double)sumY;
 
+            if (res2nd < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
+                res2nd = 5; //  Peak 좌표
                             //
                             //  simpleRes = res2nd;
             oldres = res2nd;
@@ -6342,7 +6307,9 @@ namespace FAutoLearn
                     double rx = res2nd - irx;
                     sumXY = 0;
                     sumY = 0;
-                    for (newi = -3; newi < 4; newi++)   //  -4 ~ 4 보다 -3 ~ +3 이 더 정확함
+                    sumXY2 = 0;
+                    sumY2 = 0;
+                    for (newi = -3; newi < 4; newi++)   //  -4 ~ 4 보다 -3 ~ +3 이 더 정확함 // Stemco -4, 5 // Calibration -3, 4
                     {
                         icur = newi + irx;// - (int)xi0;
                         if (icur < 0) continue;
@@ -6369,8 +6336,20 @@ namespace FAutoLearn
                         {
                             pY = roughpeak_icur;
                         }
-                        //if (newi == -3 || newi == 3)
-                        //    pY = 0.8 * pY;
+
+                        //  새로 추가
+                        if (newi == 0)
+                            pY = 1.25 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                        else if (newi == -1 || newi == 1)
+                            pY = 1.15 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                        else if (newi == -2 || newi == 2)
+                            pY = 1.05 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                        if (newi == -3 || newi == 3)
+                            pY = 0.9 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+
 
                         sumXY += (newi + res2nd) * pY;
                         sumY += pY;
@@ -6425,8 +6404,7 @@ namespace FAutoLearn
             return res;
         }
 
-
-        public double[] ConvergePeakX3(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, ref int peaktype, int iIndex = 0, double[] prevRes=null)
+        public double[] ConvergePeakX3(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, int iIndex = 0)
         {
             //  원본 영상의 크기 width, height 로서 ROI 범위의 조각영상인 것을 전제로 한다.
             //  xi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 X 좌표
@@ -6448,6 +6426,8 @@ namespace FAutoLearn
             double oldf = fxi0;
             double sumXY = 0;
             double sumY = 0;
+            double sumXY2 = 0;
+            double sumY2 = 0;
 
             int kLength = (int)(width - xia);
 
@@ -6488,11 +6468,17 @@ namespace FAutoLearn
             double[] resEdge = new double[9];
             int slopeDir = 1;
             double[] maxSlope = new double[8];
+            double lshift = 0;
+            double pY_05 = 0;
 
+            int newStart = -4;  //  STEMCO Mark 적용 시 -4 로 변경 필요
+            int newEnd = 5;  //  STEMCO Mark 적용 시 -5 로 변경 필요
 
-            //if (peaktype % 100 == 2)
-            //    negPeak = true;
-
+            if (si < 3)
+            {
+                newStart = -3;  //  -3
+                newEnd = 4; //  4
+            }
             ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
             ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
             //  반복성향상 전후 비교검토용
@@ -6507,102 +6493,7 @@ namespace FAutoLearn
                 //  Y 방향은 첫번째 + Peak 를 찾으면 됨.
                 //  X 방향은 좌측은 + Peak
                 //  X 방향은 우측은 - Peak 
-                if (prevRes == null)
-                {
-                    while (repeatCnt < 6)
-                    {
-                        for (i = 0; i < kLength; i++)
-                        {
-                            xi0_i = (int)(xi0 + i);
-                            peakIndex[i] = xi0_i;
-                            double weight = 1;
-                            if (i == 0)
-                            {
-                                weight = 1 - xi0_r;
-                            }
-                            else if (i == kLength - 1)
-                            {
-                                weight = xi0_r;
-                            }
-
-                            for (uint j = 0; j < yH; j++)
-                            {
-                                if (j + yi0 >= height - 1)
-                                    break;
-
-                                roughPeak[i] += (1 - ry) * Xidiffsrc[xi0_i + (j + yi0) * width] + ry * Xidiffsrc[xi0_i + (j + yi0 + 1) * width];
-                            }
-                            roughPeak[i] = weight * roughPeak[i];
-
-                            //  Y 방향은 한번에 8개의 peak 를 찾을 것이므로 첫번째 + peak 만 찾으면 된다.
-                            //   따라서 inversion 은 사용하지 않는다.
-                            roughPeakBk[i] = roughPeak[i];
-
-                            if (i < 2)  //  추가 20260914
-                                continue;
-
-                            if (!firstPeakFound)
-                            {
-                                if (peak < roughPeakBk[i])  //   첫번쨰 Peak 는 항상 양수이어야 한다.
-                                {
-                                    pIndex = i;
-                                    peak = roughPeakBk[i];
-                                }
-                                if (pIndex > 0 && peak > 5000 && roughPeakBk[i] < -5000)
-                                {
-                                    firstPeakFound = true;
-                                }
-                            }
-                            else
-                            {
-                                //  3.0 -> 2.9 로 변경 20260914
-                                if (2.5 * peak < roughPeakBk[i - 1] && (roughPeakBk[i - 1] >= roughPeakBk[i - 2] && roughPeakBk[i - 1] >= roughPeakBk[i]))
-                                {
-                                    pIndex = i - 1;
-                                    peak = roughPeakBk[i - 1];
-                                }else if ((roughPeakBk[i - 1] >= roughPeakBk[i - 2] && roughPeakBk[i - 1] >= roughPeakBk[i]))
-                                {
-                                    if (i - 1 - pIndex < 9 && pIndex2==0)
-                                    {
-                                        pIndex = i - 1;
-                                        peak = roughPeakBk[i - 1];
-                                    }
-                                    else
-                                        pIndex2 = i - 1;
-                                }
-                            }
-                        }
-
-                        if (pIndex > kLength - 4 && incCnt < 6)
-                        {
-                            //  첫번째 Peak Index 가 상당히 뒤쪽인 경우 1 pixel 씩 뒤쪽으로 이동해서 재검사, 반복은 최대 6회까지만 즉 6 pixel 까지만 뒤로 이동해본다.
-                            kLength++;
-                            incCnt++;
-                        }
-                        if (pIndex < 5)
-                        {
-                            if (xi0 == 0)
-                                break;
-
-                            //  첫번째 Peak Index 가 5 이하인 경우 1 pixel 앞쪽으로 이동해서 재검사, 반복은 최대 6회까지만 즉 6 pixel 까지만 앞으로 이동해본다.
-                            xi0--;
-                            repeatCnt++;
-                            peak = -99999;
-                            roughPeak = new double[kLength + 6];
-                            roughPeakBk = new double[kLength + 6];
-                            peakIndex = new int[kLength + 6];
-                            firstPeakFound = false;
-
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
-
-                    fxi0 = pIndex;
-                }
-                else
+                while (repeatCnt < 6)
                 {
                     for (i = 0; i < kLength; i++)
                     {
@@ -6626,10 +6517,75 @@ namespace FAutoLearn
                             roughPeak[i] += (1 - ry) * Xidiffsrc[xi0_i + (j + yi0) * width] + ry * Xidiffsrc[xi0_i + (j + yi0 + 1) * width];
                         }
                         roughPeak[i] = weight * roughPeak[i];
+
+                        //  Y 방향은 한번에 8개의 peak 를 찾을 것이므로 첫번째 + peak 만 찾으면 된다.
+                        //   따라서 inversion 은 사용하지 않는다.
                         roughPeakBk[i] = roughPeak[i];
 
+                        if (i < 2)  //  추가 20260914
+                            continue;
+
+                        if (!firstPeakFound)
+                        {
+                            if (peak < roughPeakBk[i])  //   첫번쨰 Peak 는 항상 양수이어야 한다.
+                            {
+                                pIndex = i;
+                                peak = roughPeakBk[i];
+                            }
+                            if (pIndex > 0 && peak > 5000 && roughPeakBk[i] < -5000)
+                            {
+                                firstPeakFound = true;
+                            }
+                        }
+                        else
+                        {
+                            //  3.0 -> 2.9 로 변경 20260914
+                            if (2.5 * peak < roughPeakBk[i - 1] && (roughPeakBk[i - 1] >= roughPeakBk[i - 2] && roughPeakBk[i - 1] >= roughPeakBk[i]))
+                            {
+                                pIndex = i - 1;
+                                peak = roughPeakBk[i - 1];
+                            }else if ((roughPeakBk[i - 1] >= roughPeakBk[i - 2] && roughPeakBk[i - 1] >= roughPeakBk[i]))
+                            {
+                                if (i - 1 - pIndex < 9 && pIndex2==0)
+                                {
+                                    pIndex = i - 1;
+                                    peak = roughPeakBk[i - 1];
+                                }
+                                else
+                                    pIndex2 = i - 1;
+                            }
+                        }
+                    }
+
+                    if (pIndex > kLength - 4 && incCnt < 6)
+                    {
+                        //  첫번째 Peak Index 가 상당히 뒤쪽인 경우 1 pixel 씩 뒤쪽으로 이동해서 재검사, 반복은 최대 6회까지만 즉 6 pixel 까지만 뒤로 이동해본다.
+                        kLength++;
+                        incCnt++;
+                    }
+                    if (pIndex < 5)
+                    {
+                        if (xi0 == 0)
+                            break;
+
+                        //  첫번째 Peak Index 가 5 이하인 경우 1 pixel 앞쪽으로 이동해서 재검사, 반복은 최대 6회까지만 즉 6 pixel 까지만 앞으로 이동해본다.
+                        xi0--;
+                        repeatCnt++;
+                        peak = -99999;
+                        roughPeak = new double[kLength + 6];
+                        roughPeakBk = new double[kLength + 6];
+                        peakIndex = new int[kLength + 6];
+                        firstPeakFound = false;
+
+                    }
+                    else
+                    {
+                        break;
                     }
                 }
+
+                fxi0 = pIndex;
+
                    
             }
             catch (Exception e)
@@ -6642,34 +6598,60 @@ namespace FAutoLearn
             //  상황에 따라 고정값 적용이 적합. 즉 Focusing 수준에 따라서 2가지 또는 3가지 값중 선택하는 방식은 가능할 것 같음.
             //  실험적으로 xW = 7 일때 반복성이 가장 좋은 것으로 나타남.
 
-            if (prevRes == null)
+            sumXY = 0;
+            sumY = 0;
+
+            maxLength = roughPeakBk.Length - 1;
+            for (newi = -3; newi < 4; newi++)
             {
-                sumXY = 0;
-                sumY = 0;
-
-                maxLength = roughPeakBk.Length - 1;
-                for (newi = -3; newi < 4; newi++)
-                {
-                    icur = newi + fxi0;// - (int)xi0;
-                    if (icur < 0) continue;
-                    if (icur >= maxLength) break;
-                    //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
-                    ratioXroughPeak = roughPeakBk[icur];
-                    sumXY += ratioXroughPeak * (newi + fxi0);
-                    sumY += ratioXroughPeak;
-                }
-                res1st = sumXY / (double)sumY;
-
-                if (res1st - xi0 < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
-                    res1st = peakIndex[kLength - 2]; //  Peak 좌표
+                icur = newi + fxi0;// - (int)xi0;
+                if (icur < 0) continue;
+                if (icur >= maxLength) break;
+                //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
+                ratioXroughPeak = roughPeakBk[icur];
+                sumXY += ratioXroughPeak * (newi + fxi0);
+                sumY += ratioXroughPeak;
             }
-            else
-            {
-                res1st = prevRes[0] - xi0;
-            }
+            res1st = sumXY / (double)sumY;
 
+            if (res1st - xi0 < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
+                res1st = peakIndex[kLength - 2]; //  Peak 좌표
 
             double oldres = res1st;
+
+            double[] peakEach = new double[12];
+            int peakCount = 0;
+
+            if (mFiducialSuitabilityCheck)
+            {
+
+                for (i = 2; i < roughPeakBk.Length - 2; i++)
+                {
+                    if (roughPeakBk[i] > 15000 && roughPeakBk[i] != roughPeakBk[i + 1])
+                    {
+                        if (roughPeakBk[i] >= roughPeakBk[i - 2] && roughPeakBk[i] >= roughPeakBk[i - 1] && roughPeakBk[i] >= roughPeakBk[i + 2] && roughPeakBk[i] >= roughPeakBk[i + 1])
+                        {
+                            peakEach[peakCount] = roughPeakBk[i];
+                            peakCount++;
+                        }
+                    }
+                    else if (roughPeakBk[i] < -15000 && roughPeakBk[i] != roughPeakBk[i + 1])
+                    {
+                        if (roughPeakBk[i] <= roughPeakBk[i - 2] && roughPeakBk[i] <= roughPeakBk[i - 1] && roughPeakBk[i] <= roughPeakBk[i + 2] && roughPeakBk[i] <= roughPeakBk[i + 1])
+                        {
+                            peakEach[peakCount] = -roughPeakBk[i];
+                            peakCount++;
+                        }
+                    }
+                }
+                if (peakCount == 8)
+                {
+                    Array.Sort(peakEach);   //  큰값이 뒤로 간다. 
+                    double avgPeak = (peakEach[11] + peakEach[10] + peakEach[9] + peakEach[8] + peakEach[7] + peakEach[6] + peakEach[5] + peakEach[4]) / 8.0;
+                    mFiducialSuitabilityValue = Math.Min(mFiducialSuitabilityValue, peakEach[4] / avgPeak - 0.6);
+
+                }
+            }
 
 
             try
@@ -6683,8 +6665,6 @@ namespace FAutoLearn
 
                     err = 999;
                     err_1 = 999;
-                    errMem = new double[10];
-                    errMemCnt = 0;
 
                     for (itr = 0; itr < 25; itr++)
                     {
@@ -6692,7 +6672,10 @@ namespace FAutoLearn
                         double rx = res1st - irx;
                         sumXY = 0;
                         sumY = 0;
-                        for (newi = -3; newi < 4; newi++)
+                        sumXY2 = 0;
+                        sumY2 = 0;
+                        lshift = 0;
+                        for (newi = newStart; newi < newEnd; newi++)
                         {
                             //if (newi == 0)
                             //    continue;
@@ -6728,6 +6711,7 @@ namespace FAutoLearn
                             //if (roughPeak_icur_2 < 0)
                             //    roughPeak_icur_2 = roughPeak_icur_2 / 5;
 
+                            pY_05 = 0;
                             if (rx > 0)
                             {
                                 if (icur + 1 - (int)xi0 < kLength)
@@ -6752,17 +6736,37 @@ namespace FAutoLearn
                                 pY = roughpeak_icur;
                             }
 
+                            //  new
                             if (newi == 0)
                             {
                                 resGradient[edgeFound] = pY;
-                                pY = 1.15 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY = 1.25 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
                             }
 
                             else if (newi == -1 || newi == 1)
-                                pY = 1.1 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY = 1.15 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
 
                             else if (newi == -2 || newi == 2)
                                 pY = 1.05 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                            if (newi == -3 || newi == 3)
+                                pY = 0.8 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+
+                            if (newi == -4 || newi == 4)
+                                pY = 0.5 * pY;      //  0.3 ??
+                                                    //pY = 0;      // 
+
+
+                            //  Old
+                            //if (newi == 0)
+                            //    pY = 1.15 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                            //else if (newi == -1 || newi == 1)
+                            //    pY = 1.1 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
+                            //else if (newi == -2 || newi == 2)
+                            //    pY = 1.05 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+
 
                             sumXY += (newi + res1st) * pY;
 
@@ -6785,10 +6789,10 @@ namespace FAutoLearn
 
                         if (err > 5 * err_1)    //  오차가 직전 오차보다 오히려 5배이상 커지면 직전을 최종 값으로 선택한다.
                         {
-                            res1st = oldres;
+                            res1st = errMem[(errMemCnt - 1) % 6];
                             break;
                         }
-                        //res1st = res1st + (res1st - oldres) / 4;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st = res1st + (res1st - oldres) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
                         err_1 = err;
                         oldres = res1st;
                         errMem[errMemCnt] = res1st;
@@ -6810,17 +6814,10 @@ namespace FAutoLearn
                     resEdge[edgeFound++] = res1st + xi0;// + lshift;
 
                     //  아래는 다음 경계추출을 위한 준비
-                    if ( prevRes == null)
-                    {
-                        if (si < 3)
-                            res1st += 6.5;
-                        else
-                            res1st += 9.5;
-                    }
+                    if (si < 3)
+                        res1st += 6.5;
                     else
-                    {
-                        res1st = prevRes[edgeFound] - xi0;
-                    }
+                        res1st += 9.7;
                     oldres = res1st;
                 }
             }
@@ -6835,6 +6832,973 @@ namespace FAutoLearn
             else if (si == 0)
                 //resEdge[8] = resGradient[7] / resGradient[0];   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
                 resEdge[8] = resGradient[0] / 100;   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
+
+            double[] lspacing = new double[7];
+            if (mFiducialSuitabilityCheck)
+            {
+                for (i = 0; i < 7; i++)
+                    lspacing[i] = resEdge[i + 1] - resEdge[i];
+                Array.Sort(lspacing);
+                double avgSpacing = (resEdge[7] - resEdge[0]) / 7;
+                mFiducialSuitabilityValue = 10 * Math.Min(mFiducialSuitabilityValue, lspacing[0] / avgSpacing - 0.86);
+            }
+
+            return resEdge;
+
+        }
+
+        public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH)
+        {
+            //  원본 영상의 크기 width, height 로서 ROI 범위의 조각영상인 것을 전제로 한다.
+            //  xi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 X 좌표
+            //  yi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 Y 좌표
+            //  xW  : BOX 영역의 폭
+            //  yH  : BOX 영역의 높이
+            //
+            //  계산된 경계좌표를 중심으로 BOX 영역의 위치를 재설정하고 재설정된 BOX 영역에서 다시 경계좌표를 계산하기를 반복한다.
+            //  반복하여, 직전 반복결과와 비교하여 결과의 변화가 0.001 이하이면 반복 종료, 최대반복은 5회까지 허용
+            double res1st = 0;
+            double res1st_L = 0;
+            double res1st_C = 0;
+            double res1st_R = 0;
+            double res1st_LC = 0;
+            double res1st_RC = 0;
+            double res1st_1 = 0;
+            double res1st_5 = 0;
+
+            int xi0 = (int)xia;
+            double xi0_r = xia - xi0;
+            int xiE = (int)(xia + xW);
+            double xiE_r = xia + xW - (int)(xia + xW);
+
+
+            int fxi0 = xi0;
+            double oldf = fxi0;
+            double sumXY = 0;
+            double sumY = 0;
+            double sumXY_L = 0;
+            double sumY_L = 0;
+            double sumXY_C = 0;
+            double sumY_C = 0;
+            double sumXY_R = 0;
+            double sumY_R = 0;
+            double sumXY_LC = 0;
+            double sumY_LC = 0;
+            double sumXY_RC = 0;
+            double sumY_RC = 0;
+            double sumXY_1 = 0;
+            double sumY_1 = 0;
+            double sumXY_5 = 0;
+            double sumY_5 = 0;
+
+            double dLength = xW;
+
+            // 기존에는 int kLength = (int)(width - xia); //  박스영역의 길이 - xia, 즉 연산 가능한 전체폭
+            // 변경은 좌측 경계부터 우측경계까지로 축소 또는 거기서 정수배
+            int kLength = (int)(width - xia);
+
+            double[] roughPeak = new double[kLength + 6];
+            double[] roughPeakC = new double[kLength + 6];
+            double[] roughPeakL = new double[kLength + 6];
+            double[] roughPeakR = new double[kLength + 6];
+            double[] roughPeakLC = new double[kLength + 6];
+            double[] roughPeakRC = new double[kLength + 6];
+            double[] roughPeak1 = new double[kLength + 6];
+            double[] roughPeak5 = new double[kLength + 6];
+            double[] roughPeakBk = new double[kLength + 6];
+            int[] peakIndex = new int[kLength + 6];
+            double[] effPeak = new double[kLength];
+            int[] effIndex = new int[kLength];
+            double[] intgPeak = new double[kLength + 6];
+
+            //double[] ratio = new double[xW];
+
+            //double[] sumxx = new double[kLength];
+            //double[] sumx = new double[kLength];
+
+            //int debug = 0;
+            int i = 0;
+            int yi0 = (int)yia;
+            double yi0_r = 1 - (yia - yi0);   //  1 - (10.01 - 10) = 0.99, 1-(9.99 - 9) = 0.01 
+            int yiE = (int)(yia + yH);
+            double yiE_r = 1 - (yia + yH - yiE);   //  1 - (20.01 - 20) = 0.99,  1- (19.99 - 19) = 0.01
+
+            if (xi0 < 0) xi0 = 0;
+            if (yi0 < 0) yi0 = 0;
+            //int potentialType = 0;
+            double ry = yia - yi0;  // 10.01 - 10 = 0.01,   9.99 - 9 = 0.99
+            int xi0_i = 0;
+            int pIndex = 0;
+            int pIndex2 = 0;
+            double peak = -99999;
+
+            //int npIndex = 0;
+            //double npeak = 99999;
+
+            int incCnt = 0;
+            int repeatCnt = 0;
+
+            //bool negPeak = false;
+            int maxLength = 0;
+            bool firstPeakFound = false;
+
+            double[] resGradient = new double[8];
+
+            double Lcnt = 0;
+            double Ccnt = 0;
+            double Rcnt = 0;
+            double LCcnt = 0;
+            double RCcnt = 0;
+            double L1cnt = 0;
+            double R5cnt = 0;
+            double residueLcnt = yi0_r;
+            double residueRcnt = (1 - yiE_r);
+            double yEnd = yH + yia;
+
+            //if (peaktype % 100 == 2)
+            //    negPeak = true;
+
+            ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+            ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+            //  반복성향상 전후 비교검토용
+            //if ( edgeDir > 1) //   향상 전 기준치
+            //    yH = yH / 2;
+            ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+            ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+            try
+            {
+                //  Iteration 하기 전에 절대 Peak 위치를 찾아서 거기서부터 출발해야 한다. 안그러면 Peak 가 초기 검색범위에 없어서 실패할 수 있다.
+                //  Y 방향은 첫번째 + Peak 를 찾으면 됨.
+                //  X 방향은 좌측은 + Peak
+                //  X 방향은 우측은 - Peak 
+
+                while (repeatCnt < 6)
+                {
+                    for (i = 0; i < kLength; i++)
+                    {
+                        xi0_i = (int)(xi0 + i);
+                        peakIndex[i] = xi0_i;
+                        double weight = 1;
+                        if (i == 0)
+                        {
+                            weight = 1 - xi0_r;
+                        }
+                        else if (i == kLength - 1)
+                        {
+                            weight = xi0_r == 0 ? 1 : xi0_r;
+                        }
+                        double profile = 0;
+                        double half_yH = yH / 2 + yia;
+
+                        Lcnt = residueLcnt - 1;
+                        L1cnt = 0;
+                        LCcnt = 0;
+                        Ccnt = 0;
+                        RCcnt = 0;
+                        R5cnt = 0;
+                        Rcnt = residueRcnt - 1;
+
+                        for (uint j = (uint)yi0; j < yEnd; j++)
+                        {
+                            if (j >= height - 1)
+                                break;
+
+                            if (j == (uint)yi0)
+                                profile = yi0_r * Xidiffsrc[xi0_i + j * width];
+                            else if (j < yEnd - 1)
+                                profile = Xidiffsrc[xi0_i + j * width];
+                            else
+                                profile = (1 - yiE_r) * Xidiffsrc[xi0_i + j * width];
+
+                            //if (j < yH - 1)
+                            //    //  yi0_r : 1 - (10.01 - 10) = 0.99, 1-(9.99 - 9) = 0.01 
+                            //    profile = yi0_r * Xidiffsrc[xi0_i + (j) * width] + (1 - yi0_r) * Xidiffsrc[xi0_i + (j + 1) * width];
+                            //else
+                            //{
+                            //    if (yi0_r < yiE_r)
+                            //    {
+                            //        profile = (yiE_r - yi0_r) * Xidiffsrc[xi0_i + (j) * width];
+                            //        residueRcnt = yiE_r - yi0_r;
+                            //    }
+                            //    else
+                            //    {
+                            //        profile = (1 - yi0_r) * Xidiffsrc[xi0_i + (j) * width] + yiE_r * Xidiffsrc[xi0_i + (j + 1) * width];
+                            //        residueRcnt = (1 + yiE_r - yi0_r);
+                            //    }
+                            //}                            //  yiE_r : 1 - (20.01 - 20) = 0.99,  1- (19.99 - 19) = 0.01
+
+                            //if (j == 0)
+                            //    profile = profile * yi0_r;
+                            //else if (j == (int)(yH))
+                            //    profile = profile * (1 - yiE_r);
+
+                            roughPeak[i] += profile;
+                            if (j - yi0 < 14)
+                            {
+                                roughPeakL[i] += profile;
+                                Lcnt++;
+                            }
+                            else if (j - yi0 < 28)
+                            {
+                                roughPeak1[i] += profile;
+                                L1cnt++;
+                            }
+                            else if (j - yi0 < 42)
+                            {
+                                roughPeakLC[i] += profile;
+                                LCcnt++;
+                            }
+                            else if (j < yEnd - 42)
+                            {
+                                roughPeakC[i] += profile;
+                                Ccnt++;
+                            }
+                            else if (j < yEnd - 28)
+                            {
+                                roughPeakRC[i] += profile;
+                                RCcnt++;
+                            }
+                            else if (j < yEnd - 14)
+                            {
+                                roughPeak5[i] += profile;
+                                R5cnt++;
+                            }
+                            else
+                            {
+                                roughPeakR[i] += profile;
+                                Rcnt++;
+                            }
+                        }
+                        //  Y 방향은 한번에 8개의 peak 를 찾을 것이므로 첫번째 + peak 만 찾으면 된다.
+                        //   따라서 inversion 은 사용하지 않는다.
+                        roughPeakBk[i] = roughPeak[i];
+
+                        if (!firstPeakFound)
+                        {
+                            if (peak < roughPeakBk[i])  //   첫번쨰 Peak 는 항상 양수이어야 한다.
+                            {
+                                pIndex = i;
+                                peak = roughPeakBk[i];
+                            }
+                            if (pIndex > 0 && peak > 5000 && roughPeakBk[i] < -5000)
+                            {
+                                firstPeakFound = true;
+                            }
+                        }
+                        else
+                        {
+                            //  3.0 -> 2.9 로 변경 20260914
+                            if (2.5 * peak < roughPeakBk[i - 1] && (roughPeakBk[i - 1] >= roughPeakBk[i - 2] && roughPeakBk[i - 1] >= roughPeakBk[i]))
+                            {
+                                pIndex = i - 1;
+                                peak = roughPeakBk[i - 1];
+                            }
+                            else if ((roughPeakBk[i - 1] >= roughPeakBk[i - 2] && roughPeakBk[i - 1] >= roughPeakBk[i]))
+                            {
+                                if (i - 1 - pIndex < 9 && pIndex2 == 0)
+                                {
+                                    pIndex = i - 1;
+                                    peak = roughPeakBk[i - 1];
+                                }
+                                else
+                                    pIndex2 = i - 1;
+                            }
+                        }
+                    }
+
+                    if (pIndex > kLength - 5 && incCnt < 7)
+                    {
+                        //  첫번째 Peak Index 가 상당히 뒤쪽인 경우 1 pixel 씩 뒤쪽으로 이동해서 재검사, 반복은 최대 6회까지만 즉 6 pixel 까지만 뒤로 이동해본다.
+                        kLength++;
+                        incCnt++;
+                    }
+                    if (pIndex < 5)
+                    {
+                        if (xi0 == 0)
+                            break;
+
+                        //  첫번째 Peak Index 가 5 이하인 경우 1 pixel 앞쪽으로 이동해서 재검사, 반복은 최대 6회까지만 즉 6 pixel 까지만 앞으로 이동해본다.
+                        xi0--;
+                        repeatCnt++;
+                        peak = -99999;
+                        roughPeak = new double[kLength + 6];
+                        roughPeakBk = new double[kLength + 6];
+                        peakIndex = new int[kLength + 6];
+                        firstPeakFound = false;
+
+                    }
+                    else
+                    {
+                        break;
+                    }
+                    roughPeak = new double[kLength + 6];
+                    roughPeakL = new double[kLength + 6];
+                    roughPeakLC = new double[kLength + 6];
+                    roughPeakC = new double[kLength + 6];
+                    roughPeakRC = new double[kLength + 6];
+                    roughPeakR = new double[kLength + 6];
+                    roughPeak1 = new double[kLength + 6];
+                    roughPeak5 = new double[kLength + 6];
+                }
+
+                fxi0 = pIndex;
+            }
+            catch (Exception e)
+            {
+                //MessageBox.Show("ConvergePeakX() 1>> \r\n" + e.ToString());
+                //return fxi0;
+            }
+
+            //  xW 의 자동조정은, xW 를 조절할 수 있는 분해능이 매우 낮아서 오히려 역효과 발생.
+            //  상황에 따라 고정값 적용이 적합. 즉 Focusing 수준에 따라서 2가지 또는 3가지 값중 선택하는 방식은 가능할 것 같음.
+            //  실험적으로 xW = 7 일때 반복성이 가장 좋은 것으로 나타남.
+
+            int icur = 0;
+            int icur_L = 0;
+            int icur_LC = 0;
+            int icur_C = 0;
+            int icur_RC = 0;
+            int icur_R = 0;
+            int icur_1 = 0;
+            int icur_5 = 0;
+            sumXY = 0;
+            sumY = 0;
+            int newi = 0;
+            double ratioXroughPeak = 0;
+            maxLength = roughPeakBk.Length - 1;
+            for (newi = -3; newi < 4; newi++)
+            {
+                icur = newi + fxi0;// - (int)xi0;
+                if (icur < 0) continue;
+                if (icur >= maxLength) break;
+                //ratioXroughPeak = ratio[newi - i0] * roughPeakBk[icur];
+                ratioXroughPeak = roughPeakBk[icur];
+                sumXY += ratioXroughPeak * (newi + fxi0);
+                sumY += ratioXroughPeak;
+            }
+            res1st = sumXY / (double)sumY;
+
+            if (res1st - xi0 < 0) //  극히 비정상인 경우 두번째 Peak 를 활용한다.
+                res1st = peakIndex[kLength - 2]; //  Peak 좌표
+
+            res1st_L = res1st;
+            res1st_LC = res1st;
+            res1st_C = res1st;
+            res1st_RC = res1st;
+            res1st_R = res1st;
+            res1st_1 = res1st;
+            res1st_5 = res1st;
+
+            double oldres = res1st;
+            double oldres_L = res1st;
+            double oldres_LC = res1st;
+            double oldres_C = res1st;
+            double oldres_RC = res1st;
+            double oldres_R = res1st;
+            double oldres_1 = res1st;
+            double oldres_5 = res1st;
+            double err = 999;
+            double err_L = 999;
+            double err_LC = 999;
+            double err_C = 999;
+            double err_RC = 999;
+            double err_R = 999;
+            double err_1 = 999;
+            double err_5 = 999;
+
+            double[] peakEach = new double[12];
+            int peakCount = 0;
+
+            if (mFiducialSuitabilityCheck)
+            {
+
+                for (i = 2; i < roughPeakBk.Length - 2; i++)
+                {
+                    if (roughPeakBk[i] > 15000 && roughPeakBk[i] != roughPeakBk[i + 1])
+                    {
+                        if (roughPeakBk[i] >= roughPeakBk[i - 2] && roughPeakBk[i] >= roughPeakBk[i - 1] && roughPeakBk[i] >= roughPeakBk[i + 2] && roughPeakBk[i] >= roughPeakBk[i + 1])
+                        {
+                            peakEach[peakCount] = roughPeakBk[i];
+                            peakCount++;
+                        }
+                    }
+                    else if (roughPeakBk[i] < -15000 && roughPeakBk[i] != roughPeakBk[i + 1])
+                    {
+                        if (roughPeakBk[i] <= roughPeakBk[i - 2] && roughPeakBk[i] <= roughPeakBk[i - 1] && roughPeakBk[i] <= roughPeakBk[i + 2] && roughPeakBk[i] <= roughPeakBk[i + 1])
+                        {
+                            peakEach[peakCount] = -roughPeakBk[i];
+                            peakCount++;
+                        }
+                    }
+                }
+                if (peakCount == 8)
+                {
+                    Array.Sort(peakEach);   //  큰값이 뒤로 간다. 
+                    double avgPeak = (peakEach[11] + peakEach[10] + peakEach[9] + peakEach[8] + peakEach[7] + peakEach[6] + peakEach[5] + peakEach[4]) / 8.0;
+                    mFiducialSuitabilityValue = Math.Min(mFiducialSuitabilityValue, peakEach[4] / avgPeak - 0.6);
+
+                }
+            }
+
+            uint itr = 0;
+            double[] errMem = new double[10];
+            int errMemCnt = 0;
+
+            double pY = 0;
+            double pY_L = 0;
+            double pY_LC = 0;
+            double pY_C = 0;
+            double pY_RC = 0;
+            double pY_R = 0;
+            double pY_1 = 0;
+            double pY_5 = 0;
+            double roughpeak_icur = 0;
+            double roughPeak_icur_1 = 0;
+            double roughpeak_L_icur = 0;
+            double roughPeak_L_icur_1 = 0;
+            double roughpeak_LC_icur = 0;
+            double roughPeak_LC_icur_1 = 0;
+            double roughpeak_C_icur = 0;
+            double roughPeak_C_icur_1 = 0;
+            double roughpeak_RC_icur = 0;
+            double roughPeak_RC_icur_1 = 0;
+            double roughpeak_R_icur = 0;
+            double roughPeak_R_icur_1 = 0;
+            double roughpeak1_icur = 0;
+            double roughPeak1_icur_1 = 0;
+            double roughpeak5_icur = 0;
+            double roughPeak5_icur_1 = 0;
+
+            int edgeFound = 0;
+            double[] resEdge = new double[9];
+            int slopeDir = 1;
+            double[] maxSlope = new double[8];
+
+            int newStart = -3;  //  STEMCO Mark 적용 시 -4 로 변경 필요
+            int newEnd = 4;  //  STEMCO Mark 적용 시 -5 로 변경 필요
+
+            if (si < 3)
+            {
+                newStart = -3;  //  -3
+                newEnd = 4; //  4
+            }
+            try
+            {
+                while (edgeFound < 8)
+                {
+                    if (edgeFound % 2 == 0)
+                        slopeDir = 1;
+                    else
+                        slopeDir = -1;
+
+                    err = 999;
+
+                    for (itr = 0; itr < 25; itr++)
+                    {
+                        int irx = (int)res1st;
+                        double rx = res1st - irx;
+
+                        int irx_L = (int)res1st_L;
+                        double rx_L = res1st_L - irx_L;
+
+                        int irx_LC = (int)res1st_LC;
+                        double rx_LC = res1st_LC - irx_LC;
+
+                        int irx_C = (int)res1st_C;
+                        double rx_C = res1st_C - irx_C;
+
+                        int irx_RC = (int)res1st_RC;
+                        double rx_RC = res1st_RC - irx_RC;
+
+                        int irx_R = (int)res1st_R;
+                        double rx_R = res1st_R - irx_R;
+
+                        int irx_1 = (int)res1st_1;
+                        double rx_1 = res1st_1 - irx_1;
+
+                        int irx_5 = (int)res1st_5;
+                        double rx_5 = res1st_5 - irx_5;
+
+                        sumXY = 0;
+                        sumY = 0;
+
+                        sumXY_L = 0;
+                        sumY_L = 0;
+                        sumXY_LC = 0;
+                        sumY_LC = 0;
+                        sumXY_C = 0;
+                        sumY_C = 0;
+                        sumXY_RC = 0;
+                        sumY_RC = 0;
+                        sumXY_R = 0;
+                        sumY_R = 0;
+
+                        sumXY_1 = 0;
+                        sumY_1 = 0;
+                        sumXY_5 = 0;
+                        sumY_5 = 0;
+
+                        for (newi = newStart; newi < newEnd; newi++)
+                        {
+                            //if (newi == 0)
+                            //    continue;
+
+                            icur = newi + irx;// - (int)xi0;
+                            icur_L = newi + irx_L;// - (int)xi0;
+                            icur_LC = newi + irx_LC;// - (int)xi0;
+                            icur_C = newi + irx_C;// - (int)xi0;
+                            icur_RC = newi + irx_RC;// - (int)xi0;
+                            icur_R = newi + irx_R;// - (int)xi0;
+                            icur_1 = newi + irx_1;// - (int)xi0;
+                            icur_5 = newi + irx_5;// - (int)xi0;
+                            if (icur < 0 || icur_L < 0 || icur_R < 0 || icur_C < 0 || icur_LC < 0 || icur_RC < 0 || icur_1 < 0 || icur_5 < 0)
+                            {
+                                icur = icur < 0 ? 0 : icur;
+                                icur_L = icur_L < 0 ? 0 : icur_L;
+                                icur_LC = icur_LC < 0 ? 0 : icur_LC;
+                                icur_C = icur_C < 0 ? 0 : icur_C;
+                                icur_RC = icur_RC < 0 ? 0 : icur_RC;
+                                icur_R = icur_R < 0 ? 0 : icur_R;
+                                icur_1 = icur_1 < 0 ? 0 : icur_1;
+                                icur_5 = icur_5 < 0 ? 0 : icur_5;
+                            }
+
+                            if (icur >= kLength || icur_L >= kLength || icur_R >= kLength || icur_C >= kLength || icur_LC >= kLength || icur_RC >= kLength || icur_1 >= kLength || icur_5 >= kLength)
+                            {
+                                icur = icur > kLength - 1 ? kLength - 1 : icur;
+                                icur_L = icur_L > kLength - 1 ? kLength - 1 : icur_L;
+                                icur_LC = icur_LC > kLength - 1 ? kLength - 1 : icur_LC;
+                                icur_C = icur_C > kLength - 1 ? kLength - 1 : icur_C;
+                                icur_RC = icur_RC > kLength - 1 ? kLength - 1 : icur_RC;
+                                icur_R = icur_R > kLength - 1 ? kLength - 1 : icur_R;
+                                icur_1 = icur_1 > kLength - 1 ? kLength - 1 : icur_1;
+                                icur_5 = icur_5 > kLength - 1 ? kLength - 1 : icur_5;
+                            }
+                            roughpeak_icur = slopeDir * roughPeakBk[icur];
+                            roughPeak_icur_1 = slopeDir * roughPeakBk[icur + 1];
+
+                            roughpeak_L_icur = slopeDir * roughPeakL[icur_L];
+                            roughPeak_L_icur_1 = slopeDir * roughPeakL[icur_L + 1];
+
+                            roughpeak_LC_icur = slopeDir * roughPeakLC[icur_LC];
+                            roughPeak_LC_icur_1 = slopeDir * roughPeakLC[icur_LC + 1];
+
+                            roughpeak_C_icur = slopeDir * roughPeakC[icur_C];
+                            roughPeak_C_icur_1 = slopeDir * roughPeakC[icur_C + 1];
+
+                            roughpeak_RC_icur = slopeDir * roughPeakRC[icur_RC];
+                            roughPeak_RC_icur_1 = slopeDir * roughPeakRC[icur_RC + 1];
+
+                            roughpeak_R_icur = slopeDir * roughPeakR[icur_R];
+                            roughPeak_R_icur_1 = slopeDir * roughPeakR[icur_R + 1];
+
+                            roughpeak1_icur = slopeDir * roughPeak1[icur_1];
+                            roughPeak1_icur_1 = slopeDir * roughPeak1[icur_1 + 1];
+
+                            roughpeak5_icur = slopeDir * roughPeak5[icur_5];
+                            roughPeak5_icur_1 = slopeDir * roughPeak5[icur_5 + 1];
+
+
+                            if (roughpeak_icur < 0)
+                                roughpeak_icur = roughpeak_icur / 4;
+                            if (roughPeak_icur_1 < 0)
+                                roughPeak_icur_1 = roughPeak_icur_1 / 4;
+
+                            if (roughpeak_L_icur < 0)
+                                roughpeak_L_icur = roughpeak_L_icur / 4;
+                            if (roughPeak_L_icur_1 < 0)
+                                roughPeak_L_icur_1 = roughPeak_L_icur_1 / 4;
+
+                            if (roughpeak_LC_icur < 0)
+                                roughpeak_LC_icur = roughpeak_LC_icur / 4;
+                            if (roughPeak_LC_icur_1 < 0)
+                                roughPeak_LC_icur_1 = roughPeak_LC_icur_1 / 4;
+
+                            if (roughpeak_C_icur < 0)
+                                roughpeak_C_icur = roughpeak_C_icur / 4;
+                            if (roughPeak_C_icur_1 < 0)
+                                roughPeak_C_icur_1 = roughPeak_C_icur_1 / 4;
+
+                            if (roughpeak_RC_icur < 0)
+                                roughpeak_RC_icur = roughpeak_RC_icur / 4;
+                            if (roughPeak_RC_icur_1 < 0)
+                                roughPeak_RC_icur_1 = roughPeak_RC_icur_1 / 4;
+
+                            if (roughpeak_R_icur < 0)
+                                roughpeak_R_icur = roughpeak_R_icur / 4;
+                            if (roughPeak_R_icur_1 < 0)
+                                roughPeak_R_icur_1 = roughPeak_R_icur_1 / 4;
+
+                            if (roughpeak1_icur < 0)
+                                roughpeak1_icur = roughpeak1_icur / 4;
+                            if (roughPeak1_icur_1 < 0)
+                                roughPeak1_icur_1 = roughPeak1_icur_1 / 4;
+
+                            if (roughpeak5_icur < 0)
+                                roughpeak5_icur = roughpeak5_icur / 4;
+                            if (roughPeak5_icur_1 < 0)
+                                roughPeak5_icur_1 = roughPeak5_icur_1 / 4;
+
+                            if (rx > 0)
+                            {
+                                if (icur + 1 - (int)xi0 < kLength)
+                                    pY = (1 - rx) * roughpeak_icur + rx * roughPeak_icur_1;
+                                else
+                                    pY = roughpeak_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY = roughpeak_icur;
+
+                            if (rx_L > 0)
+                            {
+                                if (icur_L + 1 - (int)xi0 < kLength)
+                                    pY_L = (1 - rx_L) * roughpeak_L_icur + rx_L * roughPeak_L_icur_1;
+                                else
+                                    pY_L = roughpeak_L_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_L = roughpeak_L_icur;   //  다음 값이 없으면 같은 값으로 가정.
+
+                            if (rx_LC > 0)
+                            {
+                                if (icur_LC + 1 - (int)xi0 < kLength)
+                                    pY_LC = (1 - rx_LC) * roughpeak_LC_icur + rx_LC * roughPeak_LC_icur_1;
+                                else
+                                    pY_LC = roughpeak_LC_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_LC = roughpeak_LC_icur;   //  다음 값이 없으면 같은 값으로 가정.
+
+                            if (rx_C > 0)
+                            {
+                                if (icur_C + 1 - (int)xi0 < kLength)
+                                    pY_C = (1 - rx_C) * roughpeak_C_icur + rx_C * roughPeak_C_icur_1;
+                                else
+                                    pY_C = roughpeak_C_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_C = roughpeak_C_icur;   //  다음 값이 없으면 같은 값으로 가정.
+
+                            if (rx_RC > 0)
+                            {
+                                if (icur_RC + 1 - (int)xi0 < kLength)
+                                    pY_RC = (1 - rx_RC) * roughpeak_RC_icur + rx_RC * roughPeak_RC_icur_1;
+                                else
+                                    pY_RC = roughpeak_RC_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_RC = roughpeak_RC_icur;   //  다음 값이 없으면 같은 값으로 가정.
+
+                            if (rx_R > 0)
+                            {
+                                if (icur_R + 1 - (int)xi0 < kLength)
+                                    pY_R = (1 - rx_R) * roughpeak_R_icur + rx_R * roughPeak_R_icur_1;
+                                else
+                                    pY_R = roughpeak_R_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_R = roughpeak_R_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                                                           //  new
+                            if (rx_1 > 0)
+                            {
+                                if (icur_1 + 1 - (int)xi0 < kLength)
+                                    pY_1 = (1 - rx_1) * roughpeak1_icur + rx_1 * roughPeak1_icur_1;
+                                else
+                                    pY_1 = roughpeak1_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_1 = roughpeak1_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                                                          //  new
+                            if (rx_5 > 0)
+                            {
+                                if (icur_5 + 1 - (int)xi0 < kLength)
+                                    pY_5 = (1 - rx_5) * roughpeak5_icur + rx_5 * roughPeak5_icur_1;
+                                else
+                                    pY_5 = roughpeak5_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                            }
+                            else
+                                pY_5 = roughpeak5_icur;   //  다음 값이 없으면 같은 값으로 가정.
+                                                          //  new
+                            if (newi == 0)
+                            {
+                                resGradient[edgeFound] = pY;
+                                pY = 1.2 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_L = 1.2 * pY_L;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_LC = 1.2 * pY_LC;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_C = 1.2 * pY_C;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_RC = 1.2 * pY_RC;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_R = 1.2 * pY_R;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_1 = 1.2 * pY_1;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_5 = 1.2 * pY_5;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                            }
+                            else if (newi == -1 || newi == 1)
+                            {
+                                pY = 1.15 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_L = 1.15 * pY_L;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_LC = 1.15 * pY_LC;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_C = 1.15 * pY_C;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_RC = 1.15 * pY_RC;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_R = 1.15 * pY_R;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_1 = 1.15 * pY_1;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_5 = 1.15 * pY_5;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                            }
+                            else if (newi == -2 || newi == 2)
+                            {
+                                pY = 1.1 * pY;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_L = 1.1 * pY_L;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_LC = 1.1 * pY_LC;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_C = 1.1 * pY_C;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_RC = 1.1 * pY_RC;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_R = 1.1 * pY_R;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_1 = 1.1 * pY_1;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                                pY_5 = 1.1 * pY_5;      //  1보다 0.9 가 나빠짐, 1.1 해볼 필요 있음
+                            }
+                            else if (newi == -3 || newi == 3)
+                            {
+                                pY = 1.0 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_L = 1.0 * pY_L;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_LC = 1.0 * pY_LC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_C = 1.0 * pY_C;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_RC = 1.0 * pY_RC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_R = 1.0 * pY_R;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_1 = 1.0 * pY_1;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_5 = 1.0 * pY_5;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                            }
+                            else if (newi == -4 || newi == 4)
+                            {
+                                if (si > 2)
+                                {
+                                    pY = 1 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_L = 1 * pY_L;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_LC = 1 * pY_LC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_C = 1 * pY_C;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_RC = 1 * pY_RC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_R = 1 * pY_R;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_1 = 1 * pY_1;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_5 = 1 * pY_5;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                }
+                                else
+                                {
+                                    pY = 1 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_L = 1 * pY_L;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_LC = 1 * pY_LC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_C = 1 * pY_C;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_RC = 1 * pY_RC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_R = 1 * pY_R;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_1 = 1 * pY_1;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                    pY_5 = 1 * pY_5;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                }
+                            }
+                            else if (newi == -5 || newi == 5)
+                            {
+                                pY = 0.8 * pY;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_L = 0.8 * pY_L;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_LC = 0.8 * pY_LC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_C = 0.8 * pY_C;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_RC = 0.8 * pY_RC;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_R = 0.8 * pY_R;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_1 = 0.8 * pY_1;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                                pY_5 = 0.8 * pY_5;      //  1, 1/2, 1/3, 2/3 비교 시 2/3 에서 반복성 가장 우수
+                            }
+                            else if (newi == -6 || newi == 6)
+                            {
+                                pY = 0.6 * pY;      //  0.3 ??
+                                pY_L = 0.6 * pY_L;      //  0.3 ??
+                                pY_LC = 0.6 * pY_LC;      //  0.3 ??
+                                pY_C = 0.6 * pY_C;      //  0.3 ??
+                                pY_RC = 0.6 * pY_RC;      //  0.3 ??
+                                pY_R = 0.6 * pY_R;      //  0.3 ??
+                                pY_1 = 0.6 * pY_1;      //  0.3 ??
+                                pY_5 = 0.6 * pY_5;      //  0.3 ??
+                            }
+                            else if (newi == -7 || newi == 7)
+                            {
+                                pY = 0.4 * pY;      //  0.3 ??
+                                pY_L = 0.4 * pY_L;      //  0.3 ??
+                                pY_LC = 0.4 * pY_LC;      //  0.3 ??
+                                pY_C = 0.4 * pY_C;      //  0.3 ??
+                                pY_RC = 0.4 * pY_RC;      //  0.3 ??
+                                pY_R = 0.4 * pY_R;      //  0.3 ??
+                                pY_1 = 0.4 * pY_1;      //  0.3 ??
+                                pY_5 = 0.4 * pY_5;      //  0.3 ??
+                            }
+                            //else if (newi == -7 || newi == 7)
+                            //{
+                            //    pY = 0.5 * pY;      //  0.3 ??
+                            //    pY_L = 0.5 * pY_L;      //  0.3 ??
+                            //    pY_LC = 0.5 * pY_LC;      //  0.3 ??
+                            //    pY_C = 0.5 * pY_C;      //  0.3 ??
+                            //    pY_RC = 0.5 * pY_RC;      //  0.3 ??
+                            //    pY_R = 0.5 * pY_R;      //  0.3 ??
+                            //}
+                            //pY = 0;      // 
+                            sumXY += (newi + res1st) * pY;
+                            sumY += pY;
+
+                            sumXY_L += (newi + res1st_L) * pY_L;
+                            sumY_L += pY_L;
+
+                            sumXY_LC += (newi + res1st_LC) * pY_LC;
+                            sumY_LC += pY_LC;
+
+                            sumXY_C += (newi + res1st_C) * pY_C;
+                            sumY_C += pY_C;
+
+                            sumXY_RC += (newi + res1st_RC) * pY_RC;
+                            sumY_RC += pY_RC;
+
+                            sumXY_R += (newi + res1st_R) * pY_R;
+                            sumY_R += pY_R;
+
+                            sumXY_1 += (newi + res1st_1) * pY_1;
+                            sumY_1 += pY_1;
+
+                            sumXY_5 += (newi + res1st_5) * pY_5;
+                            sumY_5 += pY_5;
+                        }
+                        //lshift = lshift / (sumY);    //  2, 10, 50 시도해보기
+                        res1st = sumXY / (double)sumY;
+                        res1st_L = sumXY_L / (double)sumY_L;
+                        res1st_LC = sumXY_LC / (double)sumY_LC;
+                        //res1st_C = sumXY_C / (double)sumY_C;
+                        res1st_C = Ccnt > 0 ? sumXY_C / (double)sumY_C : oldres_C;
+                        res1st_RC = sumXY_RC / (double)sumY_RC;
+                        res1st_R = sumXY_R / (double)sumY_R;
+                        res1st_1 = sumXY_1 / (double)sumY_1;
+                        res1st_5 = sumXY_5 / (double)sumY_5;
+                        if (sumY == 0)
+                        {
+                            res1st = fxi0;
+                            break;
+                        }
+                        //res1st = (res1st_C * Ccnt + res1st_L * Lcnt + res1st_LC * LCcnt + res1st_RC * RCcnt + res1st_R * Rcnt) / (Ccnt + Lcnt + Rcnt + LCcnt + RCcnt);
+                        res1st = (res1st_C * Ccnt + res1st_L * Lcnt + res1st_LC * LCcnt + res1st_RC * RCcnt + res1st_R * Rcnt + res1st_1 * L1cnt + res1st_5 * R5cnt) / (Ccnt + Lcnt + Rcnt + LCcnt + RCcnt + L1cnt + R5cnt);
+
+                        err = oldres - res1st;
+                        err_L = oldres_L - res1st_L;
+                        err_LC = oldres_LC - res1st_LC;
+                        err_C = oldres_C - res1st_C;
+                        err_RC = oldres_RC - res1st_RC;
+                        err_R = oldres_R - res1st_R;
+                        err_1 = oldres_1 - res1st_1;
+                        err_5 = oldres_5 - res1st_5;
+                        err = err < 0 ? -err : err;
+
+                        if (err < 0.00012)   //  0.0001 일때 반복성 더 나쁘다.
+                        {
+                            //maxSlope[edgeFound] = Math.Abs((1 - rx) * roughPeakBk[irx] + rx * roughPeakBk[irx + 1]);
+                            break;
+                        }
+
+                        res1st = res1st + (res1st - oldres) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_L = res1st_L + (res1st_L - oldres_L) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_LC = res1st_LC + (res1st_LC - oldres_LC) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_C = res1st_C + (res1st_C - oldres_C) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_RC = res1st_RC + (res1st_RC - oldres_RC) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_R = res1st_R + (res1st_R - oldres_R) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_1 = res1st_1 + (res1st_1 - oldres_1) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_5 = res1st_5 + (res1st_5 - oldres_5) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+
+                        oldres = res1st;
+                        oldres_L = res1st_L;
+                        oldres_LC = res1st_LC;
+                        oldres_C = res1st_C;
+                        oldres_RC = res1st_RC;
+                        oldres_R = res1st_R;
+                        oldres_1 = res1st_1;
+                        oldres_5 = res1st_5;
+
+                        errMem[errMemCnt] = res1st;
+                        errMemCnt = (errMemCnt + 1) % 6;
+                    }
+                    if (itr == 25)
+                    {
+                        res1st = 0;
+                        int emiCnt = 0;
+                        for (int emi = 0; emi < 6; emi++)
+                        {
+                            if (errMem[emi] == 0)
+                                break;
+                            res1st += errMem[emi];
+                            emiCnt++;
+                        }
+                        res1st = res1st / emiCnt;
+                    }
+                    resEdge[edgeFound++] = res1st + xi0;// + lshift;
+
+                    //  아래는 다음 경계추출을 위한 준비
+                    if (si < 3)
+                    {
+                        //res1st += 10.5;
+                        //res1st_L += 10.5;
+                        //res1st_LC += 10.5;
+                        //res1st_C += 10.5;
+                        //res1st_RC += 10.5;
+                        //res1st_R += 10.5;
+                        //res1st_1 += 10.5;
+                        //res1st_5 += 10.5;
+                        res1st += 6.3;
+                        res1st_L += 6.3;
+                        res1st_LC += 6.3;
+                        res1st_C += 6.3;
+                        res1st_RC += 6.3;
+                        res1st_R += 6.3;
+                        res1st_1 += 6.3;
+                        res1st_5 += 6.3;
+                    }
+                    else
+                    {
+                        //res1st += 16.6;
+                        //res1st_L += 16.6;
+                        //res1st_LC += 16.6;
+                        //res1st_C += 16.6;
+                        //res1st_RC += 16.6;
+                        //res1st_R += 16.6;
+                        //res1st_1 += 16.6;
+                        //res1st_5 += 16.6;
+                        res1st += 9.6;
+                        res1st_L += 9.6;
+                        res1st_LC += 9.6;
+                        res1st_C += 9.6;
+                        res1st_RC += 9.6;
+                        res1st_R += 9.6;
+                        res1st_1 += 9.6;
+                        res1st_5 += 9.6;
+                    }
+                    oldres = res1st;
+                    oldres_L = res1st_L;
+                    oldres_LC = res1st_LC;
+                    oldres_C = res1st_C;
+                    oldres_RC = res1st_RC;
+                    oldres_R = res1st_R;
+                    oldres_1 = res1st_1;
+                    oldres_5 = res1st_5;
+                }
+            }
+            catch (Exception e)
+            {
+                //MessageBox.Show("ConvergePeakX() 2>>\r\n" + e.ToString());
+                //return simpleRes;
+            }
+            //resEdge[8] = (maxSlope[7] - maxSlope[0]);
+
+            if (si == 2)
+                //resEdge[8] = resGradient[0] / resGradient[7];   //  Focusing 상대에서는 si == 2 일 때 외측 Gradient[7] 가 내측 Gradient[0] 보다 작다.
+                resEdge[8] = resGradient[7] / 100;   //  Focusing 상대에서는 si == 2 일 때 외측 Gradient[7] 가 내측 Gradient[0] 보다 작다.
+            else if (si == 0)
+                //resEdge[8] = resGradient[7] / resGradient[0];   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
+                resEdge[8] = resGradient[0] / 100;   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
+
+            double[] lspacing = new double[7];
+            if (mFiducialSuitabilityCheck)
+            {
+                for (i = 0; i < 7; i++)
+                    lspacing[i] = resEdge[i + 1] - resEdge[i];
+                Array.Sort(lspacing);
+                double avgSpacing = (resEdge[7] - resEdge[0]) / 7;
+                mFiducialSuitabilityValue = 10 * Math.Min(mFiducialSuitabilityValue, lspacing[0] / avgSpacing - 0.86);
+            }
 
             return resEdge;
         }

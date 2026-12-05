@@ -2509,6 +2509,10 @@ namespace S2System.Vision
         public FAutoLearn.FAutoLearn.sMarkResult[] m_sMR = new FAutoLearn.FAutoLearn.sMarkResult[12];
         public FAutoLearn.FAutoLearn.sMarkResult[] m_sMRinstant = new FAutoLearn.FAutoLearn.sMarkResult[12];
         Mat[] scaledImg = new Mat[30];
+        public double mInitialNewTX = 0;
+        public double mInitialNewTY = 0;
+        public bool mbGrabInitial = false;
+
         public void ResizeGrab(int i)
         {
             MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_AVERAGE);
@@ -2805,8 +2809,22 @@ namespace S2System.Vision
                 mMarkPosRes[3][index] = ptsTop[0];
                 mMarkPosRes[4][index] = ptsTop[1];
                 //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
-                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
-                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);
+                newTX = 0;//(sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
+                newTY = 0;//(sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+
+                if (index == 0 && mbGrabInitial)
+                {
+                    newTX = 0;
+                    newTY = 0;
+                    mInitialNewTX = sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2;
+                    mInitialNewTY = sMR_T[0].pos.Y - sMR_T[1].pos.Y;
+                }
+                else
+                {
+                    newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX + 190;
+                    newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+                }
+
                 if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
                 {
                     newTX = 0;

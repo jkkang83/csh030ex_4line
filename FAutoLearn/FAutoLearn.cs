@@ -67,6 +67,12 @@ namespace FAutoLearn
         public string mLastSchematicPicture = "";
         public bool mbSchematicPicture = false;
         public bool mbGetHistogram = false;
+        public bool mFiducialSuitability = false;
+        public double mFiducialSuitabilityRecord = 0;
+        public double GetCurFiducialSuitability()
+        {
+            return mFiducialSuitabilityRecord;
+        }
 
         public double vSin40 = Math.Sin(40.0 / 180 * Math.PI);
         public double vCos40 = Math.Cos(40.0 / 180 * Math.PI);
@@ -8385,7 +8391,7 @@ namespace FAutoLearn
 
                     if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                     {
-                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), ref mPeakType[smr[si].Azimuth].type[0], iIndex);
+                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
                         dgbIndex = 1;
 
                         gapX = (int)(xL[0] + ((int)((tWidth - 1) - xL[1]))) / 2;
@@ -8514,7 +8520,9 @@ namespace FAutoLearn
                         lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                        yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 3, mCalcEffBand, (xL[1] - xL[0] + 6), ref mPeakType[smr[si].Azimuth].type[2], iIndex);
+                        //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                        mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
                         dgbIndex = 5;
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -8560,7 +8568,7 @@ namespace FAutoLearn
 
                     if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                     {
-                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), ref mPeakType[smr[si].Azimuth].type[0], iIndex);
+                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
                         dgbIndex = 1;
 
                         gapX = (int)xL[0] + ((int)((tWidth - 1) - xL[1])) / 100.0;
@@ -8616,7 +8624,10 @@ namespace FAutoLearn
                         lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                        yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 2, mCalcEffBand, (xL[1] - xL[0] + 4), ref mPeakType[smr[si].Azimuth].type[2], iIndex);
+                        //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                        mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
+                        //    dgbIndex = 5;
                         dgbIndex = 5;
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -8892,6 +8903,9 @@ namespace FAutoLearn
             int si = 0;
 
             ref long[] prevConv = ref mPrevConv[iBuf];
+
+            mFiducialSuitabilityRecord = 0;
+            mFZM.mFiducialSuitabilityValue = 0;
 
             for (modelIndex = modelIndex_s; modelIndex < modelIndex_e; modelIndex++)// foreach( sFiducialMark lfMark in mFidMarkSide)
             {
@@ -9229,7 +9243,7 @@ namespace FAutoLearn
                     if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                     {
                         // 경계를 x = 2 부터 찾아간다.
-                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), ref mPeakType[smr[si].Azimuth].type[0], iIndex);
+                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
 
                         gapX = (int)(xL[0] + ((int)((tWidth - 1) - xL[1]))) / 2;
                         if ((int)((tWidth - 1) - xL[1]) < 6)
@@ -9336,9 +9350,8 @@ namespace FAutoLearn
                         lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                        yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 3, mCalcEffBand, (xL[1] - xL[0] + 6), ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                        //if ( si==3 && (Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 42.7) > 1 && Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 39.7 ) > 1))
-                        //    dgbIndex = 5;
+                        //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
                         if ((int)((tHeight - 1) - yT[7]) < 5 && !EOY)
@@ -9385,7 +9398,7 @@ namespace FAutoLearn
 
                     if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                     {
-                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), ref mPeakType[smr[si].Azimuth].type[0], iIndex, xL);
+                        xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
 
                         gapX = (int)xL[0] + ((int)((tWidth - 1) - xL[1])) / 100.0;
                         if ((int)((tWidth - 1) - xL[1]) < 6)
@@ -9433,7 +9446,10 @@ namespace FAutoLearn
                         lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                        yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 2, mCalcEffBand, (xL[1] - xL[0] + 4), ref mPeakType[smr[si].Azimuth].type[2], iIndex, yT);
+
+                        //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                        mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
                         if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -9693,7 +9709,7 @@ namespace FAutoLearn
                         if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                         {
 
-                            xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), ref mPeakType[smr[si].Azimuth].type[0], iIndex);
+                            xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
 
                             gapX = (int)(xL[0] + ((int)((tWidth - 1) - xL[1]))) / 2;
                             if ((int)((tWidth - 1) - xL[1]) < 6)
@@ -9794,8 +9810,8 @@ namespace FAutoLearn
                         {
                             /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                            yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 3, mCalcEffBand, (xL[1] - xL[0] + 6), ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                            //if ( si==3 && (Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 42.7) > 1 && Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 39.7 ) > 1))
+                            //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);                            //if ( si==3 && (Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 42.7) > 1 && Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 39.7 ) > 1))
+                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
                             //    dgbIndex = 5;
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -9839,7 +9855,7 @@ namespace FAutoLearn
                         if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                         {
                             // 경계를 x = 2 부터 찾아간다.
-                            xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), ref mPeakType[smr[si].Azimuth].type[0], iIndex, xL);
+                            xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
 
                             gapX = (int)xL[0] + ((int)((tWidth - 1) - xL[1])) / 100.0;
                             if ((int)((tWidth - 1) - xL[1]) < 6)
@@ -9879,7 +9895,9 @@ namespace FAutoLearn
                         {
                             /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
-                            yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 2, mCalcEffBand, (xL[1] - xL[0] + 4), ref mPeakType[smr[si].Azimuth].type[2], iIndex, yT);
+                            //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
+                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                            mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
                             if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -11081,6 +11099,7 @@ namespace FAutoLearn
 
             //else if (si == 4)
             //    Xoffset = new int[3] { 1, 0, -1 };    //  side N 마크는 우측부터 검색
+            int[] peakEach = new int[10];
 
             for (int i = 0; i < 3; i++)
             {
@@ -11103,7 +11122,7 @@ namespace FAutoLearn
                 int k = 3;
                 int peakCount = 0;
                 int[] peakIndex = new int[10];
-                int[] peakEach = new int[10];
+                peakEach = new int[10];
                 bool afterValley = true;
                 int lastPeak = 0;
                 int minPeak = 9999;
@@ -11400,7 +11419,12 @@ namespace FAutoLearn
                 if (foundMark)
                     break;
             }
-
+            if (mFiducialSuitability)
+            {
+                double avgPeak = (peakEach[0] + peakEach[1] + peakEach[2] + peakEach[3]) / 4.0;
+                double minPeak = Math.Min(peakEach[0], peakEach[3]);
+                mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, (minPeak / avgPeak - 0.6));// 음수면 불량 판정
+            }
             //  이상으로 X 방향 및 Y 방향에 대해서 기준좌표를 1/3 영상에서 획득함
             int[] left = new int[5];
             int[] right = new int[5];
@@ -11455,14 +11479,18 @@ namespace FAutoLearn
                         //  상승엣지는 260/3 - 18 까지에서만 찾아야 한다.
                         //slopeMax = curSlope;
                         //left[si] = xi + searchHline[si];
-                        if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2])
-                            if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
+                        if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
+                        {
+                            if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2])
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
                                 rightsideofLeftEdge = (resHline[xi + 4] + resHline[xi + 6]) / 2;
                                 leftFInalSlope = curSlope;
                             }
+                        }
+                        else
+                            mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) - 2.42 * resHline[xi + 2]));// 음수면 불량 판정
                     }
                     if (xi > left[si] + 18 && xi < left[si] + 28 && left[si] > 0)
                     {
@@ -11522,6 +11550,7 @@ namespace FAutoLearn
             int[][] aVline = new int[4][];
             bool foundMark = false;
             int[] Xoffset = new int[3] { 0, -1, 1 };
+            int[] peakEach = new int[10];
 
             //mSourceImg2[iBuf].SaveImage("D:\\AAA.bmp");
             int peakThreshold = 20;
@@ -11553,7 +11582,7 @@ namespace FAutoLearn
                 int k = 3;
                 int peakCount = 0;
                 int[] peakIndex = new int[10];
-                int[] peakEach = new int[10];
+                peakEach = new int[10];
                 bool afterValley = true;
                 int lastPeak = 0;
                 int minPeak = 9999;
@@ -11752,6 +11781,13 @@ namespace FAutoLearn
                     break;
             }
 
+            if (mFiducialSuitability)
+            {
+                double avgPeak = (peakEach[0] + peakEach[1] + peakEach[2] + peakEach[3]) / 4.0;
+                double minPeak = Math.Min(peakEach[0], peakEach[3]);
+                mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, (minPeak / avgPeak - 0.7));// 음수면 불량 판정
+            }
+
             //  이상으로 X 방향 및 Y 방향에 대해서 기준좌표를 1/3 영상에서 획득함
             int[] left = new int[5];
             int[] right = new int[5];
@@ -11805,14 +11841,19 @@ namespace FAutoLearn
                         //  상승엣지는 260/3 - 18 까지에서만 찾아야 한다.
                         //slopeMax = curSlope;
                         //left[si] = xi + searchHline2[si];
-                        if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2])
-                            if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
+                        if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
+                        {
+                            if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2])
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
                                 rightsideofLeftEdge = (resHline[xi + 4] + resHline[xi + 6]) / 2;
                                 leftFInalSlope = curSlope;
                             }
+                        }
+                        else
+                            mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) - 2.42 * resHline[xi + 2]));// 음수면 불량 판정
+
                     }
                     if (xi > left[si] + 18 && xi < left[si] + 28 && left[si] > 0)
                     {
