@@ -6792,7 +6792,7 @@ namespace FAutoLearn
                             res1st = errMem[(errMemCnt - 1) % 6];
                             break;
                         }
-                        res1st = res1st + (res1st - oldres) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        //res1st = res1st + (res1st - oldres) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
                         err_1 = err;
                         oldres = res1st;
                         errMem[errMemCnt] = res1st;
@@ -7220,6 +7220,8 @@ namespace FAutoLearn
                         if (roughPeakBk[i] >= roughPeakBk[i - 2] && roughPeakBk[i] >= roughPeakBk[i - 1] && roughPeakBk[i] >= roughPeakBk[i + 2] && roughPeakBk[i] >= roughPeakBk[i + 1])
                         {
                             peakEach[peakCount] = roughPeakBk[i];
+                            if (peakCount == 11)
+                                break;
                             peakCount++;
                         }
                     }
@@ -7228,6 +7230,8 @@ namespace FAutoLearn
                         if (roughPeakBk[i] <= roughPeakBk[i - 2] && roughPeakBk[i] <= roughPeakBk[i - 1] && roughPeakBk[i] <= roughPeakBk[i + 2] && roughPeakBk[i] <= roughPeakBk[i + 1])
                         {
                             peakEach[peakCount] = -roughPeakBk[i];
+                            if (peakCount == 11)
+                                break;
                             peakCount++;
                         }
                     }
@@ -7238,7 +7242,8 @@ namespace FAutoLearn
                     double avgPeak = (peakEach[11] + peakEach[10] + peakEach[9] + peakEach[8] + peakEach[7] + peakEach[6] + peakEach[5] + peakEach[4]) / 8.0;
                     mFiducialSuitabilityValue = Math.Min(mFiducialSuitabilityValue, peakEach[4] / avgPeak - 0.6);
 
-                }
+                }else
+                    mFiducialSuitabilityValue = -0.1; //  4 라인이 검출안된 경우, 적게 검출되거나 아예안된경우
             }
 
             uint itr = 0;
@@ -7691,14 +7696,14 @@ namespace FAutoLearn
                             break;
                         }
 
-                        res1st = res1st + (res1st - oldres) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_L = res1st_L + (res1st_L - oldres_L) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_LC = res1st_LC + (res1st_LC - oldres_LC) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_C = res1st_C + (res1st_C - oldres_C) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_RC = res1st_RC + (res1st_RC - oldres_RC) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_R = res1st_R + (res1st_R - oldres_R) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_1 = res1st_1 + (res1st_1 - oldres_1) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
-                        res1st_5 = res1st_5 + (res1st_5 - oldres_5) * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st      = res1st + (res1st - oldres)            * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_L    = res1st_L + (res1st_L - oldres_L)      * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_LC   = res1st_LC + (res1st_LC - oldres_LC)   * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_C    = res1st_C + (res1st_C - oldres_C)      * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_RC   = res1st_RC + (res1st_RC - oldres_RC)   * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_R    = res1st_R + (res1st_R - oldres_R)      * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_1    = res1st_1 + (res1st_1 - oldres_1)      * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
+                        res1st_5    = res1st_5 + (res1st_5 - oldres_5)      * 0.14;// 3.5 ; //  최대한 빨리 수렴하도록 접근속도를 변경함. 평균적으로 가장 빠르게 수렴시키는 최적값이 정확히 얼마인지는 알 수 없음.
 
                         oldres = res1st;
                         oldres_L = res1st_L;
@@ -8793,12 +8798,12 @@ namespace FAutoLearn
                 pTop[1].X += (520 - mCropCgap) / 2;    //  영상에서 잡힌 값에서 mCropCgap / 2 만큼 중심쪽으로 보내줘야 한다.
                 //pTop[0].Y -= 30;    //  영상에서 잡힌 값에서 30 만큼 위쪽으로 보내줘야 한다.
                 //pTop[1].Y -= 30;    //  영상에서 잡힌 값에서 30 만큼 위쪽으로 보내줘야 한다.
-                pSide[0].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
-                pSide[2].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
-                pSide[3].Y += (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
+                //pSide[0].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
+                //pSide[2].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
+                //pSide[3].Y += (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
 
-                if (bUseSubMark)
-                    subTX += 2 * (mCropABgap / 2 - 95);
+                //if (bUseSubMark)
+                //    subTX += 2 * (mCropABgap / 2 - 95);
             }
 
             Point2D[] pTopCopy = new Point2D[2];
@@ -8827,9 +8832,9 @@ namespace FAutoLearn
                 markT[1].X += (520 - mCropCgap) / 2;    //  영상에서 잡힌 값에서 mCropCgap / 2 만큼 중심쪽으로 보내줘야 한다.
                 //markT[0].Y -= 30;    //  영상에서 잡힌 값에서 30 만큼 위쪽으로 보내줘야 한다.
                 //markT[1].Y -= 30;    //  영상에서 잡힌 값에서 30 만큼 위쪽으로 보내줘야 한다.
-                markS[0].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
-                markS[2].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
-                markS[3].Y += (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
+                //markS[0].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
+                //markS[2].Y -= (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
+                //markS[3].Y += (mCropABgap / 2 - 95);    //  영상에서 잡힌 값에서 mCropABgap / 2 만큼 중심쪽으로 보내줘야 한다.
 
                 //qmCOIside, mCOItop 은 상수가 되어야 한다.  따라서 다음 코드는 불필요 250519
                 //OrgByC12nC13(markS[0], markS[2], markS[3], markT[0], mC12, mC13, ref mCOIside, ref mCOItop);
@@ -9341,6 +9346,7 @@ namespace FAutoLearn
         //        trm = null;
         //}
 
+        const double cSideViewRad = 40.0 / 180.0 * Math.PI;
         public void CalcZPhiTheta(Point2D[] pSide, Point2D[] pSide0, double[,] invW, double[,] wT, ref double[] ZTXTY, double subTX, double subTY)
         {
             //  pSide, pSide0 모두  Side View 에서 측정된 Pixel 좌표값이어야 한다. ( 추후 Cos(40) 보정을 수행하고있다)
@@ -9375,19 +9381,32 @@ namespace FAutoLearn
             //    MatrixCross(ref invW, ref dYi, ref ZTXTY, 3, 3);
             double[] lZTXTY = new double[3];
             double dYofMarkE = (pSide[3].Y - (pSide[0].Y + pSide[2].Y) / 2) - (pSide0[3].Y - (pSide0[0].Y + pSide0[2].Y) / 2);
+
             double ZofMarkE = dYofMarkE / vCos40;   //  pixels
+            double ZofMarkE2 = (subTX - (pSide0[3].Y - (pSide0[0].Y + pSide0[2].Y) / 2)) / vCos40;   //  pixels
+
             if (subTX == 0)
                 ;
             else
-                ZofMarkE = 0.60 * ZofMarkE + 0.40 * (subTX - (pSide0[3].Y - (pSide0[0].Y + pSide0[2].Y) / 2)) / vCos40;   //  pixels
+                ZofMarkE = 0.60 * ZofMarkE + 0.40 * ZofMarkE2;// (subTX - (pSide0[3].Y - (pSide0[0].Y + pSide0[2].Y) / 2)) / vCos40;   //  pixels
 
             lZTXTY[0] = -((dYi[0] + dYi[1]) / 2) / vCos40;  //  Z
             lZTXTY[1] = Math.Atan(ZofMarkE / mYgapBetweenMarkNSandMarkE);   //  TX
 
+            double dHforTY = pSide[0].Y - pSide[2].Y;
+
+            //  TX 회전에 따라 시선각도에 대한 N/S 마크의 이동방향이 Z 축방향이 아니라 기울어진 방향이 되므로 N, S 마크간 높이차이계산을 달리해야한다.
+            //  방향성 확인 필요 20260820
+            //  TX 가 커질 때 dH 가 줄어들기 때문에 값이 커지는 방향으로 계산되어야 한다.
+            //  방향성 확인 방법 : TY = 120min 상태에서 TX =0, TX=120 했을 때 dHforTY 의 변화를 봐야 한다
+            dHforTY = vCos40 * dHforTY * Math.Cos(lZTXTY[1]) / Math.Cos(cSideViewRad - lZTXTY[1] / 40.0);
+            subTY = vCos40 * subTY * Math.Cos(lZTXTY[1]) / Math.Cos(cSideViewRad - lZTXTY[1] / 40.0);
+
             if (subTY == 0)
-                lZTXTY[2] = Math.Atan(((pSide[0].Y - pSide[2].Y) / vCos40) / (pSide[0].X - pSide[2].X));    //  TY
-            else
-                lZTXTY[2] = Math.Atan((0.55 * (pSide[0].Y - pSide[2].Y) / vCos40 + 0.45 * subTY / vCos40) / (pSide[0].X - pSide[2].X));    //  TY
+                lZTXTY[2] = Math.Atan((dHforTY / vCos40) / (pSide[0].X - pSide[2].X));    //  TY
+            else
+                lZTXTY[2] = Math.Atan((0.55 * dHforTY / vCos40 + 0.45 * subTY / vCos40) / (pSide[0].X - pSide[2].X));    //  TY
+
 
             Array.Copy(lZTXTY, ZTXTY, 3);
         }

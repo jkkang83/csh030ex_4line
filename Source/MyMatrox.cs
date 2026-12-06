@@ -2814,16 +2814,11 @@ namespace S2System.Vision
 
                 if (index == 0 && mbGrabInitial)
                 {
-                    newTX = 0;
-                    newTY = 0;
-                    mInitialNewTX = sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2;
-                    mInitialNewTY = sMR_T[0].pos.Y - sMR_T[1].pos.Y;
+                    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
+                    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
                 }
-                else
-                {
-                    newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX + 190;
-                    newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
-                }
+                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
+                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;   
 
                 if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
                 {

@@ -3862,9 +3862,6 @@ namespace CSH030Ex
                                 + lCalibrationData[4].ToString("F3") + "\t"
                                 + lCalibrationData[5].ToString("F3") + "\t";
 
-                strtmp[ci] += "\tT-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
-                strtmp[ci] += "( > 20 )\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
-                strtmp[ci] += "\t";
 
 
                 double[] xavg = new double[12];
@@ -3988,7 +3985,15 @@ namespace CSH030Ex
                 //if (IsShowResult)
                 //        strtmp[ci] += lCalibrationData[16].ToString("F1") + "\t" + lCalibrationData[17].ToString("F1") + "\t" + lCalibrationData[18].ToString("F1") + "\t" + (3437.7 * lCalibrationData[19]).ToString("F1") + "\t"
                 //            + (3437.7 * lCalibrationData[20]).ToString("F1") + "\t" + (3437.7 * lCalibrationData[21]).ToString("F1");
+                double FiducialSuitabilityRecord = m__G.oCam[0].mFAL.mFiducialSuitabilityRecord;
 
+                strtmp[ci] += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
+                if (m__G.oCam[0].mFAL.mFZM.mFiducialSuitabilityCheck)
+                    strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2") + "\tFidScore = " + FiducialSuitabilityRecord.ToString("F3");
+                else
+                    strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
+
+                strtmp[ci] += "\t";
 
                 if (ci == 0)
                 {
@@ -4245,6 +4250,7 @@ namespace CSH030Ex
                     //if (m__G.mGageCounter != null)
                     //    m__G.mGageCounter.OpenAllport();  // 250210 주석처리
 
+                    m__G.oCam[0].mFAL.mFZM.mFiducialSuitabilityCheck = true;
                     Task.Run(() => ThreadManualFindMarks(9000));
                 }
                 else
@@ -4264,6 +4270,7 @@ namespace CSH030Ex
                     }
 
                     bThreadManualFindMarks = false;
+                    m__G.oCam[0].mFAL.mFZM.mFiducialSuitabilityCheck = false;
 
                     while (!bFinishThreadManualFindMarks)
                         Thread.Sleep(100);
@@ -4416,7 +4423,6 @@ namespace CSH030Ex
         public void ThreadManualFindMarks(int maxCnt = 500)
         {
             bFinishThreadManualFindMarks = false;
-
             for (int i = 0; i < maxCnt; i++)
             {
                 m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
@@ -4631,11 +4637,11 @@ namespace CSH030Ex
                         if (m__G.oCam[0].mAzimuthPts[0][i].X == 0) continue;
                         strtmp += m__G.oCam[0].mAzimuthPts[0][i].X.ToString("F3") + "\t" + m__G.oCam[0].mAzimuthPts[0][i].Y.ToString("F3") + "\t";
                     }
-                    strtmp += "\r\nContrast\t";
+                    strtmp += "\r\nContrast(>20)\t";
                     for (int i = 0; i < 5; i++)
                         strtmp += m__G.oCam[0].mFAL.mEffectiveContrast[i].ToString() + "\t";
 
-                    strtmp += "( > 20 )\tT-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
+                    strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
                     tbVsnLog.Text += strtmp + "\r\n";
                 }
                 // ScaleNOpticalRotation();
@@ -8936,7 +8942,7 @@ namespace CSH030Ex
                 ty = m__G.oCam[0].mC_pTY[0] * minscale;
                 tz = m__G.oCam[0].mC_pTZ[0] * minscale;
 
-                strtmp += sx.ToString("F2") + "\t" + sy.ToString("F2") + "\t" + sz.ToString("F2") + "\t" + tx.ToString("F2") + "\t" + ty.ToString("F2") + "\t" + tz.ToString("F2") + "\t\tContrast\t";
+                strtmp += sx.ToString("F2") + "\t" + sy.ToString("F2") + "\t" + sz.ToString("F2") + "\t" + tx.ToString("F2") + "\t" + ty.ToString("F2") + "\t" + tz.ToString("F2") + "\tContrast(>20)\t";
 
 
 
@@ -8952,7 +8958,7 @@ namespace CSH030Ex
                     strtmp += constrast.ToString() + "\t";
 
                 }
-                strtmp += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
+                strtmp += "Mean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
                 strtmp += "\t";
                 //strtmp += "\tSharpness\t" + m__G.oCam[0].m_sMR[0].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[1].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[2].mMTF.ToString("F0") + " "
                 //            + m__G.oCam[0].m_sMR[3].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[4].mMTF.ToString("F0");
@@ -8966,11 +8972,11 @@ namespace CSH030Ex
                     lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                     m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(lPrismTXTYTZ[0], lPrismTXTYTZ[1], lPrismTXTYTZ[2]);
 
-                    strtmp += "\tP45\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5");
+                    strtmp += "\tP45\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t";
                 }
             }
             double FiducialSuitabilityRecord = m__G.oCam[0].mFAL.mFiducialSuitabilityRecord;
-            strtmp += "\tT-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2") + "\tFidScore : " + FiducialSuitabilityRecord.ToString("F3");
+            strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2") + "\tFidScore : " + FiducialSuitabilityRecord.ToString("F3");
                 ;
             m__G.oCam[0].SaveGrabbedImage(0, fileName);
 
