@@ -2133,9 +2133,9 @@ namespace CSH030Ex
                 if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process Start.. Thread Count = " + lmaxThread.ToString() + "\r\n");
 
                 if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount)
-                    m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread);
+                    m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread, setSubMarkRef: true);
                 else
-                    m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread);
+                    m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread, setSubMarkRef: true);
 
                 if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process End\r\n");
 
@@ -2482,8 +2482,8 @@ namespace CSH030Ex
 
                     if (m__G.oCam[0].mTargetTriggerCount < 20) lmaxThread = 1;
 
-                    if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount) m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread);
-                    else m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread);
+                    if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount) m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread, setSubMarkRef: true);
+                    else m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread, setSubMarkRef: true);
 
                     lResultFile = MyOwner.WriteResultBin(m__G.mFAL.mCandidateIndex);
                 }
@@ -3301,7 +3301,7 @@ namespace CSH030Ex
             m__G.oCam[0].mFAL.RecoverFromBackupFMI();
             m__G.oCam[0].ForceTriggerTime();
 
-            m__G.fVision.ProcessVisionData(frmCnt, maxThread);
+            m__G.fVision.ProcessVisionData(frmCnt, maxThread, setSubMarkRef: true);
             m__G.mbSuddenStop[0] = false;
             m__G.oCam[0].mTargetTriggerCount = orgmTargetTriggerCount;
 

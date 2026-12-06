@@ -99,6 +99,9 @@
   <ItemGroup>
     <!-- Offline 전용 -->
     <Compile Include="OfflineMode.cs" />
+    <Compile Include="F_OfflineGraph.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <!-- 이하 ..\Source\CSH030Ex.csproj 와 동일 (링크) -->
     <Compile Include="..\Source\F_VisionPassForm.cs">
       <Link>F_VisionPassForm.cs</Link>

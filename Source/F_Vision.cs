@@ -398,12 +398,42 @@ namespace CSH030Ex
                 Cv2.PutText(img, name[i], new OpenCvSharp.Point(x + 6, y - 6), HersheyFonts.HersheySimplex, 0.4, color[i], 1, LineTypes.AntiAlias);
             }
 
-            double minscale = 180 / Math.PI * 60;
-            info += string.Format("Result  : TX = {0:F3} min, TY = {1:F3} min", m__G.oCam[0].mC_pTX[frame] * minscale, m__G.oCam[0].mC_pTY[frame] * minscale);
+            double[] d = Get6D(frame);
+            info += string.Format("Result  : X  = {0,9:F3}, Y  = {1,9:F3}, Z  = {2,9:F3} um\r\n", d[0], d[1], d[2]);
+            info += string.Format("          TX = {0,9:F3}, TY = {1,9:F3}, TZ = {2,9:F3} min", d[3], d[4], d[5]);
 
             Bitmap bmp = BitmapConverter.ToBitmap(img);
             img.Dispose();
             mSubMarkView.SetView(bmp, info);
+        }
+
+        //  frame 의 X/Y/Z (um), TX/TY/TZ (min) : tbVsnLog 출력과 동일 단위/변환 ( Prism 모델은 Prism 좌표 )
+        double[] Get6D(int frame)
+        {
+            double umscale = 5.5 / Global.LensMag;
+            double minscale = 180 / Math.PI * 60;
+            double tx = minscale * m__G.oCam[0].mC_pTX[frame];
+            double ty = minscale * m__G.oCam[0].mC_pTY[frame];
+            double tz = minscale * m__G.oCam[0].mC_pTZ[frame];
+            if (m__G.m_bPrismCS)
+            {
+                double orgTY = ty, orgTZ = tz;
+                double[] p = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, orgTY, orgTZ, true);
+                double compPTYforT45 = 0;
+                double compPTYforPTX = 0;
+                tz = CompensateP45TZ(p[2], orgTY, orgTZ, ref compPTYforT45);
+                tx = CompensateP45TX(p[0], orgTY, orgTZ, ref compPTYforPTX);
+                ty = p[1] - compPTYforT45 - compPTYforPTX;
+            }
+            return new double[] { umscale * m__G.oCam[0].mC_pX[frame], umscale * m__G.oCam[0].mC_pY[frame], umscale * m__G.oCam[0].mC_pZ[frame],
+                                  tx, ty, tz };
+        }
+
+        private void btnOfflineGraph_Click(object sender, EventArgs e)
+        {
+#if OFFLINE
+            F_OfflineGraph.ShowLast(this);
+#endif
         }
 
         //  Load BMP 로 불러온 영상 중 frame 번째 영상을 메인(pictureBox2)과 보조마크 팝업에 함께 표시한다.
@@ -752,6 +782,8 @@ namespace CSH030Ex
                 btnGobackOrg, btnSaveOrgPosition, btnMoveTo, button14, button15, button16, MotionStageBtn, cbMotorized,
                 BaseUpBtn, BaseDownBtn, SidePushloadBtn, SidePushUnloadBtn, PogoPinloadBtn, PogoPinUnloadBtn, cbBench,
                 btnPivotTest, btnTest, btn45Test, btnPTX, btnRangeTest, btnFindCSHorg, btnRepeatTest, btnScan, btnAutoCal, btnEastScale, btnAutoCrop);
+
+            btnOfflineGraph.Visible = true;     //  OFFLINE : Clear 우측 6D 그래프 버튼 ( Designer 에서는 Visible = false )
 #endif
         }
 
@@ -3810,7 +3842,7 @@ namespace CSH030Ex
                 strtmp[ci] = "";
                 m__G.mFAL.mCandidateIndex = ci;
                 ChangeFiducialMark(ci);
-                ProcessVisionData(mavNum + 1, 2);
+                ProcessVisionData(mavNum + 1, 2, setSubMarkRef: true);
 
                 if (ci != 0)
                     m__G.mFAL.mFZM.mbCompY = ci;
@@ -4627,7 +4659,11 @@ namespace CSH030Ex
                     ChangeFiducialMark(ci);
 
                     m__G.oCam[0].mFAL.mbGetHistogram = true;
+                    m__G.oCam[0].mInitialNewTX = 0;             //  첫 장 기준 ( 한 장이면 자기 자신 )
+                    m__G.oCam[0].mInitialNewTY = 0;
+                    m__G.oCam[0].mbGrabInitial = true;
                     m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, true);
+                    m__G.oCam[0].mbGrabInitial = false;
                     m__G.oCam[0].mFAL.mbGetHistogram = false;
 
                     string strtmp = openFile.FileNames[0] + ">> \r\n";
@@ -4692,7 +4728,7 @@ namespace CSH030Ex
 
 
 
-                    m__G.fVision.ProcessVisionData(numFile, 1, true);   // Multi 인 경우 안된다 왜?
+                    m__G.fVision.ProcessVisionData(numFile, 1, true, setSubMarkRef: true);   // Multi 인 경우 안된다 왜?
                     //m__G.fVision.ProcessVisionData(numFile, maxThread, true);
 
                     m__G.mbSuddenStop[0] = false;
@@ -4786,6 +4822,22 @@ namespace CSH030Ex
                     //////////////////////////////////////////////////////////////
 
                 }
+#if OFFLINE
+                //  OFFLINE : 마지막 후보의 프레임별 X/Y/Z/TX/TY/TZ 그래프 ( tbVsnLog 출력과 동일 단위/변환 )
+                {
+                    double[][] g6 = new double[6][];
+                    for (int k = 0; k < 6; k++)
+                        g6[k] = new double[numFile];
+
+                    for (int f = 0; f < numFile; f++)
+                    {
+                        double[] d6 = Get6D(f);
+                        for (int k = 0; k < 6; k++)
+                            g6[k][f] = d6[k];
+                    }
+                    F_OfflineGraph.SetLast(g6, numFile, openFile.FileNames);     //  표시는 [6D Graph] 버튼
+                }
+#endif
                 //MyOwner.MakeSaveResult();
                 m__G.mFAL.SetDefaultMarkNorm();
                 m__G.oCam[0].mFAL.RecoverFromBackupFMI();
@@ -6496,7 +6548,7 @@ namespace CSH030Ex
 
         bool[] mb_FinishCalcVision = new bool[30];
         public int[] mDebugCalcVisionCount = new int[30];
-        public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false)
+        public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false, bool setSubMarkRef = false)
         {
             if (m__G.mbSuddenStop[0])   //  연산 시작도 안함.
             {
@@ -6514,8 +6566,16 @@ namespace CSH030Ex
             m__G.oCam[0].PrepareFineCOG();
             m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
 
-
+            //  첫 장으로 보조마크 기준값(δ)을 잡는다 ( R_S / R_C / Find Marks / 이미지 불러오기 ), 추가 촬영/계산 없음
+            //  첫 장 검출 실패 시 이전 측정의 기준이 남지 않도록 먼저 0 으로 초기화
+            if (setSubMarkRef)
+            {
+                m__G.oCam[0].mInitialNewTX = 0;
+                m__G.oCam[0].mInitialNewTY = 0;
+                m__G.oCam[0].mbGrabInitial = true;
+            }
             m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
+            m__G.oCam[0].mbGrabInitial = false;
             if(!m__G.m_bHideAllGraph) m__G.fManage.AddViewLog(string.Format("FineCOG 0\r\n"));
             if (count < HowManyThread)
             {
@@ -8325,9 +8385,10 @@ namespace CSH030Ex
 
         private void btnSetMasterTilt_Click(object sender, EventArgs e)
         {
-            if (!bLiveFindMark && !bThreadManualFindMarks)
+            //  Live with Marks 는 첫 장 기준(δ)을 잡지 않으므로 제외 ( Grab to Find Marks 에서만 )
+            if (!bThreadManualFindMarks)
             {
-                MessageBox.Show("This button is only available in 'Live with Marks' or 'Grab to Find Marks'", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("This button is only available in 'Grab to Find Marks'", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -18352,6 +18413,9 @@ namespace CSH030Ex
 
             if (Visible)
             {
+#if OFFLINE
+                VisibleAdmin(true);     //  OFFLINE : 비밀번호 없이 Admin Mode 기본
+#endif
                 InitMasterZeroList();
                 //MasterList.SelectedIndex = GetMasterZeroIndex();
             }

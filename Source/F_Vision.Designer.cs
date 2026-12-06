@@ -135,6 +135,7 @@
             this.btnLive2 = new System.Windows.Forms.Button();
             this.btnHalt2 = new System.Windows.Forms.Button();
             this.btnClear1 = new System.Windows.Forms.Button();
+            this.btnOfflineGraph = new System.Windows.Forms.Button();
             this.button1 = new System.Windows.Forms.Button();
             this.btnOISXReplay = new System.Windows.Forms.Button();
             this.btnFindMarks = new System.Windows.Forms.Button();
@@ -1760,6 +1761,26 @@
             this.btnClear1.MouseEnter += new System.EventHandler(this.btnMouseEnter);
             this.btnClear1.MouseLeave += new System.EventHandler(this.btnMouseHover);
             this.btnClear1.MouseUp += new System.Windows.Forms.MouseEventHandler(this.btnMouseEnter);
+            //
+            // btnOfflineGraph
+            //
+            this.btnOfflineGraph.BackgroundImage = global::CSH030Ex.Properties.Resources.BtnKN;
+            this.btnOfflineGraph.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnOfflineGraph.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btnOfflineGraph.Font = new System.Drawing.Font("맑은 고딕", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.btnOfflineGraph.ForeColor = System.Drawing.Color.White;
+            this.btnOfflineGraph.Location = new System.Drawing.Point(155, 255);
+            this.btnOfflineGraph.Name = "btnOfflineGraph";
+            this.btnOfflineGraph.Size = new System.Drawing.Size(143, 60);
+            this.btnOfflineGraph.TabIndex = 515;
+            this.btnOfflineGraph.Text = "6D Graph";
+            this.btnOfflineGraph.UseVisualStyleBackColor = false;
+            this.btnOfflineGraph.Visible = false;
+            this.btnOfflineGraph.Click += new System.EventHandler(this.btnOfflineGraph_Click);
+            this.btnOfflineGraph.MouseDown += new System.Windows.Forms.MouseEventHandler(this.btnMouseHover);
+            this.btnOfflineGraph.MouseEnter += new System.EventHandler(this.btnMouseEnter);
+            this.btnOfflineGraph.MouseLeave += new System.EventHandler(this.btnMouseHover);
+            this.btnOfflineGraph.MouseUp += new System.Windows.Forms.MouseEventHandler(this.btnMouseEnter);
             // 
             // button1
             // 
@@ -2969,6 +2990,7 @@
             this.Controls.Add(this.btnLive2);
             this.Controls.Add(this.btnHalt2);
             this.Controls.Add(this.btnClear1);
+            this.Controls.Add(this.btnOfflineGraph);
             this.Controls.Add(this.btnOISXReplay);
             this.Controls.Add(this.btnFindMarks);
             this.Controls.Add(this.btnOISXStepReplay);
@@ -3017,6 +3039,7 @@
 
         #endregion
         private System.Windows.Forms.Button btnClear1;
+        private System.Windows.Forms.Button btnOfflineGraph;
         private System.Windows.Forms.Button btnHalt2;
         private System.Windows.Forms.Button btnLive2;
         private System.Windows.Forms.Button btnOISXReplay;
