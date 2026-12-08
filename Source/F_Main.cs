@@ -888,16 +888,28 @@ namespace CSH030Ex
 
             string IsChecked = rows[i++];
             if (IsChecked.Contains("t") || IsChecked.Contains("T"))
-                cb_ScreenCapture.Checked = false;
+            {
+                cb_ScreenCapture.Checked = true;
+                m__G.m_bScreenCapture = true;
+            }
             else
+            {
                 cb_ScreenCapture.Checked = false;
+                m__G.m_bScreenCapture = false;
+            }
 
             if (i == rows.Length) return true;
             IsChecked = rows[i++];
             if (IsChecked.Contains("t") || IsChecked.Contains("T"))
+            {
                 cbSaveRawData.Checked = true;
+                m__G.m_bSaveRawData = true;
+            }
             else
+            { 
                 cbSaveRawData.Checked = false;
+                m__G.m_bSaveRawData = false;
+            }
 
             if (i == rows.Length) return true;
             IsChecked = rows[i++];
