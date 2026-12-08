@@ -2161,20 +2161,6 @@ namespace CSH030Ex
                 int EffframeCount = m__G.oCam[0].mTargetTriggerCount;
                 mCommonDataCount = EffframeCount;
 
-                if (cb1stLFP.Checked)
-                {
-                    for (int i = EffframeCount - 1; i > 0; i--)
-                    {
-                        m__G.oCam[0].mC_pTX[i] = (m__G.oCam[0].mC_pTX[i] + m__G.oCam[0].mC_pTX[i - 1]) / 2;
-                        m__G.oCam[0].mC_pTY[i] = (m__G.oCam[0].mC_pTY[i] + m__G.oCam[0].mC_pTY[i - 1]) / 2;
-                        m__G.oCam[0].mC_pTZ[i] = (m__G.oCam[0].mC_pTZ[i] + m__G.oCam[0].mC_pTZ[i - 1]) / 2;
-
-                        m__G.oCam[0].mC_pX[i] = (m__G.oCam[0].mC_pX[i] + m__G.oCam[0].mC_pX[i - 1]) / 2;
-                        m__G.oCam[0].mC_pY[i] = (m__G.oCam[0].mC_pY[i] + m__G.oCam[0].mC_pY[i - 1]) / 2;
-                        m__G.oCam[0].mC_pZ[i] = (m__G.oCam[0].mC_pZ[i] + m__G.oCam[0].mC_pZ[i - 1]) / 2;
-                    }
-                }
-
                 SupremeTimer.QueryPerformanceCounter(ref startTime);
 
                 string lResultFile = "";

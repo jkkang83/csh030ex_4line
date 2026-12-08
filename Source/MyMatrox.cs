@@ -2809,9 +2809,12 @@ namespace S2System.Vision
                 mMarkPosRes[3][index] = ptsTop[0];
                 mMarkPosRes[4][index] = ptsTop[1];
                 //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
+                
+                // 자화에서 수거되지 않은 해드 전용 코드
                 newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
                 newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
 
+                // 자화에서 12월초 수거한 해드에 적용되어야할 코드
                 //if (index == 0 && mbGrabInitial)
                 //{
                 //    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
@@ -2833,7 +2836,13 @@ namespace S2System.Vision
                 //newTX -= mNewTX;
                 mC_pNewTX[index] = newTX;
 
+                //  여기서 다음은 무의미함. mPrism_pTX[] 등은 실제로 사용하지 않음.
                 lPrismTXTYTZ = mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mC_pTX[index], mC_pTY[index], mC_pTZ[index], true);
+                double compPTYforT45 = 0;
+                double compPTYforPTX = 0;
+                lPrismTXTYTZ[2] = mFAL.CompensateP45TZ(lPrismTXTYTZ[2], mC_pTY[index], mC_pTZ[index], ref compPTYforT45);
+                lPrismTXTYTZ[0] = mFAL.CompensateP45TX(lPrismTXTYTZ[0], mC_pTY[index], mC_pTZ[index], ref compPTYforPTX);
+                lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
                 mPrism_pTX[index] = lPrismTXTYTZ[0];
                 mPrism_pTY[index] = lPrismTXTYTZ[1];

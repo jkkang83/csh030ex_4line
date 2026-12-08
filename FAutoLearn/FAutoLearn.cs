@@ -69,6 +69,10 @@ namespace FAutoLearn
         public bool mbGetHistogram = false;
         public bool mFiducialSuitability = false;
         public double mFiducialSuitabilityRecord = 0;
+
+        public double[] fms_p45 = new double[4] { 0, 0, 0, 1 };
+        public double[] fms_pTX = new double[4] { 0, 0, 0, 1 };
+
         public double GetCurFiducialSuitability()
         {
             return mFiducialSuitabilityRecord;
@@ -17516,12 +17520,66 @@ namespace FAutoLearn
         //    double dy = 0;
         //    for (int i = 0; i < len; i++)
         //    {
-        //        //  5degree step
-        //        dx = hallcx + radius * Math.Cos(initialTheta + i * 5 / 180 * Math.PI) - poshallCode[i].X;    //   부호 방향 실물일치 확인필요 
-        //        dy = hallcy + radius * Math.Sin(initialTheta + i * 5 / 180 * Math.PI) - poshallCode[i].Y;    //    부호 방향 실물일치 확인 필요
-        //        errors[i] = Math.Sqrt(dx * dx + dy * dy);
+        //        //  5degree step
+        //        dx = hallcx + radius * Math.Cos(initialTheta + i * 5 / 180 * Math.PI) - poshallCode[i].X;    //   부호 방향 실물일치 확인필요 
+        //        dy = hallcy + radius * Math.Sin(initialTheta + i * 5 / 180 * Math.PI) - poshallCode[i].Y;    //    부호 방향 실물일치 확인 필요
+        //        errors[i] = Math.Sqrt(dx * dx + dy * dy);
         //    }
         //    return errors;
         //}
+        public void SetPrismCalfactors(double[] ms_p45, double[] ms_pTX)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (ms_p45 != null)
+                    fms_p45[i] = ms_p45[i];
+
+                if (ms_pTX != null)
+                    fms_pTX[i] = ms_pTX[i];
+            }
+        }
+        public double CompensateP45TZ(double lp45TZ/*min*/, double orgTY/*min*/, double orgTZ/*min*/, ref double compPTY/*min*/) // return min
+        {
+            //  input min, return min
+            //  first, transfer to radian
+            double p45TZ = lp45TZ * (Math.PI / (60 * 180));
+            p45TZ += fms_p45[1] * Math.Sin(p45TZ * 66) + fms_p45[0] * Math.Cos(p45TZ * 66); //radian    //  TX += 0.132 * Math.Sin(TX / 160 * Math.PI);// arcmin
+            p45TZ = (fms_p45[2] * p45TZ * p45TZ * 3437.7468 + fms_p45[3] * p45TZ) * (60 * 180 / Math.PI);    // rad → 각분
+
+            // 이전 코드
+            // double k = orgTZ / orgTY;
+            // compPTY = Math.Asin(k * (1 - Math.Cos(p45TZ)) / (k * k + Math.Cos(p45TZ)));
+            compPTY = CalcPrismTYCorrection(p45TZ, orgTY, orgTZ);
+
+            return p45TZ;
+        }
+
+        public double CompensateP45TX(double lp45TX/*min*/, double orgTY/*min*/, double orgTZ/*min*/, ref double compPTY/*min*/) // return min
+        {
+            //  input min, return min
+            double p45TX = lp45TX * (Math.PI / (60 * 180)); // min to rad
+            p45TX += fms_pTX[1] * Math.Sin(p45TX * 60.0) + fms_pTX[0] * Math.Cos(p45TX * 60.0); //radian    //  TZ 가 180min 일 때 SIn(theta) 에서 Theta = 2.6pi = 8.168 이 된다. 261118 156 -> 78
+            p45TX = (fms_pTX[2] * p45TX * p45TX * 3437.7468 + fms_pTX[3] * p45TX) * (60 * 180 / Math.PI);    // rad → 각분
+
+            // 이전 코드
+            // double k = orgTZ / orgTY;
+            // compPTY = Math.Asin(k * (1 - Math.Cos(p45TX)) / (k * k + Math.Cos(p45TX)));
+            compPTY = CalcPrismTYCorrection(p45TX, orgTY, orgTZ);
+
+            return p45TX;
+        }
+
+        private static double CalcPrismTYCorrection(double angleMin, double orgTY, double orgTZ)
+        {
+            const double radPerMin = Math.PI / (180.0 * 60.0);
+            if (orgTY == 0.0 && orgTZ == 0.0)
+                return 0.0;
+
+            double cosAngle = Math.Cos(angleMin * radPerMin); // 각분 -> 라디안
+            // 기존 분자와 분모에 orgTY^2을 곱해 orgTY로 나누지 않도록 한다
+            double sinTY = orgTZ * orgTY * (1.0 - cosAngle)
+                         / (orgTZ * orgTZ + orgTY * orgTY * cosAngle);
+            return Math.Asin(sinTY) / radPerMin; // 라디안 -> 각분
+        }
     }
 }

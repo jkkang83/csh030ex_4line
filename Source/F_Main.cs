@@ -2218,7 +2218,7 @@ namespace CSH030Ex
                             //sResult.pOmmTY[i] = m__G.oCam[0].mPOMM_TY[i] * minscale ; //  min
                             sResult.pOmmTZ[i] = m__G.oCam[0].mPOMM_TZ[i] * minscale; //  min
                             //==
-                            sResult.pOmmrX[i] = m__G.oCam[0].mPOMM_rX[i];//* umscale; //  min
+                            sResult.pOmmrX[i] = m__G.oCam[0].mPOMM_rX[i];// umscale; //  min
                             sResult.pOmmrY[i] = m__G.oCam[0].mPOMM_rY[i];// * umscale; //  min
                             sResult.pOmmrZ[i] = m__G.oCam[0].mPOMM_rZ[i];// * umscale; //  min
                             sResult.pOmmrTZ[i] = m__G.oCam[0].mPOMM_rTZ[i] * minscale; //  min
@@ -5618,7 +5618,7 @@ namespace CSH030Ex
         public enum S6_DEFINE
         {
             TIMEOUT_FIRMWAREUPDATE = 5000,
-            //OpimizeLevel = -Os, /* TJ Soft Optional Define OpimizeLevel (-Os,-O3,-O2,-O1,-Ox) */
+            //OpimizeLevel = -Os, /* TJ Soft Optional Define OpimizeLevel (-Os,-O3,-O2,-O1,-Ox) 
         }
 
         public struct __FWUP_NEW_Data

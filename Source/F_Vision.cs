@@ -2665,6 +2665,11 @@ namespace CSH030Ex
 
                     //  CSHead 좌표계 기준으로 계산된 평균치만 Prism 좌표계로 변환해서 lPrismTXTYTZ 에 저장
                     lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                    double compPTYforT45 = 0;
+                    double compPTYforPTX = 0;
+                    lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                    lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                    lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                     tx = lPrismTXTYTZ[1];
                 }
 
@@ -2783,6 +2788,11 @@ namespace CSH030Ex
                     {
                         //  CSHead 좌표계 기준으로 계산된 평균치만 Prism 좌표계로 변환해서 lPrismTXTYTZ 에 저장
                         lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[3], lCalibrationData[4], lCalibrationData[5], true);
+                        double compPTYforT45 = 0;
+                        double compPTYforPTX = 0;
+                        lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], lCalibrationData[4], lCalibrationData[5], ref compPTYforT45);
+                        lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], lCalibrationData[4], lCalibrationData[5], ref compPTYforPTX);
+                        lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                         tx = lPrismTXTYTZ[1];
                     }
                     if (gageData != null)
@@ -3078,6 +3088,11 @@ namespace CSH030Ex
 
                 //  CSHead 좌표계 기준으로 계산된 평균치만 Prism 좌표계로 변환해서 lPrismTXTYTZ 에 저장
                 lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                double compPTYforT45 = 0;
+                double compPTYforPTX = 0;
+                lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                 tx = lPrismTXTYTZ[1];
             }
 
@@ -3359,6 +3374,11 @@ namespace CSH030Ex
                 lStdevTXTYTZ[2] = GetStdevOfArray(m__G.oCam[0].mC_pTZ, 1, mavNum) * RAD_To_MIN;
 
                 lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                double compPTYforT45 = 0;
+                double compPTYforPTX = 0;
+                lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                 tx = lPrismTXTYTZ[1];
             }
 
@@ -4777,8 +4797,7 @@ namespace CSH030Ex
                         {
                             double orgTY = m__G.oCam[0].mC_pTY[fileCnt] * minscale;
                             double orgTZ = m__G.oCam[0].mC_pTZ[fileCnt] * minscale;
-                            double[] lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(
-                                m__G.oCam[0].mC_pTX[fileCnt] * minscale, orgTY, orgTZ, true);
+                            double[] lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(m__G.oCam[0].mC_pTX[fileCnt] * minscale, orgTY, orgTZ, true);
                             double compPTYforT45 = 0;
                             double compPTYforPTX = 0;
                             lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], orgTY, orgTZ, ref compPTYforT45);
@@ -7104,8 +7123,8 @@ namespace CSH030Ex
         public double[] ms_tyCos = new double[1] { 0 };
         public double[] ms_tzCos = new double[1] { 0 };
 
-        public double[] ms_p45 = new double[4] { 0, 0, 0, 0 };
-        public double[] ms_pTX = new double[4] { 0, 0, 0, 0 };
+        public double[] ms_p45 = new double[4] { 0, 0, 0, 1 };
+        public double[] ms_pTX = new double[4] { 0, 0, 0, 1 };
         //private void btnCalcScales_Click(object sender, EventArgs e)
         //{
         //    double rX_NtoS = 0;
@@ -7595,6 +7614,7 @@ namespace CSH030Ex
             if (!File.Exists(scaleFile))
             {
                 InitializeScaleNTheta();
+                m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
                 SaveScaleNTheta();  //  초기화목적
             }
 
@@ -7800,7 +7820,7 @@ namespace CSH030Ex
                         }
                     }
                 }
-
+                m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
                 m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                  ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                  ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
@@ -9031,6 +9051,12 @@ namespace CSH030Ex
                 {
                     m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(0, 0, 0);  // init에서는 ConvertTXTYTZofCSHtoPrism를 하기전 PrismZeroTXTZ를 0으로 초기화
                     lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                    double compPTYforT45 = 0;
+                    double compPTYforPTX = 0;
+                    lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                    lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                    lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
+
                     m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(lPrismTXTYTZ[0], lPrismTXTYTZ[1], lPrismTXTYTZ[2]);
 
                     strtmp += "\tP45\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t";
@@ -11888,6 +11914,7 @@ namespace CSH030Ex
                 // ScaleNTheta 초기화 (EastViewScale은 유지)
                 double eastViewYPscale = m__G.oCam[0].mFAL.mFZM.mEastviewYPscale;
                 InitializeScaleNTheta();
+                m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
                 ms_EastViewYPscale = eastViewYPscale;
                 m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                  ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
@@ -18162,6 +18189,7 @@ namespace CSH030Ex
                 {
                     AddVsnLog("Reset scales");
                     InitializeScaleNTheta();
+                    m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
                     m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                      ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                      ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
