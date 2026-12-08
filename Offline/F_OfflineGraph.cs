@@ -36,6 +36,7 @@ namespace CSH030Ex
             public double[] V;
             public bool[] Fail;
             public double[] Full;       //  확대/축소 한계 : X min, X max, Y min, Y max
+            public StripLine Mark;      //  툴팁 대상 frame 표시선
         }
 
         readonly List<Chart> mCharts = new List<Chart>();
@@ -113,8 +114,11 @@ namespace CSH030Ex
             a.AxisX.Title = "Frame";
             a.AxisX.LabelStyle.Format = "0";                        //  인덱스는 정수로만 표시
             a.AxisX.ScaleView.SmallScrollSize = 1;
-            a.CursorX.LineColor = Color.OrangeRed;                  //  툴팁 대상 frame 표시선
-            a.CursorX.LineDashStyle = ChartDashStyle.Dash;
+            //  툴팁 대상 frame 표시선 : CursorX 는 Position 설정 시 스크롤 전 위치로 다시 그려져서 StripLine 사용
+            StripLine mark = new StripLine { StripWidth = 0, BorderColor = Color.Transparent, BorderDashStyle = ChartDashStyle.Dash };
+            a.AxisX.StripLines.Add(mark);
+            a.AxisX.ScrollBar.ButtonStyle = ScrollBarButtonStyles.SmallScroll;     //  스크롤바 원복 버튼 제거 ( 화살표만 )
+            a.AxisY.ScrollBar.ButtonStyle = ScrollBarButtonStyles.SmallScroll;
             a.AxisY.IsStartedFromZero = false;
             a.AxisY.LabelStyle.Format = "F2";
             a.AxisX.MajorGrid.LineColor = Color.Gainsboro;
@@ -147,6 +151,7 @@ namespace CSH030Ex
             chart.Tag = new ChartInfo
             {
                 Name = name,
+                Mark = mark,
                 V = v,
                 Fail = fail,
                 Full = new double[] { 0, Math.Max(1, count - 1), ok.Length > 0 ? ok.Min() : 0, ok.Length > 0 ? ok.Max() : 0 }
@@ -190,7 +195,8 @@ namespace CSH030Ex
                 HideTip(mTipChart);
             mTipIndex = i;
             mTipChart = chart;
-            a.CursorX.Position = i;
+            ci.Mark.IntervalOffset = i;
+            ci.Mark.BorderColor = Color.OrangeRed;
             string text = ci.Fail[i] ? "#" + i + "  " + FileName(i) + "\n검출 실패" : Tip(i, ci.Name, ci.V[i]);
             mTip.Show(text, chart, e.X + 15, e.Y + 15);
         }
@@ -198,7 +204,7 @@ namespace CSH030Ex
         void HideTip(Chart chart)
         {
             mTip.Hide(chart);
-            chart.ChartAreas[0].CursorX.Position = double.NaN;
+            ((ChartInfo)chart.Tag).Mark.BorderColor = Color.Transparent;
             if (chart == mTipChart)
             {
                 mTipChart = null;

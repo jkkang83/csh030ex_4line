@@ -2835,18 +2835,22 @@ namespace S2System.Vision
 
                 //newTX -= mNewTX;
                 mC_pNewTX[index] = newTX;
-
-                //  여기서 다음은 무의미함. mPrism_pTX[] 등은 실제로 사용하지 않음.
-                lPrismTXTYTZ = mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mC_pTX[index], mC_pTY[index], mC_pTZ[index], true);
+                                
+                //  PrismZero 및 CompensateP45TZ/TX 는 각분(min) 기준이므로 min 으로 계산 후 rad 로 되돌림
+                double minscale = 180 / Math.PI * 60;   //  rad → min
+                double txMin = mC_pTX[index] * minscale;
+                double tyMin = mC_pTY[index] * minscale;
+                double tzMin = mC_pTZ[index] * minscale;
+                lPrismTXTYTZ = mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(txMin, tyMin, tzMin, true);
                 double compPTYforT45 = 0;
                 double compPTYforPTX = 0;
-                lPrismTXTYTZ[2] = mFAL.CompensateP45TZ(lPrismTXTYTZ[2], mC_pTY[index], mC_pTZ[index], ref compPTYforT45);
-                lPrismTXTYTZ[0] = mFAL.CompensateP45TX(lPrismTXTYTZ[0], mC_pTY[index], mC_pTZ[index], ref compPTYforPTX);
+                lPrismTXTYTZ[2] = mFAL.CompensateP45TZ(lPrismTXTYTZ[2], tyMin, tzMin, ref compPTYforT45);
+                lPrismTXTYTZ[0] = mFAL.CompensateP45TX(lPrismTXTYTZ[0], tyMin, tzMin, ref compPTYforPTX);
                 lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
-                mPrism_pTX[index] = lPrismTXTYTZ[0];
-                mPrism_pTY[index] = lPrismTXTYTZ[1];
-                mPrism_pTZ[index] = lPrismTXTYTZ[2];
+                mPrism_pTX[index] = lPrismTXTYTZ[0] / minscale;   //  min → rad
+                mPrism_pTY[index] = lPrismTXTYTZ[1] / minscale;
+                mPrism_pTZ[index] = lPrismTXTYTZ[2] / minscale;
 
                 mC_pX[index] = lTranslation.X;// - mFAL.mFZM.mZtoXst[1] * mC_pZ[index] + (mC_pY[index] + 4* mC_pZ[index])* mC_pX[index] /120000;   //  120000 -> 
                 mC_pY[index] = lTranslation.Y;// - mFAL.mFZM.mZtoYst[1] * mC_pZ[index] - mFAL.mFZM.mXtoYst[1] * mC_pX[index] + mC_pTX[index] * 1.875134602 ; //  영상에서 위쪽으로 이동이 + 방향 되도록 조정함.

@@ -421,8 +421,8 @@ namespace CSH030Ex
                 double[] p = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, orgTY, orgTZ, true);
                 double compPTYforT45 = 0;
                 double compPTYforPTX = 0;
-                tz = CompensateP45TZ(p[2], orgTY, orgTZ, ref compPTYforT45);
-                tx = CompensateP45TX(p[0], orgTY, orgTZ, ref compPTYforPTX);
+                tz = m__G.oCam[0].mFAL.CompensateP45TZ(p[2], orgTY, orgTZ, ref compPTYforT45);
+                tx = m__G.oCam[0].mFAL.CompensateP45TX(p[0], orgTY, orgTZ, ref compPTYforPTX);
                 ty = p[1] - compPTYforT45 - compPTYforPTX;
             }
             return new double[] { umscale * m__G.oCam[0].mC_pX[frame], umscale * m__G.oCam[0].mC_pY[frame], umscale * m__G.oCam[0].mC_pZ[frame],
@@ -2667,8 +2667,8 @@ namespace CSH030Ex
                     lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                     double compPTYforT45 = 0;
                     double compPTYforPTX = 0;
-                    lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                    lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                    lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                    lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                     lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                     tx = lPrismTXTYTZ[1];
                 }
@@ -2790,8 +2790,8 @@ namespace CSH030Ex
                         lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[3], lCalibrationData[4], lCalibrationData[5], true);
                         double compPTYforT45 = 0;
                         double compPTYforPTX = 0;
-                        lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], lCalibrationData[4], lCalibrationData[5], ref compPTYforT45);
-                        lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], lCalibrationData[4], lCalibrationData[5], ref compPTYforPTX);
+                        lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], lCalibrationData[4], lCalibrationData[5], ref compPTYforT45);
+                        lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], lCalibrationData[4], lCalibrationData[5], ref compPTYforPTX);
                         lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                         tx = lPrismTXTYTZ[1];
                     }
@@ -3090,8 +3090,8 @@ namespace CSH030Ex
                 lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                 double compPTYforT45 = 0;
                 double compPTYforPTX = 0;
-                lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                 lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                 tx = lPrismTXTYTZ[1];
             }
@@ -3376,8 +3376,8 @@ namespace CSH030Ex
                 lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                 double compPTYforT45 = 0;
                 double compPTYforPTX = 0;
-                lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                 lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                 tx = lPrismTXTYTZ[1];
             }
@@ -4800,8 +4800,8 @@ namespace CSH030Ex
                             double[] lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(m__G.oCam[0].mC_pTX[fileCnt] * minscale, orgTY, orgTZ, true);
                             double compPTYforT45 = 0;
                             double compPTYforPTX = 0;
-                            lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], orgTY, orgTZ, ref compPTYforT45);
-                            lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], orgTY, orgTZ, ref compPTYforPTX);
+                            lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], orgTY, orgTZ, ref compPTYforT45);
+                            lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], orgTY, orgTZ, ref compPTYforPTX);
                             lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
 
@@ -9053,8 +9053,8 @@ namespace CSH030Ex
                     lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                     double compPTYforT45 = 0;
                     double compPTYforPTX = 0;
-                    lPrismTXTYTZ[2] = CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                    lPrismTXTYTZ[0] = CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                    lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                    lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                     lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
                     m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(lPrismTXTYTZ[0], lPrismTXTYTZ[1], lPrismTXTYTZ[2]);
@@ -14402,10 +14402,10 @@ namespace CSH030Ex
                             //  현재 값이 min 단위다, rad 로 바꾼 뒤 min 으로 다시바꿔야 한다.
                             double compPTYforT45 = 0;
                             double compPTYforPTX = 0;
-                            double p45TZ = CompensateP45TZ(mPrismTXTYTZ[j][2], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforT45);
+                            double p45TZ = m__G.oCam[0].mFAL.CompensateP45TZ(mPrismTXTYTZ[j][2], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforT45);
                             mPrismTXTYTZ[j][2] = p45TZ;//  rad to min
 
-                            double p45TX = CompensateP45TX(mPrismTXTYTZ[j][0], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforPTX);
+                            double p45TX = m__G.oCam[0].mFAL.CompensateP45TX(mPrismTXTYTZ[j][0], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforPTX);
                             mPrismTXTYTZ[j][0] = p45TX;//  rad to min
 
                             mPrismTXTYTZ[j][1] = mPrismTXTYTZ[j][1] - compPTYforT45 - compPTYforPTX;   //  원래 있어야하는 코드
@@ -14795,6 +14795,7 @@ namespace CSH030Ex
                         ms_pTX[2] += coef2nd;
                         ms_pTX[3] += coef1st;
                     }
+                    m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);   //  updateScaleNTheta == false 일 때도 보정 계수 반영
                 }
 
             }
@@ -14833,50 +14834,6 @@ namespace CSH030Ex
             }
             return res;
         }
-        public double CompensateP45TZ(double lp45TZ/*min*/, double orgTY/*min*/, double orgTZ/*min*/, ref double compPTY/*min*/) // return min
-        {
-            //  input min, return min
-            //  first, transfer to radian
-            double p45TZ = lp45TZ * (Math.PI / (60 * 180));
-            p45TZ += ms_p45[1] * Math.Sin(p45TZ * 66) + ms_p45[0] * Math.Cos(p45TZ * 66); //radian    //  TX += 0.132 * Math.Sin(TX / 160 * Math.PI);// arcmin
-            p45TZ = (ms_p45[2] * p45TZ * p45TZ * 3437.7468 + ms_p45[3] * p45TZ) * (60 * 180 / Math.PI);    // rad → 각분
-
-            // 이전 코드
-            // double k = orgTZ / orgTY;
-            // compPTY = Math.Asin(k * (1 - Math.Cos(p45TZ)) / (k * k + Math.Cos(p45TZ)));
-            compPTY = CalcPrismTYCorrection(p45TZ, orgTY, orgTZ);
-
-            return p45TZ;
-        }
-
-        public double CompensateP45TX(double lp45TX/*min*/, double orgTY/*min*/, double orgTZ/*min*/, ref double compPTY/*min*/) // return min
-        {
-            //  input min, return min
-            double p45TX = lp45TX * (Math.PI / (60 * 180)); // min to rad
-            p45TX += ms_pTX[1] * Math.Sin(p45TX * 60.0) + ms_pTX[0] * Math.Cos(p45TX * 60.0); //radian    //  TZ 가 180min 일 때 SIn(theta) 에서 Theta = 2.6pi = 8.168 이 된다. 261118 156 -> 78
-            p45TX = (ms_pTX[2] * p45TX * p45TX * 3437.7468 + ms_pTX[3] * p45TX) * (60 * 180 / Math.PI);    // rad → 각분
-
-            // 이전 코드
-            // double k = orgTZ / orgTY;
-            // compPTY = Math.Asin(k * (1 - Math.Cos(p45TX)) / (k * k + Math.Cos(p45TX)));
-            compPTY = CalcPrismTYCorrection(p45TX, orgTY, orgTZ);
-
-            return p45TX;
-        }
-
-        private static double CalcPrismTYCorrection(double angleMin, double orgTY, double orgTZ)
-        {
-            const double radPerMin = Math.PI / (180.0 * 60.0);
-            if (orgTY == 0.0 && orgTZ == 0.0)
-                return 0.0;
-
-            double cosAngle = Math.Cos(angleMin * radPerMin); // 각분 -> 라디안
-            // 기존 분자와 분모에 orgTY^2을 곱해 orgTY로 나누지 않도록 한다
-            double sinTY = orgTZ * orgTY * (1.0 - cosAngle)
-                         / (orgTZ * orgTZ + orgTY * orgTY * cosAngle);
-            return Math.Asin(sinTY) / radPerMin; // 라디안 -> 각분
-        }
-
         public void SaveMeasuredData_noTime(List<List<double[]>> stabilizedDataList, string fileName, string dirName, DateTime startTime)
         {
             if (stabilizedDataList == null || stabilizedDataList.Count == 0) return;
