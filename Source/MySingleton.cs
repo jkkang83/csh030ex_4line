@@ -396,7 +396,7 @@ namespace CSH030Ex
         public Parameter sRecipe;
         public TestSpec sSpec;
         //public double[,] sHistArrayCPK = new double[10004, 200];
-        public double[,] sHistArray = new double[10000, 200];
+        public double[,] sHistArray = new double[15000, 200];
         public int sHistIndex = 1;
         //public int sSaveResIndex = -1;
         public int sRepeatRunIndex = 0;
@@ -1202,7 +1202,7 @@ namespace CSH030Ex
                 res = oCam[0].Init(mVROI[0], mHROI, mVROIstep, 0, lSystemName, 1, 0, mDcfFilePathT);
             }
 #endif
-            mFAL = oCam[0].mFAL;
+            mFAL = MILlib.mFAL;
             return res;
         }
 

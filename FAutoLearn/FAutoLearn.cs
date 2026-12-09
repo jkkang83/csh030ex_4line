@@ -34,10 +34,10 @@ namespace FAutoLearn
         public MOTSimDlg motSimDlg = new MOTSimDlg();
 
         //public Mat mSourceImgFile = null;
-        public Mat[] mSourceImg = new Mat[30];
-        public Mat[] mSourceImg2 = new Mat[30];
-        public Mat[] mOMMSImg = new Mat[30];
-        public Mat[] mOMMTImg = new Mat[30];
+        public Mat[] mSourceImg     = new Mat[15000];
+        public Mat[] mSourceImg2    = new Mat[15000];
+        public Mat[] mOMMSImg       = new Mat[15000];
+        public Mat[] mOMMTImg       = new Mat[15000];
         //public Mat[] mOMMSImg1X = new Mat[30];
         //public Mat[] mOMMTImg1X = new Mat[30];
         public Mat mCustomImg = null;
@@ -260,13 +260,13 @@ namespace FAutoLearn
 
         public int mBaseModelCnt = 0;
 
-        public byte[][] qOMMS_Value = new byte[30][];   //  축소이미지
-        public byte[][] qOMMT_Value = new byte[30][];   //  축소이미지
-        public byte[][] qOMMS1X_Value = new byte[30][];   //  축소이미지
-        public byte[][] qOMMT1X_Value = new byte[30][];   //  축소이미지
+        public byte[][] qOMMS_Value = new byte[15000][];   //  축소이미지 ( 실시간 처리 : 프레임 번호를 버퍼 인덱스로 사용 )
+        public byte[][] qOMMT_Value = new byte[15000][];   //  축소이미지
+        public byte[][] qOMMS1X_Value = new byte[15000][];   //  축소이미지
+        public byte[][] qOMMT1X_Value = new byte[15000][];   //  축소이미지
 
-        public byte[][] q_Value = new byte[30][];   //  축소이미지
-        public byte[][] q_Value2 = new byte[30][];   //  축소이미지
+        public byte[][] q_Value     = new byte[15000][];   //  축소이미지
+        public byte[][] q_Value2    = new byte[15000][];   //  축소이미지
 
         public sSearchModel[] mSearchModel = new sSearchModel[10];
         public sSearchModel[] mNewSearchModel = new sSearchModel[10];
@@ -324,7 +324,7 @@ namespace FAutoLearn
             //textBox1.Text = "0.0";
             for (int i = 0; i < 20; i++)
                 //mDetectedRect[i] = new Rect[1000];
-                mDetectedRect[i] = new Rect[10000];
+                mDetectedRect[i] = new Rect[15000];
 
             //for (int i = 0; i < mBaseModel.Length; i++)
             //{
@@ -388,6 +388,7 @@ namespace FAutoLearn
                     mScore[i][j] = (int)((Math.Pow(j, 1.2) * 21) / Math.Pow(i + 3, 1.2));
                 }
             }
+            InitializeCalcConv4line();
         }
 
         private void InitBtns()
@@ -6782,6 +6783,20 @@ namespace FAutoLearn
                 byte[] buf2 = null;
                 matR.GetArray(out buf2);
                 mCommonImgFile2.Add(buf2);
+
+                //  OFFLINE 은 시작 시 버퍼를 미리 할당하지 않으므로( ImageProcManager 미호출 ) 없으면 만든다.
+                if (mSourceImg[N] == null || mSourceImg[N].Empty())
+                    mSourceImg[N] = new Mat(460, 780, MatType.CV_8UC1);
+                if (mSourceImg2[N] == null || mSourceImg2[N].Empty())
+                    mSourceImg2[N] = new Mat(420, 550, MatType.CV_8UC1);
+
+                mSourceImg[N].SetArray(buf);
+                //  PseudoOMM 축소용 OMM 영역도 새 영상으로 갱신 ( MyMatrox rcSideN / rcTopN 과 동일 영역 )
+                mOMMSImg[N] = mSourceImg[N].SubMat(new Rect(115, 0, 550, 190)).Clone();
+                mOMMTImg[N] = mSourceImg[N].SubMat(new Rect(0, 190, 260, 270)).Clone();
+                ResizeSourceImg(N, N);
+                mSourceImg2[N].SetArray(buf2);
+                ResizeSourceImg2(N, N);
             }
         }
 
@@ -8514,14 +8529,9 @@ namespace FAutoLearn
                         xL[1] = tWidth - modelScaleFactor;
                     }
 
-                    if (iIndex == 0)
-                        mUpDown[smr[si].Azimuth] = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
 
                     if (lfMark.yPosType == 0)    //  Top Harf & Bottom Half
                     {
-                        lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
@@ -8564,11 +8574,6 @@ namespace FAutoLearn
                         smr[si].pos.Y = -1;
                         yT[7] = tHeight - modelScaleFactor;
                     }
-
-                    if (iIndex == 0)
-                        mUpDown[smr[si].Azimuth] = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
 
                     if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                     {
@@ -8615,17 +8620,9 @@ namespace FAutoLearn
                     ////////////////////////////////////////////////////////////////////////////////////
                     ////////////////////////////////////////////////////////////////////////////////////
                     ////////////////////////////////////////////////////////////////////////////////////
-                    if (iIndex == 0)
-                        mUpDown[smr[si].Azimuth] = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
-
-                    if (si == 1)
-                        lupdown = mUpDown[smr[si].Azimuth];
 
                     if (lfMark.yPosType == 0)    //  Top Harf & Bottom Half
                     {
-                        lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
@@ -8672,11 +8669,6 @@ namespace FAutoLearn
                         smr[si].pos.Y = -1;
                         yT[7] = tHeight - modelScaleFactor;
                     }
-                    if (iIndex == 0)
-                        lupdown = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
-
 
                     smr[si].pos.X = (xL[0] + xL[1]) / 2;
                     smr_T[si].pos.X = (xL[0] + xL[1]) / 2 + subLeft;
@@ -8807,8 +8799,8 @@ namespace FAutoLearn
             res = Math.Sqrt(sumxx / len - xm * xm);
             return res;
         }
-        public double[] mTopGradientRatio = new double[10000];
-        public double[] mBtmGradientRatio = new double[10000];
+        public double[] mTopGradientRatio = new double[15000];
+        public double[] mBtmGradientRatio = new double[15000];
 
         public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
         {
@@ -8816,24 +8808,24 @@ namespace FAutoLearn
             //  mSourceImg[iBuf] 에서 정밀좌표를 추출한다.
             if (IsFirst)
             {
-                for (int cntBuf = 0; cntBuf < mPrevPos.Length; cntBuf++)
-                {
-                    mPrevPos[cntBuf] = new System.Drawing.Point[12];
-                    mPrevConv[cntBuf] = new long[12];
-                    int iB = 0;
-                    for (; iB < mMarkPosOnPanel.Length; iB++)
-                    {
-                        mPrevPos[cntBuf][iB] = new System.Drawing.Point(mMarkPosOnPanel[iB].X / mModelScale, mMarkPosOnPanel[iB].Y / mModelScale);
-                        mPrevConv[cntBuf][iB] = mMarkConvOnPanel[iB];
-                    }
-                    for (; iB < 12; iB++)
-                    {
-                        mPrevPos[cntBuf][iB] = new System.Drawing.Point(-1, -1);
-                        mPrevConv[cntBuf][iB] = 0;
-                    }
-                }
+                //for (int cntBuf = 0; cntBuf < mPrevPos.Length; cntBuf++)
+                //{
+                //    mPrevPos[cntBuf] = new System.Drawing.Point[12];
+                //    mPrevConv[cntBuf] = new long[12];
+                //    int iB = 0;
+                //    for (; iB < mMarkPosOnPanel.Length; iB++)
+                //    {
+                //        mPrevPos[cntBuf][iB] = new System.Drawing.Point(mMarkPosOnPanel[iB].X / mModelScale, mMarkPosOnPanel[iB].Y / mModelScale);
+                //        mPrevConv[cntBuf][iB] = mMarkConvOnPanel[iB];
+                //    }
+                //    for (; iB < 12; iB++)
+                //    {
+                //        mPrevPos[cntBuf][iB] = new System.Drawing.Point(-1, -1);
+                //        mPrevConv[cntBuf][iB] = 0;
+                //    }
+                //}
             }
-            mIndexInThread[iBuf] = iIndex;
+            //mIndexInThread[iBuf] = iIndex;
             float[][] lHisto = new float[5][];
             int numPixHisto = 0;
 
@@ -8906,14 +8898,14 @@ namespace FAutoLearn
             double[] localSubConv = new double[12];
             int si = 0;
 
-            ref long[] prevConv = ref mPrevConv[iBuf];
+            //ref long[] prevConv = ref mPrevConv[iBuf];
 
             mFiducialSuitabilityRecord = 0;
             mFZM.mFiducialSuitabilityValue = 0;
 
             for (modelIndex = modelIndex_s; modelIndex < modelIndex_e; modelIndex++)// foreach( sFiducialMark lfMark in mFidMarkSide)
             {
-                ref System.Drawing.Point prevPos = ref mPrevPos[iBuf][si];
+                //ref System.Drawing.Point prevPos = ref mPrevPos[iBuf][si];
                 if (mCandidateIndex == 0)
                 {
                     //  첫번째 시도
@@ -9028,20 +9020,20 @@ namespace FAutoLearn
                 else
                     smr[si].Azimuth = lfMark.Azimuth + 8;
 
-                prevPos.X = posFoundS[si].X;
-                prevPos.Y = posFoundS[si].Y;
+                //prevPos.X = posFoundS[si].X;
+                //prevPos.Y = posFoundS[si].Y;
                 convFoundS[si] = 9999;
-                prevConv[si] = 9999;// convFoundS[si];
+                //prevConv[si] = 9999;// convFoundS[si];
 
                 if (iIndex == 0)
                 {
                     //  모든 mPrevPos 에 값을 넣어준다.
-                    for (int cntBuf = 0; cntBuf < mPrevPos.Length; cntBuf++)
-                    {
-                        mPrevPos[cntBuf][si].X = posFoundS[si].X;
-                        mPrevPos[cntBuf][si].Y = posFoundS[si].Y;
-                        mPrevConv[cntBuf][si] = convFoundS[si];
-                    }
+                    //for (int cntBuf = 0; cntBuf < mPrevPos.Length; cntBuf++)
+                    //{
+                    //    mPrevPos[cntBuf][si].X = posFoundS[si].X;
+                    //    mPrevPos[cntBuf][si].Y = posFoundS[si].Y;
+                    //    mPrevConv[cntBuf][si] = convFoundS[si];
+                    //}
                 }
                 smr[si].mMTF = convFoundS[si];
                 if (posFoundS[si].X == 0 && posFoundS[si].Y == 0)
@@ -9226,12 +9218,7 @@ namespace FAutoLearn
                 int debugValue = 0;
                 double[] xL = new double[3];
                 double[] yT = new double[8] { 3, 0, 0, 0, 0, 0, 0, tHeight - 3 };
-                byte lupdown = 0;
                 byte resUpDown = 0;
-                if (iIndex == 0)
-                    mUpDown[smr[si].Azimuth] = 255;
-                else
-                    lupdown = mUpDown[smr[si].Azimuth];
 
                 //  smr[si].Azimuth = 0,4,6 => Side View
                 //  si = 0,1,2 => side view
@@ -9344,14 +9331,8 @@ namespace FAutoLearn
                         xL[1] = tWidth - modelScaleFactor;
                     }
 
-                    if (iIndex == 0)
-                        mUpDown[smr[si].Azimuth] = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
-
                     if (lfMark.yPosType == 0)    //  Top Harf & Bottom Half
                     {
-                        lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
@@ -9395,11 +9376,6 @@ namespace FAutoLearn
                         yT[7] = tHeight - modelScaleFactor;
                     }
 
-                    if (iIndex == 0)
-                        mUpDown[smr[si].Azimuth] = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
-
                     if (lfMark.xPosType == 0)    //  Left Harf & Right Half
                     {
                         xL = mFZM.ConvergePeakX2(4 * si, ref xDiffimg, tWidth - 1, tHeight, 1, yT[0], mCalcEffBand, (yT[7] - yT[0]), iIndex);
@@ -9437,17 +9413,8 @@ namespace FAutoLearn
                     ////////////////////////////////////////////////////////////////////////////////////
                     ////////////////////////////////////////////////////////////////////////////////////
                     ////////////////////////////////////////////////////////////////////////////////////
-                    if (iIndex == 0)
-                        mUpDown[smr[si].Azimuth] = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
-
-                    if (si == 1)
-                        lupdown = mUpDown[smr[si].Azimuth];
-
                     if (lfMark.yPosType == 0)    //  Top Harf & Bottom Half
                     {
-                        lupdown = GetCurUpDown(2, mUpDown[smr[si].Azimuth]);
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
 
@@ -9483,11 +9450,6 @@ namespace FAutoLearn
                         smr[si].pos.Y = -1;
                         yT[7] = tHeight - modelScaleFactor;
                     }
-                    if (iIndex == 0)
-                        lupdown = 255;
-                    else
-                        lupdown = mUpDown[smr[si].Azimuth];
-
 
                     smr[si].pos.X = (xL[0] + xL[1]) / 2;
 
@@ -11065,31 +11027,38 @@ namespace FAutoLearn
         }
         //public long mCalcConv(byte[] srcData, ref sFiducialMark lfmark)   //  srcData 는 정확히 관심영역
         private int[] searchHline = new int[5] { 390 / 3 - 3, 130 / 3 - 3, 260 / 3, 520 / 3, 0 };
+        Rect[] mSearchVline = new Rect[5];
+        Rect[] mSearchVline2 = new Rect[3];
+        int HsearchStep = 20;   // 1045um
+        public void InitializeCalcConv4line()
+        {
+            mSearchVline[0] = new Rect(170, 0, HsearchStep, 190 / 3);  //  N on side view : x, y, x step, y height
+            mSearchVline[1] = new Rect(90, 0, HsearchStep, 190 / 3);  //  S on side view : x, y, x step, y height
+            mSearchVline[2] = new Rect(130, 190 / 3, HsearchStep, 270 / 3);  //  E on side view : x, y, x step, y height
+            mSearchVline[3] = new Rect(217, 190 / 3, HsearchStep, 270 / 3);  //  N on Top view : x, y, x step, y height
+            mSearchVline[4] = new Rect(43, 190 / 3, HsearchStep, 270 / 3);  //  S on Top view : x, y, x step, y height
+
+            mSearchVline2[0] = new Rect(170, 0, HsearchStep, 210 / 3);  //  N on side view : x, y, x step, y height
+            mSearchVline2[1] = new Rect(90, 0, HsearchStep, 210 / 3);  //  S on side view : x, y, x step, y height
+            mSearchVline2[2] = new Rect(130, 210 / 3, HsearchStep, 210 / 3);  //  E on side view : x, y, x step, y height
+        }
 
         public OpenCvSharp.Point CalcConv4line(int si, ref sFiducialMark lfmark, int iBuf, int initialX = -1)
         {
             OpenCvSharp.Point res = new OpenCvSharp.Point();
-            Rect[] searchVline = new Rect[5];
             //int[] searchHline = new int[5] { 390 / 3 - 3, 130 / 3 - 3, 260 / 3, 520 / 3, 0 };
-            int[][] resVline = new int[5][];    //  
+            int[] resVline = null;    //  
             int[] resHline = new int[86];
 
             // use 1/3 image
             //                        Typical Center of X
-            int HsearchStep = 20;   // 1045um
-            searchVline[0] = new Rect(170, 0, HsearchStep, 190 / 3);  //  N on side view : x, y, x step, y height
-            searchVline[1] = new Rect(90, 0, HsearchStep, 190 / 3);  //  S on side view : x, y, x step, y height
-            searchVline[2] = new Rect(130, 190 / 3, HsearchStep, 270 / 3);  //  E on side view : x, y, x step, y height
-            searchVline[3] = new Rect(217, 190 / 3, HsearchStep, 270 / 3);  //  N on Top view : x, y, x step, y height
-            searchVline[4] = new Rect(43, 190 / 3, HsearchStep, 270 / 3);  //  S on Top view : x, y, x step, y height
 
-
-            List<int[]> Vlines = new List<int[]>();
+            //List<int[]> Vlines = new List<int[]>();
             int quaterWidth = mSourceImg[iBuf].Width / lfmark.MScale;   //  1/3 영상버퍼의 폭
             ref byte[] q_ValueImg = ref q_Value[iBuf];                  //  1/3 영상버퍼
             int q_ValueImg_Length = q_ValueImg.Length;                  //  1/3 영상버퍼의 전체 길이
 
-            int[][] aVline = new int[4][];
+            int[] aVline = null;
             bool foundMark = false;
             int[] Xoffset = new int[3] { 0, -1, 1 };
             if (si == 0)
@@ -11107,17 +11076,17 @@ namespace FAutoLearn
 
             for (int i = 0; i < 3; i++)
             {
-                int vLen = searchVline[si].Height;
-                int xPos = searchVline[si].X + Xoffset[i] * HsearchStep;  //  51 pixel in the 1:1 image
+                int vLen = mSearchVline[si].Height;
+                int xPos = mSearchVline[si].X + Xoffset[i] * HsearchStep;  //  51 pixel in the 1:1 image
                 if (initialX > 0)
                     xPos = initialX + Xoffset[i] * HsearchStep / 2;  //  51 pixel in the 1:1 image    예상위치가 있는 경우 좌우로 조금만 써치한다.
 
-                int j0 = searchVline[si].Y;
+                int j0 = mSearchVline[si].Y;
                 int je = j0 + vLen;
-                aVline[i] = new int[vLen];
+                aVline = new int[vLen];
                 for (int j = j0; j < je; j++)
                 {
-                    aVline[i][j - j0] = q_ValueImg[xPos + j * quaterWidth];
+                    aVline[j - j0] = q_ValueImg[xPos + j * quaterWidth];
                 }
                 //  4개의 Line 중에서 4개의 peak 가 있는 놈을 고른다.
                 //  4개의 Peak 는 서로 인접해있어야한다.
@@ -11130,30 +11099,30 @@ namespace FAutoLearn
                 bool afterValley = true;
                 int lastPeak = 0;
                 int minPeak = 9999;
-                int lastValley = aVline[i][0];
+                int lastValley = aVline[0];
                 int lastValleyIndex = 0;
                 while (k < vLen - 2)
                 {
                     //if (aVline[i][k] > 35 && aVline[i][k + 1] < aVline[i][k])   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
-                    int aVline_i_k = aVline[i][k] ;
+                    int aVline_k = aVline[k] ;
                     if (si < 3 && peakCount == 0)
-                        if (aVline[i][k - 2] + 10 > aVline_i_k)
+                        if (aVline[k - 2] + 10 > aVline_k)
                         {
                             k++;
                             continue;
                         }
 
-                    if (aVline_i_k > 30 && aVline[i][k + 1] < aVline_i_k && aVline[i][k - 1] <= aVline_i_k && aVline_i_k < 252 && aVline[i][k - 1] < 252)   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
+                    if (aVline_k > 30 && aVline[k + 1] < aVline_k && aVline[k - 1] <= aVline_k && aVline_k < 252 && aVline[k - 1] < 252)   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
                     {
                         if (peakCount == 10)
                             break;
-                        if ((lastValley + 20 < aVline_i_k && afterValley) || (lastPeak + 50) < aVline_i_k)
+                        if ((lastValley + 20 < aVline_k && afterValley) || (lastPeak + 50) < aVline_k)
                         {
                             if (peakCount == 1)
                             {
                                 //  첫번쨰 Peak는 가짜 peak 일 수 있는데 가짜인 경우 valley보다 어두울 수도있다.
                                 //  따라서 첫번쨰 Peak가 가짜 Peak 인 경우는 제거해야한다.
-                                if (/*peakIndex[0] < k - 6 || */ lastPeak < aVline_i_k / 2)
+                                if (/*peakIndex[0] < k - 6 || */ lastPeak < aVline_k / 2)
                                 {
                                     peakCount--;
                                     minPeak = 9999;
@@ -11161,9 +11130,9 @@ namespace FAutoLearn
                             }
                             if ( si<3)
                             {
-                                if (aVline[i][k + 1] < aVline_i_k - 4 || aVline[i][k + 2] < aVline_i_k - 4)
+                                if (aVline[k + 1] < aVline_k - 4 || aVline[k + 2] < aVline_k - 4)
                                 {
-                                    lastPeak = aVline_i_k;
+                                    lastPeak = aVline_k;
                                     peakIndex[peakCount] = k;
                                     peakEach[peakCount] = lastPeak;
                                     peakCount++;
@@ -11174,9 +11143,9 @@ namespace FAutoLearn
                             }
                             else
                             {
-                                if (aVline[i][k + 1] < aVline_i_k || aVline[i][k + 2] < aVline_i_k)
+                                if (aVline[k + 1] < aVline_k || aVline[k + 2] < aVline_k)
                                 {
-                                    lastPeak = aVline_i_k;
+                                    lastPeak = aVline_k;
                                     peakIndex[peakCount] = k;
                                     peakEach[peakCount] = lastPeak;
                                     peakCount++;
@@ -11202,12 +11171,12 @@ namespace FAutoLearn
                     {
                         //if (aVline[i][k] < lastPeak - 20 && aVline[i][k + 1] >= aVline[i][k])    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
                         //    afterValley = true;
-                        if (aVline_i_k < 100)
+                        if (aVline_k < 100)
                         {
-                            if (aVline_i_k < lastPeak - valleyThreshold && aVline[i][k + 1] >= aVline_i_k && aVline[i][k - 1] >= aVline_i_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
-                                if (aVline_i_k < minPeak && aVline_i_k < peakEach[peakCount-1] - 5) //  Valley 는 minPeak 보다 어두워야 한다.
+                            if (aVline_k < lastPeak - valleyThreshold && aVline[k + 1] >= aVline_k && aVline[k - 1] >= aVline_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
+                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5) //  Valley 는 minPeak 보다 어두워야 한다.
                                 {
-                                    lastValley = aVline_i_k;
+                                    lastValley = aVline_k;
                                     if (peakCount<4)
                                         if (k - lastValleyIndex > 6 && peakCount > 4 && !afterValley)   //   Valley와 Valley 간 간격이 너무 넓으면 이전 Peak 는 잘못된 Peak임
                                             peakCount--;
@@ -11219,9 +11188,9 @@ namespace FAutoLearn
                     }
                     else
                     {
-                        if (lastValley > aVline_i_k)
+                        if (lastValley > aVline_k)
                         {
-                            lastValley = aVline_i_k;
+                            lastValley = aVline_k;
                             lastValleyIndex = k;
                         }
                     }
@@ -11246,17 +11215,17 @@ namespace FAutoLearn
                                     if ( ((gap01 > gap12+1 && gap01 > gap23+1) || (gap01 < gap12 && gap01 < gap23))
                                         && (Math.Abs(2 * gap34 - (gap12 + gap23)) < Math.Abs(2 * gap01 - (gap12 + gap23))))
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
                                         if (Math.Abs(gap01 - gap34)<2)
                                         {
                                             if (peakEach[3]> peakEach[4] && peakEach[0] > peakEach[4])
-                                                resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                                resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                         }
                                         foundMark = true;
                                         break;
                                     }else
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                         foundMark = true;
                                         break;
 
@@ -11264,7 +11233,7 @@ namespace FAutoLearn
                                 }
                                 else
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                     foundMark = true;
                                     break;
                                 }
@@ -11275,11 +11244,11 @@ namespace FAutoLearn
                                 {
                                     if (Math.Abs((peakEach[1] + peakEach[3]) / 2 - peakEach[0]) < Math.Abs((peakEach[1] + peakEach[3]) / 2 - peakEach[4]))
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                     }
                                     else
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
                                     }
                                     foundMark = true;
                                     break;
@@ -11289,14 +11258,14 @@ namespace FAutoLearn
                                 }
                                 else if (peakCount==5)
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                     foundMark = true;
                                     break;
                                 }else if (peakCount==6 )
                                 {
                                     if (peakIndex[5] - peakIndex[2] < 16)
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[2] + j0, peakIndex[5] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[2] + j0, peakIndex[5] + j0 };
                                         foundMark = true;
                                         break;
                                     }
@@ -11338,7 +11307,7 @@ namespace FAutoLearn
 
                             if (best >= 0)
                             {
-                                resVline[si] = new int[3] { xPos, peakIndex[best] + j0, peakIndex[best + 3] + j0 };
+                                resVline = new int[3] { xPos, peakIndex[best] + j0, peakIndex[best + 3] + j0 };
                                 foundMark = true;
                                 break;
                             }
@@ -11357,11 +11326,11 @@ namespace FAutoLearn
                             {
                                 if (gap0 < gap4)
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                 }
                                 else
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
                                 }
                                 foundMark = true;
                                 break;
@@ -11371,19 +11340,19 @@ namespace FAutoLearn
                                 int gap5 = peakEach[5] - peakAvg;
                                 if (gap0 > gap4 && gap1 > gap4 && ((peakIndex[5] - peakIndex[2]) < 22 && (peakIndex[5] - peakIndex[2]) > 16) )
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[2] + j0, peakIndex[5] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[2] + j0, peakIndex[5] + j0 };
                                     foundMark = true;
                                     break;
                                 }
                                 else if (gap4 > gap0 && gap5 > gap0 && ((peakIndex[3] - peakIndex[0]) < 22 && (peakIndex[3] - peakIndex[0]) > 16))
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                     foundMark = true;
                                     break;
                                 }
                                 else
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
                                     foundMark = true;
                                     break;
                                 }
@@ -11392,7 +11361,7 @@ namespace FAutoLearn
                         else if (peakIndex[3] - peakIndex[0] < 24 && peakIndex[3] - peakIndex[0] > 14 )
                         {
                             //                          //    Pos of Left Ref, Pos of Top Line, Pos of Bottom Line
-                            resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                            resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                             foundMark = true;
                             break;
                         }
@@ -11418,7 +11387,7 @@ namespace FAutoLearn
                 if (peakCount < 4)
                 {
                     // 마크가 없는 경우 초기위치와 초기 크기로 설정한다.
-                    resVline[si] = new int[3] { 0, 0, lfmark.modelSize.Height - 4 };
+                    resVline = new int[3] { 0, 0, lfmark.modelSize.Height - 4 };
                 }
                 if (foundMark)
                     break;
@@ -11446,15 +11415,15 @@ namespace FAutoLearn
                 resHline = new int[HbufLength];  //  260/3 = 86.67 -> 86 -> 여기서 마크 X 길이만큼 빼줘야 한다. 따라서 86-18 = 68
             }
 
-            if (resVline[si][0] > 0)
+            if (resVline[0] > 0)
             {
                 int xxi = 0;
                 int xxi2 = 0;
-                int vlqw1 = resVline[si][1] * quaterWidth;
-                int vlqw2 = resVline[si][2] * quaterWidth;
+                int vlqw1 = resVline[1] * quaterWidth;
+                int vlqw2 = resVline[2] * quaterWidth;
                 for (int xi = 0; xi < HbufLength; xi++)
                 {
-                    if (xi + searchHline[si] < resVline[si][0] - 24)
+                    if (xi + searchHline[si] < resVline[0] - 24)
                     {
                         resHline[xi] = 6 * 255;
                         continue;
@@ -11516,7 +11485,7 @@ namespace FAutoLearn
                     if (right[si] - left[si] > 20 && right[si] - left[si] < 26 && FoundSlopeMin == false)
                         break;
                 }
-                res = new OpenCvSharp.Point(left[si] + searchHline[si] - 1, resVline[si][1] - 3); //  Top Left of each mark region
+                res = new OpenCvSharp.Point(left[si] + searchHline[si] - 1, resVline[1] - 3); //  Top Left of each mark region
             }
             else
             {
@@ -11526,32 +11495,28 @@ namespace FAutoLearn
             return res;
         }
 
-        public int[] searchHline2 = new int[3] { 225 / 3, 0, 145 / 3, };
+        public int[] mSearchHline2 = new int[3] { 225 / 3, 0, 145 / 3, };
         public OpenCvSharp.Point CalcConv4line2(int si, ref sFiducialMark lfmark, int iBuf, int initialX = -1)
         {
             if (mIsFile)
                 return new OpenCvSharp.Point(0, 0);
 
             OpenCvSharp.Point res = new OpenCvSharp.Point();
-            Rect[] searchVline = new Rect[3];
-            int[] searchHline2 = new int[3] { 225 / 3, 0, 145 / 3, };
-            int[][] resVline = new int[3][];    //  
+            int lsearchHline2 = mSearchHline2[si];
+            int[] resVline = null;    //  
             int[] resHline = new int[89];
 
             // use 1/3 image
             //                        Typical Center of X
             int HsearchStep = 20;   // 1045um
-            searchVline[0] = new Rect(170, 0, HsearchStep, 210 / 3);  //  N on side view : x, y, x step, y height
-            searchVline[1] = new Rect(90, 0, HsearchStep, 210 / 3);  //  S on side view : x, y, x step, y height
-            searchVline[2] = new Rect(130, 210 / 3, HsearchStep, 210 / 3);  //  E on side view : x, y, x step, y height
 
 
-            List<int[]> Vlines = new List<int[]>();
+            //List<int[]> Vlines = new List<int[]>();
             int quaterWidth = mSourceImg2[iBuf].Width / lfmark.MScale;   //  1/3 영상버퍼의 폭
             ref byte[] q_ValueImg = ref q_Value2[iBuf];                  //  1/3 영상버퍼
             int q_ValueImg_Length = q_ValueImg.Length;                  //  1/3 영상버퍼의 전체 길이
 
-            int[][] aVline = new int[4][];
+            int[] aVline = null;
             bool foundMark = false;
             int[] Xoffset = new int[3] { 0, -1, 1 };
             int[] peakEach = new int[10];
@@ -11567,17 +11532,17 @@ namespace FAutoLearn
 
             for (int i = 0; i < 3; i++)
             {
-                int vLen = searchVline[si].Height;
-                int xPos = searchVline[si].X + Xoffset[i] * HsearchStep;  //  51 pixel in the 1:1 image
+                int vLen = mSearchVline2[si].Height;
+                int xPos = mSearchVline2[si].X + Xoffset[i] * HsearchStep;  //  51 pixel in the 1:1 image
                 if (initialX > 0)
                     xPos = initialX + Xoffset[i] * HsearchStep / 2;  //  51 pixel in the 1:1 image    예상위치가 있는 경우 좌우로 조금만 써치한다.
 
-                int j0 = searchVline[si].Y;
+                int j0 = mSearchVline2[si].Y;
                 int je = j0 + vLen;
-                aVline[i] = new int[vLen];
+                aVline = new int[vLen];
                 for (int j = j0; j < je; j++)
                 {
-                    aVline[i][j - j0] = q_ValueImg[xPos + j * quaterWidth];
+                    aVline[j - j0] = q_ValueImg[xPos + j * quaterWidth];
                 }
                 //  4개의 Line 중에서 4개의 peak 가 있는 놈을 고른다.
                 //  4개의 Peak 는 서로 인접해있어야한다.
@@ -11590,30 +11555,30 @@ namespace FAutoLearn
                 bool afterValley = true;
                 int lastPeak = 0;
                 int minPeak = 9999;
-                int lastValley = aVline[i][0];
+                int lastValley = aVline[0];
                 int lastValleyIndex = 0;
                 while (k < vLen - 1)
                 {
                     //if (aVline[i][k] > 35 && aVline[i][k + 1] < aVline[i][k])   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
-                    int aVline_i_k = aVline[i][k];
+                    int aVline_k = aVline[k];
                     if (si < 3 && peakCount == 0)
-                        if ((aVline[i][k - 2] + 10 > aVline_i_k) && (aVline_i_k> peakThreshold))
+                        if ((aVline[k - 2] + 10 > aVline_k) && (aVline_k > peakThreshold))
                         {
                             k++;
                             continue;
                         }
 
-                    if (aVline_i_k > peakThreshold && aVline[i][k + 1] < aVline_i_k && aVline[i][k - 1] <= aVline_i_k)   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
+                    if (aVline_k > peakThreshold && aVline[k + 1] < aVline_k && aVline[k - 1] <= aVline_k)   //  어떤 점이 51 이상인데 다음 점이 어두운 경우 peak
                     {
                         if (peakCount == 10)
                             break;
-                        if ((lastValley + valleyThreshold < aVline_i_k && afterValley) || (lastPeak + 50) < aVline_i_k)
+                        if ((lastValley + valleyThreshold < aVline_k && afterValley) || (lastPeak + 50) < aVline_k)
                         {
                             if (peakCount == 1)
                             {
                                 //  첫번쨰 Peak는 가짜 peak 일 수 있는데 가짜인 경우 valley보다 어두울 수도있다.
                                 //  따라서 첫번쨰 Peak가 가짜 Peak 인 경우는 제거해야한다.
-                                if (peakIndex[0] < k - 6 || lastPeak < aVline_i_k / 2)
+                                if (peakIndex[0] < k - 6 || lastPeak < aVline_k / 2)
                                 {
                                     peakCount--;
                                     minPeak = 9999;
@@ -11630,7 +11595,7 @@ namespace FAutoLearn
                                 }
                                 peakAvg /= peakCount;
 
-                                if (aVline_i_k < peakAvg / 2)
+                                if (aVline_k < peakAvg / 2)
                                 {
                                     isValidPeak = false;
                                 }
@@ -11638,8 +11603,8 @@ namespace FAutoLearn
                             if (isValidPeak)
                             {
                                 peakIndex[peakCount] = k;
-                                peakEach[peakCount] = aVline_i_k;
-                                lastPeak = aVline_i_k;
+                                peakEach[peakCount] = aVline_k;
+                                lastPeak = aVline_k;
                                 peakCount++;
                                 afterValley = false;
                                 if ((minPeak > lastPeak) || peakCount == 1)
@@ -11653,11 +11618,11 @@ namespace FAutoLearn
                     {
                         //if (aVline[i][k] < lastPeak - 20 && aVline[i][k + 1] >= aVline[i][k])    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
                         //    afterValley = true;
-                        if (aVline_i_k < lastPeak - valleyThreshold && aVline[i][k + 1] >= aVline_i_k && aVline[i][k - 1] >= aVline_i_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
+                        if (aVline_k < lastPeak - valleyThreshold && aVline[k + 1] >= aVline_k && aVline[k - 1] >= aVline_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
                         {
-                            if (aVline_i_k < minPeak && aVline_i_k < 100/*lastPeak - 15*/) //  Valley 는 minPeak 보다 어두워야 한다.
+                            if (aVline_k < minPeak && aVline_k < 100/*lastPeak - 15*/) //  Valley 는 minPeak 보다 어두워야 한다.
                             {
-                                lastValley = aVline_i_k;
+                                lastValley = aVline_k;
                                 if (k - lastValleyIndex > 6 && peakCount > 4 && !afterValley)   //   Valley와 Valley 간 간격이 너무 넓으면 이전 Peak 는 잘못된 Peak임
                                 {
                                     if (peakIndex[peakCount] > lastValleyIndex)
@@ -11667,7 +11632,7 @@ namespace FAutoLearn
                                 lastValleyIndex = k;
                             }
                         }
-                        else if (aVline_i_k >= lastPeak - valleyThreshold && aVline[i][k + 1] >= aVline_i_k && aVline[i][k - 1] >= aVline_i_k)
+                        else if (aVline_k >= lastPeak - valleyThreshold && aVline[k + 1] >= aVline_k && aVline[k - 1] >= aVline_k)
                         {
                             //  Valley 가 너무 작으면 앞에 있었던 peak 는 엉터리 Peak 이므로 제거한다.
                             peakCount--;
@@ -11677,9 +11642,9 @@ namespace FAutoLearn
                     }
                     else
                     {
-                        if (lastValley > aVline_i_k)
+                        if (lastValley > aVline_k)
                         {
-                            lastValley = aVline_i_k;
+                            lastValley = aVline_k;
                             lastValleyIndex = k;
                         }
                     }
@@ -11703,13 +11668,13 @@ namespace FAutoLearn
                                     if ( ((gap01 > gap12 && gap01 > gap23 && gap01> gap34) || (gap01 < gap12 && gap01 < gap23 && gap01 < gap34)) 
                                         && (Math.Abs(2*gap34 - (gap12+ gap23)) < Math.Abs(2 * gap01 - (gap12 + gap23))))
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
                                         foundMark = true;
                                         break;
                                     }
                                     else
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                         foundMark = true;
                                         break;
 
@@ -11717,7 +11682,7 @@ namespace FAutoLearn
                                 }
                                 else
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                     foundMark = true;
                                     break;
                                 }
@@ -11726,13 +11691,13 @@ namespace FAutoLearn
                             {
                                 if (peakIndex[4] - peakIndex[1] < 16)
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
                                     foundMark = true;
                                     break;
                                 }
                                 else if (peakCount == 5)
                                 {
-                                    resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                                    resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                                     foundMark = true;
                                     break;
                                 }
@@ -11740,7 +11705,7 @@ namespace FAutoLearn
                                 {
                                     if (peakIndex[5] - peakIndex[2] < 16)
                                     {
-                                        resVline[si] = new int[3] { xPos, peakIndex[2] + j0, peakIndex[5] + j0 };
+                                        resVline = new int[3] { xPos, peakIndex[2] + j0, peakIndex[5] + j0 };
                                         foundMark = true;
                                         break;
                                     }
@@ -11753,7 +11718,7 @@ namespace FAutoLearn
                         if (peakIndex[3] - peakIndex[0] < 24)
                         {
                             //                          //    Pos of Left Ref, Pos of Top Line, Pos of Bottom Line
-                            resVline[si] = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
+                            resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
                             foundMark = true;
                             break;
                         }
@@ -11779,7 +11744,7 @@ namespace FAutoLearn
                 if (peakCount < 4)
                 {
                     // 마크가 없는 경우 초기위치와 초기 크기로 설정한다.
-                    resVline[si] = new int[3] { 0, 0, lfmark.modelSize.Height - 4 };
+                    resVline = new int[3] { 0, 0, lfmark.modelSize.Height - 4 };
                 }
                 if (foundMark)
                     break;
@@ -11809,16 +11774,16 @@ namespace FAutoLearn
                 resHline = new int[HbufLength];  //  260/3 = 86.67 -> 86 -> 여기서 마크 X 길이만큼 빼줘야 한다. 따라서 86-18 = 68
             }
 
-            if (resVline[si][0] > 0)
+            if (resVline[0] > 0)
             {
-                int vlqw1 = resVline[si][1] * quaterWidth;
-                int vlqw2 = resVline[si][2] * quaterWidth;
+                int vlqw1 = resVline[1] * quaterWidth;
+                int vlqw2 = resVline[2] * quaterWidth;
 
                 for (int xi = 0; xi < HbufLength; xi++)
                 {
-                    int xxi = xi + searchHline2[si] + vlqw1;
-                    int xxi2 = xi + searchHline2[si] + vlqw2;
-                    if (xi + searchHline2[si] < resVline[si][0] - 24)
+                    int xxi = xi + lsearchHline2 + vlqw1;
+                    int xxi2 = xi + lsearchHline2 + vlqw2;
+                    if (xi + lsearchHline2 < resVline[0] - 24)
                     {
                         resHline[xi] = 6 * 255;
                         continue;
@@ -11879,7 +11844,7 @@ namespace FAutoLearn
                     if (right[si] - left[si] > 20 && right[si] - left[si] < 26 && FoundSlopeMin == false)
                         break;
                 }
-                res = new OpenCvSharp.Point(left[si] + searchHline2[si] - 1, resVline[si][1] - 3); //  Top Left of each mark region
+                res = new OpenCvSharp.Point(left[si] + lsearchHline2 - 1, resVline[1] - 3); //  Top Left of each mark region
             }
             else
             {

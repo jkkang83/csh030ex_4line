@@ -49,7 +49,7 @@ namespace S2System.Vision
     public class MILlib
     {
         public MicroLibrary.MicroTimer uTimer = null;
-        public FAutoLearn.FAutoLearn mFAL = null;
+        public static FAutoLearn.FAutoLearn mFAL = null;
 
         public const int M_HROI = 1800;
 
@@ -60,48 +60,62 @@ namespace S2System.Vision
         public bool m_bProcess_Vision = false;
         public double FPS;
 
-        public OpenCvSharp.Point2d[][] mAzimuthPts = new OpenCvSharp.Point2d[10000][];
-        public OpenCvSharp.Point2d[][] mAzimuthPtsUpper = new OpenCvSharp.Point2d[10000][];
-        public OpenCvSharp.Point2d[][] mAzimuthPtsLower = new OpenCvSharp.Point2d[10000][];
-        public OpenCvSharp.Point2d[][] mSubMarkPts = new OpenCvSharp.Point2d[10000][];     //  frame 별 보조마크 좌표 ( 0:N, 1:S, 2:E ), mSourceImg2 좌표
-        public OpenCvSharp.Point[][] mDetectedMarkPts = new OpenCvSharp.Point[10000][];     //  frame 별 메인마크 검출 위치 ( mDetectedMarkPos 와 동일, 1/MScale 좌표 )
-        public double[] mAvgLED = new double[10000];
+        public OpenCvSharp.Point2d[][] mAzimuthPts      = new OpenCvSharp.Point2d[15000][];
+        public OpenCvSharp.Point2d[][] mAzimuthPtsUpper = new OpenCvSharp.Point2d[15000][];
+        public OpenCvSharp.Point2d[][] mAzimuthPtsLower = new OpenCvSharp.Point2d[15000][];
+        public OpenCvSharp.Point2d[][] mSubMarkPts      = new OpenCvSharp.Point2d[15000][];     //  frame 별 보조마크 좌표 ( 0:N, 1:S, 2:E ), mSourceImg2 좌표
+        public OpenCvSharp.Point[][] mDetectedMarkPts   = new OpenCvSharp.Point[  15000][];     //  frame 별 메인마크 검출 위치 ( mDetectedMarkPos 와 동일, 1/MScale 좌표 )
+        public double[] mAvgLED = new double[15000];
 
-        public bool[] mC_pDone  =  new bool[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pX  = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pY  = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pZ  = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pTX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pTY = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pTZ = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mC_pNewTX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public bool[] mC_pDone  =  new bool[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pX  = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pY  = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pZ  = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pTX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pTY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pTZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mC_pNewTX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
 
-        public double[] mPrism_pTX = new double[10000];  //  
-        public double[] mPrism_pTY = new double[10000];  //  
-        public double[] mPrism_pTZ = new double[10000];  //  
+        public double[] mPrism_pTX = new double[15000];  //  
+        public double[] mPrism_pTY = new double[15000];  //  
+        public double[] mPrism_pTZ = new double[15000];  //  
 
-        public double[] mPOMM_X = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_Y = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_Z = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_TX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_TY = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_TZ = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_sX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_sY = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_tX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_tY = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_X = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_Y = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_Z = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_TX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_TY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_TZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_sX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_sY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_tX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_tY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
 
-        public double[] mPOMM_rX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_rY = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_rZ = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_rTX = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_rTY = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
-        public double[] mPOMM_rTZ = new double[10000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_rX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_rY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_rZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_rTX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_rTY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+        public double[] mPOMM_rTZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
         public double mCurMeanBin = 0;
 
-        public double[] mTgradientRatio = new double[10000];
-        public double[] mBgradientRatio = new double[10000];
-        public bool bPseudoOMM = false;
+        public void ResetDataBuffer()
+        {
+            mC_pX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+            mC_pY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+            mC_pZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+            mC_pTX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+            mC_pTY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+            mC_pTZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
+
+            mPrism_pTX = new double[15000];  //  
+            mPrism_pTY = new double[15000];  //  
+            mPrism_pTZ = new double[15000];  //  
+        }
+
+        public double[] mTgradientRatio = new double[15000];
+        public double[] mBgradientRatio = new double[15000];
+        public static bool bPseudoOMM = false;
         
         
         public double[][] mBufMTF = new double[12][];
@@ -124,19 +138,19 @@ namespace S2System.Vision
 
         public void ResetmCpXY()
         {
-            mC_pX = new double[10000];
-            mC_pY = new double[10000];
-            mC_pZ = new double[10000];
-            mC_pTX = new double[10000];
-            mC_pTY = new double[10000];
-            mC_pTZ = new double[10000];
+            mC_pX = new double[15000];
+            mC_pY = new double[15000];
+            mC_pZ = new double[15000];
+            mC_pTX = new double[15000];
+            mC_pTY = new double[15000];
+            mC_pTZ = new double[15000];
         }
 
         public int mTmpCount = 0;
 
         public double[] m_Yscale = new double[2] { 1, 1 };
 
-        public long[] GrabT1 = new long[10000];
+        public long[] GrabT1 = new long[15000];
         //public long[] GrabT2 = new long[8000];
 
         public int dAFZM_FrameCount = 0;
@@ -222,8 +236,8 @@ namespace S2System.Vision
         public MIL_ID[] milImageData = new MIL_ID[MAX_DEFAULT_GRAB_COUNT];
         private MIL_ID[] milQuaterImg = new MIL_ID[MAX_DEFAULT_GRAB_COUNT];
 
-        public int mTrgBufLength = 10000;
-        private MIL_ID[] milCommonImageGrab = new MIL_ID[MAX_TRGGRAB_COUNT];
+        public int mTrgBufLength = 15000;
+        static private MIL_ID[] milCommonImageGrab = new MIL_ID[MAX_TRGGRAB_COUNT];
         static private MIL_ID[] milCommonImageResize = new MIL_ID[MAX_TRGGRAB_COUNT];
         //private MIL_ID[] milCommonImageGrab7000 = new MIL_ID[MAX_TRGGRAB_7000];
         //private MIL_ID[] milCommonImageGrab4500 = new MIL_ID[MAX_TRGGRAB_4500];
@@ -258,8 +272,8 @@ namespace S2System.Vision
         bool bFlipY = false;
         double dZoomFactorX = 2.0;
         double dZoomFactorY = 2.0;
-        public int nSizeX = 0;
-        public int nSizeY = 0;
+        public static int nSizeX = 0;
+        public static int nSizeY = 0;
         int nSizeYstep = 0;
         //double mMarkGapL = 11000;
         //double mMarkGapR = 11000;
@@ -381,6 +395,39 @@ namespace S2System.Vision
         //    mMScaleS[1] = Rx;   //  Right Camera - Pitch & Stroke
         //    mMScalePitch[1] = Ry;
         //}
+
+        private static byte[][] staticImgBuf = new byte[15000][];
+
+        public void ImageProcManager()
+        {
+            for (int k = 0; k < 15000; k++)
+            {
+                staticImgBuf[k] = new byte[1800 * 342];
+                mFAL.mSourceImg[k] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1);
+                mFAL.mSourceImg2[k] = new Mat(420, 550, MatType.CV_8UC1);
+                mFAL.mOMMSImg[k] = new Mat(190, 550, MatType.CV_8UC1);
+                mFAL.mOMMTImg[k] = new Mat(270, 260, MatType.CV_8UC1);
+            }
+            //  PseudoOMM 축소이미지 버퍼 : ResizeSourceImg 가 프레임마다 GetArray(out) 로 새로 만들므로 전체 할당은 불필요.
+            //  [0] 이 null 이면 StaticFineCOG 가 병렬 처리 중 0~29 를 재할당(경합)하므로 0~29 만 미리 할당해 둔다.
+            for (int k = 0; k < 30; k++)
+            {
+                mFAL.qOMMS_Value[k] = new byte[550 * 95];
+                mFAL.qOMMT_Value[k] = new byte[260 * 135];  //  260 x (270/2)
+                mFAL.qOMMS1X_Value[k] = new byte[550 * 190];
+                mFAL.qOMMT1X_Value[k] = new byte[260 * 270];
+            }
+        }
+        static void AddImageToQueue(int imageIndex)
+        {
+            MIL.MbufGet2d(milCommonImageGrab[imageIndex% MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[imageIndex]);
+
+            StaticCropImage(imageIndex, imageIndex);
+
+            //queues[k].Enqueue(imageIndex);
+
+            //events[k].Set();
+        }
         public void SetBlobAreaMinMax(int lmin, int lmax)
         {
             MIN_BLOB_AREA = lmin;
@@ -397,7 +444,7 @@ namespace S2System.Vision
             m_CamCnt++;
 
 
-            for (int i = 0; i < 10000; i++)
+            for (int i = 0; i < 15000; i++)
             {
                 mAzimuthPts[i] = new OpenCvSharp.Point2d[12];
                 mAzimuthPtsUpper[i] = new OpenCvSharp.Point2d[12];
@@ -409,8 +456,7 @@ namespace S2System.Vision
 
             for (int i = 0; i < 12; i++)
             {
-                mBufMTF[i] = new double[10000];
-                mOldSMR[i] = new FAutoLearn.FAutoLearn.sMarkResult();
+                mBufMTF[i] = new double[15000];
             }
         }
 
@@ -424,7 +470,7 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void ClearPoints()
         {
-            for (int i = 0; i < 10000; i++)
+            for (int i = 0; i < 15000; i++)
                 mC_pDone[i] = false;
         }
 
@@ -452,6 +498,7 @@ namespace S2System.Vision
         public bool Init(int lVROI, int lHROI, int lVROIstep, int nCamIndex, string SystemName, MIL_INT SystemNum, MIL_INT DigNum, string DataFormat = "M_RS170", bool FlipX = false, bool FlipY = false)
         {
             me++;
+            ImageProcManager();
             bool bHaveDigitizer = false;
 
             m_nCam = nCamIndex;
@@ -1180,9 +1227,9 @@ namespace S2System.Vision
         // 이미지 3부분으로 구분 Rect
         //private readonly Rect[] mSplitRect = new Rect[3];
         // Crop Rect
-        public Rect[] mSrcCropRect = new Rect[4];
-        private readonly Rect[] resultRoiRect = new Rect[4];
-        private readonly Rect[] resultRoiRectWide = new Rect[4];
+        public static Rect[] mSrcCropRect = new Rect[4];
+        private static readonly Rect[] resultRoiRect = new Rect[4];
+        private static readonly Rect[] resultRoiRectWide = new Rect[4];
 
         public int CropABgap = 0;
         public int CropCgap
@@ -1262,10 +1309,10 @@ namespace S2System.Vision
         public bool mbDrawReference = false;
         public Mat GrabLoadCropImg(int index, bool bDrawReference)
         {
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index]);
+            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
             MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
-            //MIL.MbufExport("D:\\TestImage.bmp", MIL.M_BMP, milCommonImageGrab[index]);
-            MIL.MbufCopy(milCommonImageGrab[index], milImageDisp);
+            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);
+            MIL.MbufCopy(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], milImageDisp);
             Mat cropImg = MbufToCropMat(index);
 
             //Cv2.ImWrite("D:\\CVImage.bmp", src);
@@ -1316,7 +1363,7 @@ namespace S2System.Vision
         public Mat LoadCropImgWide(int index)
         {
             byte[] buf = new byte[nSizeX * nSizeY];
-            MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, buf);
+            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, buf);
 
             Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, buf);
             Mat cropImg = CropImageWide(src);
@@ -1426,23 +1473,27 @@ namespace S2System.Vision
             return result;
         }
 
-        Rect SourceImg2Up = new Rect(0, 0, 550, 210);
-        Rect SourceImg2Lo = new Rect(145, 210, 260, 210);
+        static Rect SourceImg2Up = new Rect(0, 0, 550, 210);
+        static Rect SourceImg2Lo = new Rect(145, 210, 260, 210);
 
         private void CropImage(int index, int nbuf)
         {
             byte[] buf = new byte[nSizeX * nSizeY];
-            MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, buf);
+            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, buf);
 
             Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, buf);    //  buf 로 Mat 생성
 
             ////////////////////////////////////////////////////////////////////////////////
             ////////////////////////////////////////////////////////////////////////////////
-            //   확인 후 재시도
-            double meanGray = Cv2.Mean(src).Val0;
-            if (meanGray==0)
-                MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, buf);
-
+            //   확인 후 재시도 -> 단지 시간낭비일뿐
+            //double meanGray = Cv2.Mean(src).Val0;
+            //if (meanGray < 1)
+            //{
+            //    MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, buf);
+            //    meanGray = Cv2.Mean(src).Val0;
+            //    if (meanGray < 0)  //  2차 시동
+            //        MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, buf);
+            //}
 
             if (bPseudoOMM)
             {
@@ -1459,6 +1510,65 @@ namespace S2System.Vision
                 //  i=2 : Left ( S Mark ) in Top View
                 //  i=3 : Right ( N mark ) in Top View
                 using (Mat srcRoi = src.SubMat(mSrcCropRect[i]))
+                using (Mat resultRoi = mFAL.mSourceImg[nbuf].SubMat(resultRoiRect[i]))
+                {
+                    srcRoi.CopyTo(resultRoi);
+
+                    if (bPseudoOMM)
+                    {
+                        if (i == 0)
+                            srcRoi.CopyTo(mFAL.mOMMSImg[nbuf]);
+                        else if (i == 2)
+                            srcRoi.CopyTo(mFAL.mOMMTImg[nbuf]);
+                    }
+                }
+            }
+            Rect eastUp = mSrcCropRect[0];  //  mSrcCropRect[0] : Crop in Side View (Center)
+            int SideToEastX = mSrcCropRect[0].X + mSrcCropRect[0].Width / 2 - (mSrcCropRect[1].X + mSrcCropRect[1].Width / 2);
+            mFAL.mSideToEastX = SideToEastX;
+            eastUp.X -= SideToEastX;
+            eastUp.Y -= 10;
+            eastUp.Height += 20;
+
+            Rect sideLo = mSrcCropRect[1];
+            sideLo.X += SideToEastX;
+            sideLo.Y -= 8;
+            sideLo.Height += 20;
+            if (sideLo.Bottom > 342)
+            {
+                int delta = sideLo.Bottom - 342;
+                sideLo.Y -= delta;
+            }
+
+            Mat srcRoi2 = src.SubMat(eastUp);
+            Mat resultRoi2 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Up);
+            srcRoi2.CopyTo(resultRoi2);
+
+            Mat srcRoi3 = src.SubMat(sideLo);
+            Mat resultRoi3 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Lo);
+            srcRoi3.CopyTo(resultRoi3);
+
+        }
+
+        private static void StaticCropImage(int index, int nbuf)
+        {
+            Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, staticImgBuf[index]);    //  buf 로 Mat 생성
+            if (bPseudoOMM)
+            {
+                mFAL.mOMMSImg[nbuf] = new Mat();
+                mFAL.mOMMTImg[nbuf] = new Mat();
+            }
+            //mFAL.mSourceImg[nbuf].SetTo(new Scalar(0));
+            //mFAL.mSourceImg2[nbuf].SetTo(new Scalar(0));
+
+            for (int i = 0; i < 4; i++)
+            {
+                //  i=0 : Side View
+                //  i=1 : East View
+                //  i=2 : Left ( S Mark ) in Top View
+                //  i=3 : Right ( N mark ) in Top View
+                using (Mat srcRoi = src.SubMat(mSrcCropRect[i]))
+
                 using (Mat resultRoi = mFAL.mSourceImg[nbuf].SubMat(resultRoiRect[i]))
                 {
                     srcRoi.CopyTo(resultRoi);
@@ -1717,13 +1827,15 @@ namespace S2System.Vision
 
         public void CopyFromLive(int i=1)
         {
-            MIL.MbufCopy(milImageDisp, milCommonImageGrab[i]);
-            MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_DEFAULT);
+            MIL.MbufCopy(milImageDisp, milCommonImageGrab[i % MAX_TRGGRAB_COUNT]);
+            MIL.MimResize(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milCommonImageResize[i % MAX_TRGGRAB_COUNT], mModelScale, mModelScale, MIL.M_DEFAULT);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void DispCommonImage(int i=0)
         {
-            MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
+            MIL.MbufCopy(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milImageDisp);
+            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            AddImageToQueue(i);
         }
 
         public void SaveGrabbedImage(int index, string FullbmpName)
@@ -1764,7 +1876,7 @@ namespace S2System.Vision
         {
             try
             {
-                MIL.MbufExport(FullbmpName, MIL.M_BMP, milCommonImageResize[index]);
+                MIL.MbufExport(FullbmpName, MIL.M_BMP, milCommonImageResize[index % MAX_TRGGRAB_COUNT]);
             }
             catch (Exception e)
             {
@@ -1786,10 +1898,9 @@ namespace S2System.Vision
             OnGrab = true;
 
             //MIL.MbufClear(milImageDisp, 0);  //
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i]);    //
-            //MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END); //   카메라 없을 경우 에러남. 에러 처리 필요. 
-
-            //MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
+            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i % MAX_TRGGRAB_COUNT]);    //
+            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            AddImageToQueue(i);
 
             OnGrab = false;
             //            MIL.MbufCopy(milXstepImageGrab[0], milImageDisp);
@@ -1808,10 +1919,12 @@ namespace S2System.Vision
             }
             OnGrab = true;
 
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i]);    //
+            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i % MAX_TRGGRAB_COUNT]);    //
             MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END); //   카메라 없을 경우 에러남. 에러 처리 필요. 
             //MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_DEFAULT);
-            MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
+            MIL.MbufCopy(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milImageDisp);
+            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            AddImageToQueue(i);
 
             OnGrab = false;
             //            MIL.MbufCopy(milXstepImageGrab[0], milImageDisp);
@@ -1831,8 +1944,9 @@ namespace S2System.Vision
             OnGrab = true;
 
             //MIL.MbufClear(milImageDisp, 0);  //
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i]);    //
-            //MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END); //   카메라 없을 경우 에러남. 에러 처리 필요. 
+            MIL.MdigGrab(milDigitizer, milCommonImageGrab[i % MAX_TRGGRAB_COUNT]);    //
+            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            AddImageToQueue(i);
 
             OnGrab = false;
             //            MIL.MbufCopy(milXstepImageGrab[0], milImageDisp);
@@ -1841,8 +1955,8 @@ namespace S2System.Vision
         {
             for ( int i=ifrom; i< ifrom+iNum; i++)
             {
-                MIL.MbufCopy(milCommonImageGrab[i], milImageDisp);
-                MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_DEFAULT);
+                MIL.MbufCopy(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milImageDisp);
+                MIL.MimResize(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milCommonImageResize[i % MAX_TRGGRAB_COUNT], mModelScale, mModelScale, MIL.M_DEFAULT);
             }
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1877,13 +1991,17 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void GrabA_User(int index)
         {
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index]);
+            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
             MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
+            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);
+            AddImageToQueue(index);
             SupremeTimer.QueryPerformanceCounter(ref GrabT1[index]);
         }
         public void GrabB_User(int index)
         {
-            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index]);
+            MIL.MdigGrab(milDigitizer, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
+            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);
+            AddImageToQueue(index);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void GrabA_UserWait()
@@ -1969,7 +2087,7 @@ namespace S2System.Vision
         public void SaveImageBuf(string strFileName, int index = 1)
         {
             if (index>=0)
-                MIL.MbufExport(strFileName, MIL.M_BMP, milCommonImageGrab[index]);
+                MIL.MbufExport(strFileName, MIL.M_BMP, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
             //MIL.MbufSave(strFileName, milCommonImageGrab[index]);
             else
                 MIL.MbufExport(strFileName, MIL.M_BMP, milImageDisp);
@@ -1985,7 +2103,7 @@ namespace S2System.Vision
         public void BufCopy2Disp_TRG(int nIndex)
         {
             //MIL.MbufCopy(OISXImageData[nIndex], milImageDisp);
-            MIL.MbufCopy(milCommonImageGrab[nIndex], milImageDisp);
+            MIL.MbufCopy(milCommonImageGrab[nIndex % MAX_TRGGRAB_COUNT], milImageDisp);
         }
         ////------------------------------------------------------------------------------------------------------------------------------------------------
         //public void BufCopy2Disp_ZMStep(int nIndex)
@@ -2002,7 +2120,7 @@ namespace S2System.Vision
         //------------------------------------------------------------------------------------------------------------------------------------------------
         public void BufCopy2Disp_OISX(int nIndex)
         {
-            MIL.MbufCopy(milCommonImageGrab[nIndex], milImageDisp);
+            MIL.MbufCopy(milCommonImageGrab[nIndex % MAX_TRGGRAB_COUNT], milImageDisp);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
         //------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2448,7 +2566,7 @@ namespace S2System.Vision
 
             for ( int index = indexFrom; index < indexTo; index ++)
             {
-                MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, p_Value[iBuf]);
+                MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, p_Value[iBuf]);
 
                 //  수직 80줄 합 계산 
                 for (int j = 20; j < 100; j++)
@@ -2515,14 +2633,14 @@ namespace S2System.Vision
 
         public void ResizeGrab(int i)
         {
-            MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_AVERAGE);
+            MIL.MimResize(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milCommonImageResize[i % MAX_TRGGRAB_COUNT], mModelScale, mModelScale, MIL.M_AVERAGE);
         }
         //public bool FineCOG(int index, int iBuf, bool IsShowBox = false, bool need6D = true)
         public FAutoLearn.FAutoLearn.sMarkResult[] mOldSMR = new FAutoLearn.FAutoLearn.sMarkResult[12];
-        public OpenCvSharp.Point[][] mDetectedMarkPos = new Point[30][];
-        public OpenCvSharp.Point2d[][] mSubMarkPos = new Point2d[30][];     //  iBuf 별 마지막 보조마크 좌표 ( 0:N, 1:S, 2:E ), mSourceImg2 좌표
+        public OpenCvSharp.Point[][] mDetectedMarkPos   = new Point[  15000][];
+        public OpenCvSharp.Point2d[][] mDetectedOMMPos  = new Point2d[15000][];
+        public OpenCvSharp.Point2d[][] mSubMarkPos      = new Point2d[15000][];     //  iBuf 별 마지막 보조마크 좌표 ( 0:N, 1:S, 2:E ), mSourceImg2 좌표
         public int[] mSubMarkFrame = new int[30];                           //  iBuf 별 마지막으로 처리한 frame index
-        public OpenCvSharp.Point2d[][] mDetectedOMMPos = new Point2d[30][];
         public OpenCvSharp.Point2d[] mPseudoPtsOrg = null;
         public OpenCvSharp.Point2d[] mPseudoPtsOrg1X = null;
         public double mNewTX = 0;
@@ -2575,9 +2693,9 @@ namespace S2System.Vision
             //ResizeGrab(index);
 
             long Nfound = 0;
-            Rect rcSideN = new Rect(115, 0, 550, 190);
+            //Rect rcSideN = new Rect(115, 0, 550, 190);
             //Rect rcTopN = new Rect(520, 190, 260, 270);   //  Right OMM
-            Rect rcTopN = new Rect(0, 190, 260, 270); //  Left OMM
+            //Rect rcTopN = new Rect(0, 190, 260, 270); //  Left OMM
 
 
             if (index == 0)
@@ -2621,6 +2739,7 @@ namespace S2System.Vision
 
 
                 mFAL.ResizeSourceImg(0, 0);
+                mFAL.ResizeSourceImg2(0, 0);
                 for (int nbuf = 1; nbuf < 30; nbuf++)
                 {
                     mFAL.mSourceImg[0].CopyTo(mFAL.mSourceImg[nbuf]);
@@ -2681,8 +2800,6 @@ namespace S2System.Vision
             mBgradientRatio[index] = mFAL.mBtmGradientRatio[index];
             mDetectedMarkPts[index] = mDetectedMarkPos[iBuf];
 
-            mOldSMR = sMR;
-
             if (index == 0)
             {
                 for (int i = 0; i < 12; i++)
@@ -2728,7 +2845,7 @@ namespace S2System.Vision
 
             mSubMarkPts[index] = new OpenCvSharp.Point2d[3] { sMR_T[0].pos, sMR_T[1].pos, sMR_T[2].pos };
             mSubMarkPos[iBuf] = mSubMarkPts[index];
-            mSubMarkFrame[iBuf] = index;
+            mSubMarkFrame[iBuf % 30] = index;
 
             for (int j = 0; j < 4; j++)
             {
@@ -3077,7 +3194,644 @@ namespace S2System.Vision
             }
             return true;
         }
-        public Mat[] mOMMResultImg = new Mat[10000];
+
+        public bool idleBackgroundResizeSourceImg = true;
+        public int numTriggeredImagePreprocessed = 0;
+        public string mBackgroundErrMsg = "";   //  백그라운드 처리 중 발생한 예외 메시지 ( 없으면 "" )
+
+        public void BackgroundResizeSourceImg(int numTasks = 20)
+        {
+            //  이것도 Multitask 로 수행해야된다. 일단 하나가 되니까 여러개도 된다고 가정할 수 있다.
+            idleBackgroundResizeSourceImg = false;
+            mBackgroundErrMsg = "";
+            try
+            {
+                BackgroundResizeSourceImgCore(numTasks);
+            }
+            catch (Exception ex)
+            {
+                //  예외가 나도 완료 처리는 해야 F_Manage 가 무한 대기하지 않는다.
+                Exception inner = (ex is AggregateException) ? ((AggregateException)ex).Flatten().InnerException : ex;
+                mBackgroundErrMsg = (inner ?? ex).GetType().Name + " : " + (inner ?? ex).Message;
+            }
+            finally
+            {
+                idleBackgroundResizeSourceImg = true;
+            }
+        }
+
+        private void BackgroundResizeSourceImgCore(int numTasks)
+        {
+            int i = 0;
+
+            //  PseudoOMM 축소 여부는 측정마다 현재 설정으로 갱신 ( 첫 묶음 ResizeSourceImg 전에 설정되어야 함 )
+            mFAL.m_bPseudoResize = bPseudoOMM;
+
+            numTriggeredImagePreprocessed = 0;
+            while (mTriggeredFrameCount < 50)
+            {
+                Thread.Sleep(30);
+                if (mTargetTriggerCount-1 <= mTriggeredFrameCount)
+                    break;
+            }
+
+            List<int> taskIndices = new List<int>();
+            List<int> lastImgIndex = new List<int>();
+            numTasks = 20;
+            for (i = 0; i < numTasks; i++)
+            {
+                taskIndices.Add(i);
+            }
+
+            int k = 0;
+            int kNext = 0;
+            while (k < mTriggeredFrameCount)
+            {
+                //mFAL.ResizeSourceImg(i, i);
+                Parallel.ForEach(taskIndices, taskIndex =>
+                {
+                    int nth = taskIndex + k;
+                    if (mGrabTiming[nth] == 0)
+                        CropImage(nth, nth);
+
+                    mFAL.ResizeSourceImg(nth, nth);
+                    mFAL.ResizeSourceImg2(nth, nth);
+                    StaticFineCOG(false, nth, nth, false, true, false, false);    // 마크찾기
+                });
+                kNext = k + numTasks;
+                k += numTasks;
+                numTriggeredImagePreprocessed += numTasks;
+
+                while (k > mTriggeredFrameCount - numTasks)
+                {
+                    //   이건 뭐지? 518개 들어와야되는 상황에서 mTriggeredFrameCount 는 523 이 될수도 있지
+                    //   mTriggeredFrameCount - numTasks 는 505 가 된다. 그런데 이미 k 가 506 이면 영상이 더 들어오기를 기다린다.
+                    //   영상을 취득하는 중간에는 다음 영상이 충분히 들어올때까지 기다려야 하지만,
+                    //   마지막 시점에서는 더이상 들어오는 영상이 없으므로 강제로 탈출해야 한다.
+                    if (mTriggeredFrameCount >= mTargetTriggerCount)
+                        break;
+                    Thread.Sleep(1);
+                }
+                if (mTriggeredFrameCount >= mTargetTriggerCount)
+                    break;
+
+            }
+            //  나머지Frame 동시연산
+            taskIndices = new List<int>();
+            lastImgIndex = new List<int>();
+            numTasks = mTriggeredFrameCount - kNext;
+            for (i = 0; i < numTasks; i++)
+            {
+                taskIndices.Add(i);
+            }
+
+            Parallel.ForEach(taskIndices, taskIndex =>
+            {
+                int nth = taskIndex + kNext;
+                if (mGrabTiming[nth] == 0)
+                    CropImage(nth, nth);
+
+                mFAL.ResizeSourceImg(nth, nth);
+                mFAL.ResizeSourceImg2(nth, nth);
+                StaticFineCOG(false, nth, nth, false, true, false, false);    // 마크찾기
+            });
+
+            for (i=0; i< mTriggeredFrameCount; i++ )
+            {
+                //  이상데이터인 경우 영상을 제대로 퍼오지 못했으므로 다시 진행
+                if ( mC_pX[i] > 9999 || mC_pX[i] < -9999 )
+                {
+                    CropImage(i, i);
+                    mFAL.ResizeSourceImg(i, i);
+                    mFAL.ResizeSourceImg2(i, i);
+                    StaticFineCOG(false, i, i, false, true, false, false);    // 마크찾기
+
+                    ////  아래 해봤는데 영상 하나도 저장안됨.
+                    //if (mC_pX[i] > 9999)
+                    //{
+                    //    string fstring = "C:\\CSHTest\\Result\\RawData\\Image\\ErrImg" + i.ToString() + ".bmp";
+                    //    mFAL.mSourceImg[i].SaveImage(fstring);
+                    //}
+                }
+            }
+            //  완료 표시(idleBackgroundResizeSourceImg = true)는 BackgroundResizeSourceImg 의 finally 에서 처리
+        }
+
+        Rect rcSideN = new Rect(115, 0, 550, 190);
+        Rect rcTopN = new Rect(0, 190, 260, 270); //  Left OMM
+
+        public bool StaticFineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false)
+        {
+            if (mFAL.mFidMarkSide[0] == null)
+                return false;
+
+            mFAL.mIsFile = IsFile;
+            int lModelScale = mFAL.mFidMarkSide[0].MScale;
+            FAutoLearn.FAutoLearn.sMarkResult[] sMR = new FAutoLearn.FAutoLearn.sMarkResult[12];
+            FAutoLearn.FAutoLearn.sMarkResult[] sMR_T = new FAutoLearn.FAutoLearn.sMarkResult[12];
+            FAutoLearn.FAutoLearn.sMarkResult[] sMR_B = new FAutoLearn.FAutoLearn.sMarkResult[12];
+
+            //          new Size(550, 190), // Side
+            //          new Size(260, 190), // Side East
+            //          new Size(260, 260), // Top Left
+            //          new Size(260, 260)  // Top Right
+
+            if (mFAL.qOMMS_Value[0] == null)
+            {
+                for (int i = 0; i < 30; i++)
+                {
+                    //scaledImg[i] = new Mat();
+                    //mFAL.mSourceImg[i] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1);
+                    //mFAL.mSourceImg2[i] = new Mat(420, 550, MatType.CV_8UC1);
+                    //mFAL.mOMMSImg[i] = new Mat(190, 550, MatType.CV_8UC1);
+                    //mFAL.mOMMTImg[i] = new Mat(270, 260, MatType.CV_8UC1);
+                    //mFAL.q_Value[i] = new byte[(Global.mMergeImgWidth / lModelScale) * (Global.mMergeImgHeight / lModelScale)];
+                    mFAL.qOMMS_Value[i] = new byte[550 * 95];
+                    mFAL.qOMMT_Value[i] = new byte[260 * 135];  //  260 x (270/2)
+                    mFAL.qOMMS1X_Value[i] = new byte[550 * 190];
+                    mFAL.qOMMT1X_Value[i] = new byte[260 * 270];  //  260 x (270/2)
+                }
+            }
+            mFAL.m_bPseudoResize = bPseudoOMM;  //  버퍼는 ImageProcManager 에서 미리 할당되므로 위 블록 밖에서 설정
+            for (int i = 0; i < 12; i++)
+            {
+                sMR[i] = new FAutoLearn.FAutoLearn.sMarkResult();
+                sMR_T[i] = new sMarkResult();
+                sMR_B[i] = new sMarkResult();
+
+            }
+            long Nfound = 0;
+
+
+            if (index == 0)
+            {
+                //  0 번 프레임의 경우 모든 버퍼에 0번 프레임을 넣어준다. MultiTask작업 시 각 Task 에서 각 버퍼를 독립적으로 활용한다.
+                if (!IsFile)
+                {
+                    //CropImage(index, iBuf);   //   -> 이미 ProcessingFunction 에서 수행함.
+                }
+                else
+                {
+                    mFAL.mSourceImg[0] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1);
+                    mFAL.mSourceImg[0].SetArray(mFAL.mCommonImgFile[index]);
+                    mFAL.mOMMSImg[0] = mFAL.mSourceImg[0].SubMat(rcSideN);
+                    //mFAL.mOMMSImg[0].SaveImage("D:\\OMMS.bmp");
+                    mFAL.mOMMTImg[0] = mFAL.mSourceImg[0].SubMat(rcTopN);
+                    //mFAL.mOMMTImg[0].SaveImage("D:\\OMMT.bmp");
+                }
+
+
+                //mFAL.ResizeSourceImg(0, 0);
+
+
+
+                //mFAL.mSourceImg[0].SaveImage("D:\\MergeMain.bmp");
+                //mFAL.mSourceImg2[0].SaveImage("C:\\CSH050Test\\Result\\RawData\\Image\\MergeSub.bmp");
+            }
+            else
+            {
+                if (!IsFile)
+                {
+                    //CropImage(index, iBuf);   //   -> 이미 ProcessingFunction 에서 수행함.
+                    //if (mGrabTiming[index] == 0)
+                    //{
+                    //    CropImage(index, index);
+                    //    mFAL.ResizeSourceImg(index, index);
+                    //}
+                }
+                else
+                {
+                    ////////////////////////////////////////////////////////
+                    //  파일로 받았을 때 Crop 처리
+
+                    //mFAL.mSourceImg[iBuf] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1);//
+                    mFAL.mSourceImg[index].SetArray(mFAL.mCommonImgFile[index]);
+                    mFAL.mOMMSImg[index] = mFAL.mSourceImg[index].SubMat(rcSideN);
+                    mFAL.mOMMTImg[index] = mFAL.mSourceImg[index].SubMat(rcTopN);
+                    //mFAL.ResizeSourceImg(index, iBuf);
+                }
+                //mFAL.ResizeSourceImg(index, iBuf);    
+            }
+
+            OpenCvSharp.Point[] markPos = null;
+
+            long starttime = 0;
+            long endtime = 0;
+            long timerFrequency = 0;
+
+            if (needLEDavg)
+            {
+                Scalar sValue = Cv2.Mean(mFAL.mSourceImg[iBuf]);
+                mAvgLED[index] = sValue.Val0;
+            }
+
+            SupremeTimer.QueryPerformanceFrequency(ref timerFrequency);
+            SupremeTimer.QueryPerformanceCounter(ref starttime);
+
+
+            mCurMeanBin = Cv2.Mean(mFAL.mSourceImg[iBuf]).Val0;
+            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, false, iBuf);
+            mTgradientRatio[index] = mFAL.mTopGradientRatio[index];
+            mBgradientRatio[index] = mFAL.mBtmGradientRatio[index];
+            mDetectedMarkPts[index] = mDetectedMarkPos[iBuf];
+
+            if (index == 0)
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    m_sMR[i] = new FAutoLearn.FAutoLearn.sMarkResult();
+                    m_sMRinstant[i] = new FAutoLearn.FAutoLearn.sMarkResult();
+                    m_sMR[i] = sMR[i];
+                }
+            }
+            //if (IsShowBox)    //  Crop 영상에서 보여줘야 하므로 CSH030Ex 에서는 아래 기능이 의미 없다.
+            //{
+            //    for (int i = 0; i < markPos.Length; i++)
+            //    {
+            //        if (markPos[i].X == 0)
+            //            continue;
+            //        DrawDCBox(new System.Drawing.Point(markPos[i].X * lModelScale, markPos[i].Y * lModelScale), new System.Drawing.Point((markPos[i].X + sMR[i].mSize.Width) * lModelScale, (markPos[i].Y + +sMR[i].mSize.Height) * lModelScale), Brushes.Magenta);
+            //    }
+
+            //}
+            for (int i = 0; i < 5; i++)
+                m_sMRinstant[i] = sMR[i];
+
+
+            OpenCvSharp.Point2d[] pts = new OpenCvSharp.Point2d[12];
+            OpenCvSharp.Point2d[] ptsU = new OpenCvSharp.Point2d[12];
+            OpenCvSharp.Point2d[] ptsL = new OpenCvSharp.Point2d[12];
+            FAutoLearn.FZMath.Point2D[] ptsSide = new FAutoLearn.FZMath.Point2D[6];
+            FAutoLearn.FZMath.Point2D[] ptsTop = new FAutoLearn.FZMath.Point2D[6];
+
+            for (int j = 0; j < sMR.Length; j++)
+            {
+                if (sMR[j].Azimuth < 0) continue;
+                pts[sMR[j].Azimuth] = sMR[j].pos;
+                ptsU[sMR[j].Azimuth] = sMR_T[j].pos;
+                ptsL[sMR[j].Azimuth] = sMR_B[j].pos;
+
+            }
+
+
+            mAzimuthPts[index] = pts;
+            mAzimuthPtsUpper[index] = ptsU;
+            mAzimuthPtsLower[index] = ptsL;
+
+            mSubMarkPts[index] = new OpenCvSharp.Point2d[3] { sMR_T[0].pos, sMR_T[1].pos, sMR_T[2].pos };
+            mSubMarkPos[iBuf] = mSubMarkPts[index];
+            mSubMarkFrame[iBuf % 30] = index;
+
+            for (int j = 0; j < 4; j++)
+            {
+                if (pts[j * 2 + 1].X > 0)
+                {
+                    ptsSide[j] = new FAutoLearn.FZMath.Point2D((pts[j * 2].X + pts[j * 2 + 1].X) / 2, (pts[j * 2].Y + pts[j * 2 + 1].Y) / 2);
+                    //ptsSide[j].X = (pts[j * 2].X + pts[j * 2 + 1].X) / 2;
+                    //ptsSide[j].Y = (pts[j * 2].Y + pts[j * 2 + 1].Y) / 2;
+                }
+                else
+                {
+                    //  0->0, 2->1, 4->2, 6->3
+                    ptsSide[j] = new FAutoLearn.FZMath.Point2D(pts[j * 2].X, pts[j * 2].Y);
+                    //ptsSide[j].X = pts[j * 2].X;
+                    //ptsSide[j].Y = pts[j * 2].Y;
+                }
+            }
+
+            for (int j = 4; j < 6; j++)
+            {
+                if (pts[j * 2 + 1].X > 0)
+                {
+
+                    ptsTop[j - 4] = new FAutoLearn.FZMath.Point2D((pts[j * 2].X + pts[j * 2 + 1].X) / 2, (pts[j * 2].Y + pts[j * 2 + 1].Y) / 2);
+                    //ptsTop[j - 4].X = (pts[j * 2].X + pts[j * 2 + 1].X) / 2;
+                    //ptsTop[j - 4].Y = (pts[j * 2].Y + pts[j * 2 + 1].Y) / 2;
+                }
+                else
+                {
+                    //  8->0, 10->1
+                    ptsTop[j - 4] = new FAutoLearn.FZMath.Point2D(pts[j * 2].X, pts[j * 2].Y);
+                    //ptsTop[j - 4].X = pts[j * 2].X;
+                    //ptsTop[j - 4].Y = pts[j * 2].Y;
+                }
+            }
+            FAutoLearn.FZMath.Point2D lTranslation = new FAutoLearn.FZMath.Point2D();
+
+            // 241206 YLUT 사용안함으로 변경
+            // mFAL.ApplyYLUT(ref ptsSide[0].Y, ref ptsSide[2].Y, ref ptsSide[3].Y);
+            // 
+            mAzimuthPts[index][0].Y = ptsSide[0].Y;
+            mAzimuthPts[index][4].Y = ptsSide[2].Y;
+            mAzimuthPts[index][6].Y = ptsSide[3].Y;
+
+            //////////////////////////////////////////////////////////////////////////////////////
+            //////////////////////////////////////////////////////////////////////////////////////
+            //ptsSide[0].Y = ptsSide[0].Y * 0.985;
+            //ptsSide[2].Y = ptsSide[2].Y * 0.985;
+            //ptsSide[3].Y = ptsSide[3].Y + 0.003 * (ptsSide[3].X - 320);
+
+            //mAzimuthPts[index][0].Y = ptsSide[0].Y;
+            //mAzimuthPts[index][4].Y = ptsSide[2].Y;
+            //mAzimuthPts[index][6].Y = ptsSide[3].Y;
+
+            //////////////////////////////////////////////////////////////////////////////////////
+            //////////////////////////////////////////////////////////////////////////////////////
+            double umsale = 5.5 / Global.LensMag;
+            double[] lPrismTXTYTZ = new double[3];
+
+            double[] allPts = new double[10];
+            allPts[0] = ptsSide[0].X;
+            allPts[1] = ptsSide[0].Y;
+            allPts[2] = ptsSide[2].X;
+            allPts[3] = ptsSide[2].Y;
+            allPts[6] = ptsTop[0].X;
+            allPts[7] = ptsTop[0].Y;
+            allPts[8] = ptsTop[1].X;
+            allPts[9] = ptsTop[1].Y;
+
+            double newTX = 0;
+            double newTY = 0;
+
+            if (Nfound >= 5 && need6D)
+            {
+                mMarkPosRes[0][index] = ptsSide[0];
+                mMarkPosRes[1][index] = ptsSide[2];
+                mMarkPosRes[2][index] = ptsSide[3];
+                mMarkPosRes[3][index] = ptsTop[0];
+                mMarkPosRes[4][index] = ptsTop[1];
+                //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
+
+                // 자화에서 수거되지 않은 해드 전용 코드
+                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
+                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+
+                // 자화에서 12월초 수거한 해드에 적용되어야할 코드
+                //if (index == 0 && mbGrabInitial)
+                //{
+                //    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
+                //    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                //}
+                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
+                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
+
+                if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
+                {
+                    newTX = 0;
+                    newTY = 0;
+                }
+                mFAL.mFZM.Extract6DMotion(index, ptsTop, ptsSide, ref lTranslation, ref mC_pTZ[index], ref mC_pZ[index], ref mC_pTX[index], ref mC_pTY[index], newTX, newTY);
+
+                //if (index == 0)
+                //    mNewTX = newTX;
+
+                //newTX -= mNewTX;
+                mC_pNewTX[index] = newTX;
+
+                //  PrismZero 및 CompensateP45TZ/TX 는 각분(min) 기준이므로 min 으로 계산 후 rad 로 되돌림
+                double minscale = 180 / Math.PI * 60;   //  rad → min
+                double txMin = mC_pTX[index] * minscale;
+                double tyMin = mC_pTY[index] * minscale;
+                double tzMin = mC_pTZ[index] * minscale;
+                lPrismTXTYTZ = mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(txMin, tyMin, tzMin, true);
+                double compPTYforT45 = 0;
+                double compPTYforPTX = 0;
+                lPrismTXTYTZ[2] = mFAL.CompensateP45TZ(lPrismTXTYTZ[2], tyMin, tzMin, ref compPTYforT45);
+                lPrismTXTYTZ[0] = mFAL.CompensateP45TX(lPrismTXTYTZ[0], tyMin, tzMin, ref compPTYforPTX);
+                lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
+
+                mPrism_pTX[index] = lPrismTXTYTZ[0] / minscale;   //  min → rad
+                mPrism_pTY[index] = lPrismTXTYTZ[1] / minscale;
+                mPrism_pTZ[index] = lPrismTXTYTZ[2] / minscale;
+
+                mC_pX[index] = lTranslation.X;// - mFAL.mFZM.mZtoXst[1] * mC_pZ[index] + (mC_pY[index] + 4* mC_pZ[index])* mC_pX[index] /120000;   //  120000 -> 
+                mC_pY[index] = lTranslation.Y;// - mFAL.mFZM.mZtoYst[1] * mC_pZ[index] - mFAL.mFZM.mXtoYst[1] * mC_pX[index] + mC_pTX[index] * 1.875134602 ; //  영상에서 위쪽으로 이동이 + 방향 되도록 조정함.
+
+            }
+            else
+            {
+                mC_pX[index] = 0;
+                mC_pY[index] = 0;
+                mC_pZ[index] = 0;
+                mC_pTX[index] = 0;
+                mC_pTY[index] = 0;
+                mC_pTZ[index] = 0;
+
+                mPrism_pTX[index] = 0;
+                mPrism_pTY[index] = 0;
+                mPrism_pTZ[index] = 0;
+            }
+            //if ((lTranslation.X == 0 && bSaveLostMarkFrame))
+            //{
+            //    DateTime dtNow = DateTime.Now;
+            //    string filename = "C:\\CSHTest\\Result\\log\\Err" + index.ToString() + "_" + dtNow.ToString("ddHHmmss.fff") + ".bmp";
+            //    mFAL.mSourceImg[iBuf].SaveImage(filename);
+            //}
+            foreach (int az in new int[] { 0, 4, 6, 8, 10 })
+            {
+                if (pts[az].X == 0 && pts[az].Y == 0)
+                {
+                    mC_pX[index] = 0;
+                    mC_pY[index] = 0;
+                    mC_pZ[index] = 0;
+                    mC_pTX[index] = 0;
+                    mC_pTY[index] = 0;
+                    mC_pTZ[index] = 0;
+
+                    mPrism_pTX[index] = 0;
+                    mPrism_pTY[index] = 0;
+                    mPrism_pTZ[index] = 0;
+                    break;
+                }
+            }
+            if (bPseudoOMM)
+            {
+                try
+                {
+                    OpenCvSharp.Point2d[] lPseudoPts = mFAL.FineLeftOMM(index, iBuf);   //  병렬(StaticFineCOG) 경합 방지 : 지역 변수로 계산
+
+                    //  FineLeftOMM 조기 리턴 (0,0) = OMM 경계 미검출
+                    if (lPseudoPts[0].X == 0 && lPseudoPts[3].X == 0)
+                        throw new InvalidOperationException("PseudoOMM edge not found");
+
+                    //   Pixel 좌표 -> 여기서 절대좌표(um)를 추출해야 한다.
+                    mPOMM_sX[index] = lPseudoPts[0].X;
+                    mPOMM_sY[index] = lPseudoPts[0].Y;
+                    mPOMM_tX[index] = lPseudoPts[3].X;
+                    mPOMM_tY[index] = lPseudoPts[3].Y;
+
+                    //  Fiducial 마크 정보 형태로 가공한 다음 Extract6Dmotion 으로 돌려서 값을 얻도록 한다.
+                    //  단 너무 동떨어져있으므로, 초기치를 Fiducial 마크 중심쪽으로 Delta  이동시킨 후 계산했다가 다시 Delta 만큼 거꾸로 이동시킨다.
+                    FAutoLearn.FZMath.Point2D[] lptsSide0 = new FAutoLearn.FZMath.Point2D[6];
+                    FAutoLearn.FZMath.Point2D[] lptsTop0 = new FAutoLearn.FZMath.Point2D[6];
+                    FAutoLearn.FZMath.Point2D[] lptsSide = new FAutoLearn.FZMath.Point2D[6];
+                    FAutoLearn.FZMath.Point2D[] lptsTop = new FAutoLearn.FZMath.Point2D[6];
+                    FAutoLearn.FZMath.Point2D lommTranslation = new FAutoLearn.FZMath.Point2D();
+                    double POMM_rX0 = 0;
+                    double POMM_rY0 = 0;
+                    double POMM_rZ0 = 0;
+                    double POMM_rTX0 = 0;
+                    double POMM_rTY0 = 0;
+                    double POMM_rTZ0 = 0;
+
+                    //   상대좌표
+                    double[] lxyzTxTyTz = mFAL.RelativeToPheudoOMM(
+                    index,
+                        allPts, //  N/S Mark on Side View and Tip View Pixel 좌표
+                        lPseudoPts,
+                        mC_pY[index],
+                        mC_pZ[index]);
+
+                    mPOMM_rX[index] = lommTranslation.X; //  Pixel
+                    mPOMM_rY[index] = lommTranslation.Y; //  Pixel
+                    
+                    mPOMM_rX[index] += POMM_rX0 ;
+                   //  
+                   double[] rlxyzTxTyTz = mFAL.ABSPheudoOMM(index, lPseudoPts);
+
+                    lptsSide0[0] = new FAutoLearn.FZMath.Point2D(390 - rlxyzTxTyTz[0] + 118.3639, mPOMM_sY[index]);   //  118.3639 = 2170um
+                    lptsSide0[2] = new FAutoLearn.FZMath.Point2D(390 - rlxyzTxTyTz[0] - 118.3639, mPOMM_sY[index]);
+                    lptsSide0[3] = new FAutoLearn.FZMath.Point2D(390 - rlxyzTxTyTz[0], mPOMM_sY[index] - 95 + 190);
+                    lptsTop0[0] = new FAutoLearn.FZMath.Point2D(130 - rlxyzTxTyTz[0] + 520, mPOMM_tY[index]);
+                    lptsTop0[1] = new FAutoLearn.FZMath.Point2D(130 - rlxyzTxTyTz[0], mPOMM_tY[index]);
+
+                    mFAL.mFZM.Extract6DMotion(index, lptsTop0, lptsSide0, ref lommTranslation, ref POMM_rTZ0, ref POMM_rZ0, ref POMM_rTX0, ref POMM_rTY0, 0, 0, false);
+                    POMM_rX0 = lommTranslation.X;
+                    POMM_rY0 = lommTranslation.Y;
+
+                    //  Absolute position of OMM
+                    mPOMM_rX[index]  = 18.3333* POMM_rX0 ;
+                    mPOMM_rY[index]  = 18.3333* POMM_rY0 ;
+                    mPOMM_rZ[index]  = 18.3333* POMM_rZ0 ;
+                    mPOMM_rTX[index] = 0;
+                    mPOMM_rTY[index] = 0;
+                    mPOMM_rTZ[index] = rlxyzTxTyTz[5];//radian
+                    
+                    //  OMM에 대한 Fiducial 의 상대좌표
+                    mPOMM_X[index]  = mC_pX[index]  - POMM_rX0 ; //  Pixel
+                    mPOMM_Y[index]  = mC_pY[index]  - POMM_rY0 ; //  Pixel
+                    mPOMM_Z[index]  = mC_pZ[index]  - POMM_rZ0; //  Pixel
+                    mPOMM_TX[index] = mC_pTX[index] - mPOMM_rTX[index];    //  Radian
+                    mPOMM_TY[index] = mC_pTY[index] - mPOMM_rTY[index];    //  Radian
+                    mPOMM_TZ[index] = mC_pTZ[index] - mPOMM_rTZ[index];    //  Radian
+
+                    // OMM Result Image 생성
+                    Mat resImg = new Mat();
+
+                    Cv2.CvtColor(
+                        mFAL.mSourceImg[iBuf],
+                        resImg,
+                        ColorConversionCodes.GRAY2BGR);
+
+                    int sx = (int)Math.Round(mPOMM_sX[index]);
+                    int sy = (int)Math.Round(mPOMM_sY[index]);
+
+                    Cv2.Line(resImg, new Point(sx - 3, sy), new Point(sx + 3, sy), Scalar.White, 1);
+                    Cv2.Line(resImg, new Point(sx, sy - 3), new Point(sx, sy + 3), Scalar.White, 1);
+
+                    int tx = (int)Math.Round(mPOMM_tX[index]);
+                    int ty = (int)Math.Round(mPOMM_tY[index]);
+
+                    Cv2.Line(resImg, new Point(tx - 3, ty), new Point(tx + 3, ty), Scalar.White, 1);
+                    Cv2.Line(resImg, new Point(tx, ty - 3), new Point(tx, ty + 3), Scalar.White, 1);
+
+                    double cfx = (sMR[0].pos.X + sMR[1].pos.X) / 2;
+                    double cfy = (sMR[0].pos.Y + sMR[1].pos.Y) / 2;
+
+                    int fx = (int)Math.Round(cfx);
+                    int fy = (int)Math.Round(cfy);
+
+                    Cv2.Line(resImg, new Point(fx - 3, fy), new Point(fx + 3, fy), Scalar.White, 1);
+                    Cv2.Line(resImg, new Point(fx, fy - 3), new Point(fx, fy + 3), Scalar.White, 1);
+
+                    string text = string.Format(
+                        "(X,Y)_side : ( {0:F3} , {1:F3} )px",
+                        mPOMM_sX[index],
+                        mPOMM_sY[index]);
+
+                    string text2 = string.Format(
+                        "(X,Y)_top : ( {0:F3} , {1:F3} )px",
+                        mPOMM_tX[index],
+                        mPOMM_tY[index]);
+
+                    string text3 = string.Format(
+                        "(X,Y)_fid : ( {0:F3} , {1:F3} )px",
+                        cfx,
+                        cfy);
+
+                    string text4 = string.Format(
+                        "(X,Y,Z)_AbsRef : ( {0:F3} , {1:F3} , {2:F3} )um",
+                        mPOMM_rX[index],
+                        mPOMM_rY[index],
+                        mPOMM_rZ[index]);
+
+                    string text5 = string.Format(
+                        "(X,Y,Z)_fid : ( {0:F3} , {1:F3} , {2:F3} )um",
+                        mC_pX[index]*18.3333,
+                        mC_pY[index]*18.3333,
+                        mC_pZ[index]*18.3333);
+
+                    string text6 = string.Format(
+                        "(X,Y,Z)_fid_Ref : ( {0:F3} , {1:F3} , {2:F3} )um",
+                        mPOMM_X[index] * 18.3333,
+                        mPOMM_Y[index] * 18.3333,
+                        mPOMM_Z[index] * 18.3333);
+
+                    Cv2.PutText(resImg, text, new Point(5, 16), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+                    Cv2.PutText(resImg, text2, new Point(5, 32), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+                    Cv2.PutText(resImg, text3, new Point(5, 48), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+                    Cv2.PutText(resImg, text4, new Point(5, 64), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+                    Cv2.PutText(resImg, text5, new Point(5, 80), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+                    Cv2.PutText(resImg, text6, new Point(5, 96), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+
+                    //Cv2.CvtColor(resImg, resImg, ColorConversionCodes.BGR2GRAY);
+
+                    // 기존 Frame 영상이 있으면 제거
+                    if (mOMMResultImg[index] != null)
+                    {
+                        mOMMResultImg[index].Dispose();
+                        mOMMResultImg[index] = null;
+                    }
+
+                    // 파일 저장하지 않고 메모리에 보관
+                    mOMMResultImg[index] = resImg.Clone();
+                    resImg.Dispose();
+                    mPseudoPtsOrg = lPseudoPts;   //  단일 프레임 표시(OFFLINE 마킹)용
+                }
+                catch (Exception)
+                {
+                    mPseudoPtsOrg = null;   //  실패 시 이전 프레임 좌표가 마킹되지 않도록
+                    //  PseudoOMM 검출 실패 : Fiducial 결과(mC_p*)는 유지, POMM 결과만 0 → 전송 시 99999
+                    mPOMM_sX[index] = 0;
+                    mPOMM_sY[index] = 0;
+                    mPOMM_tX[index] = 0;
+                    mPOMM_tY[index] = 0;
+
+                    mPOMM_rX[index] = 0;
+                    mPOMM_rY[index] = 0;
+                    mPOMM_rZ[index] = 0;
+                    mPOMM_rTX[index] = 0;
+                    mPOMM_rTY[index] = 0;
+                    mPOMM_rTZ[index] = 0;
+
+                    mPOMM_X[index] = 0;
+                    mPOMM_Y[index] = 0;
+                    mPOMM_Z[index] = 0;
+                    mPOMM_TX[index] = 0;
+                    mPOMM_TY[index] = 0;
+                    mPOMM_TZ[index] = 0;
+
+                    if (mOMMResultImg[index] != null)
+                    {
+                        mOMMResultImg[index].Dispose();
+                        mOMMResultImg[index] = null;
+                    }
+                }
+            }
+            return true;
+        }
+
+        public Mat[] mOMMResultImg = new Mat[15000];
         public void ClearOMMResultImages()
         {
             for (int i = 0; i < mOMMResultImg.Length; i++)
@@ -3181,7 +3935,7 @@ namespace S2System.Vision
 
             int lModelScale = mFAL.mFidMarkSide[0].MScale;
 
-            MIL.MbufGet2d(milCommonImageGrab[index], 0, 0, nSizeX, nSizeY, p_Value[iBuf]);
+            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, p_Value[iBuf]);
             mFAL.mSourceImg[iBuf] = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, p_Value[iBuf]);
             Mat scaledImg = new Mat();
             Cv2.Resize(mFAL.mSourceImg[iBuf], scaledImg, new OpenCvSharp.Size((int)(nSizeX / lModelScale), (int)(nSizeY / lModelScale)), 1.0 / lModelScale, 1.0 / lModelScale, InterpolationFlags.Area);
@@ -3453,9 +4207,9 @@ namespace S2System.Vision
         private const int STRING_POS_Y = 3;
         public int mTargetTriggerCount = 0;
         public int mRequestedTriggerCount = 0;
-        public static long[] mGrabTiming = new long[11000];
+        public static long[] mGrabTiming = new long[15000];
         public static DateTime mTriggerDateTime = new DateTime();
-        public double[] mGrabAbsTiming = new double[11000];
+        public double[] mGrabAbsTiming = new double[15000];
         public static long mLastGrabTiming = 0;
         public static int mTriggeredFrameCount = 0;
         public static int mStaticRequestedFrameCount = 0;
@@ -3504,16 +4258,16 @@ namespace S2System.Vision
             //    mTriggeredFrameCount++;
             //}
 
-            MIL.MdigGetHookInfo(HookId, MIL.M_MODIFIED_BUFFER + MIL.M_BUFFER_ID, ref ModifiedBufferId);
+            //MIL.MdigGetHookInfo(HookId, MIL.M_MODIFIED_BUFFER + MIL.M_BUFFER_ID, ref ModifiedBufferId);
             //int fCnt = mTriggeredFrameCount;
 
             //MIL_ID mbId = ModifiedBufferId;
             //Task.Run(() => MIL.MimResize(mbId, milCommonImageResize[fCnt % 10000], mModelScale, mModelScale, MIL.M_DEFAULT));
 
             SupremeTimer.QueryPerformanceCounter(ref mLastGrabTiming);
-            mGrabTiming[mTriggeredFrameCount % 10000] = mLastGrabTiming;
+            mGrabTiming[mTriggeredFrameCount % 15000] = mLastGrabTiming;
 
-            //CropImage(mTriggeredFrameCount, )
+            AddImageToQueue(mTriggeredFrameCount);
             mTriggeredFrameCount++;
 
             return 0;
@@ -3551,8 +4305,8 @@ namespace S2System.Vision
                 //dAFZM_FrameCount = (int)ProcessFrameCount;
                 dAFZM_FrameCount = mTriggeredFrameCount;//
 
-            if (dAFZM_FrameCount > MAX_TRGGRAB_COUNT)
-                dAFZM_FrameCount = MAX_TRGGRAB_COUNT;
+            //if (dAFZM_FrameCount > MAX_TRGGRAB_COUNT)
+            //    dAFZM_FrameCount = MAX_TRGGRAB_COUNT;
 
             for ( int i=0; i< mTriggeredFrameCount; i++)
                 GrabB(i);
@@ -3576,7 +4330,7 @@ namespace S2System.Vision
         {
             //mMatroxMsg = "Target Frame Count to Grab = " + mTargetTriggerCount.ToString() + "\r\n";
 
-            mGrabTiming = new long[10000];
+            mGrabTiming = new long[15000];
 
 
             mExternalTriggerOrg = true;
@@ -3648,11 +4402,11 @@ namespace S2System.Vision
             //AckSignal(1, true);
             //Thread.Sleep(100);
 
-            if (mRequestedTriggerCount == 3900)
-                mTriggeredFrameCount = 0;
+            //if (mRequestedTriggerCount == 3900)
+            //    mTriggeredFrameCount = 0;
 
             //StandbyTrigger();
-
+            Task.Run(() => BackgroundResizeSourceImg());
             MilGrabBufferListSize = MAX_TRGGRAB_COUNT;
             MIL.MdigProcess(milDigitizer, milCommonImageGrab, MAX_TRGGRAB_COUNT, MIL.M_START, MIL.M_DEFAULT, ProcessingFunctionPtr, GCHandle.ToIntPtr(hUserData));
             //MIL.MdigProcess(milDigitizer, milCommonImageGrab, MilGrabBufferListSize, MIL.M_START, MIL.M_DEFAULT, ProcessingFunctionPtr, GCHandle.ToIntPtr(hUserData));
@@ -3708,8 +4462,8 @@ namespace S2System.Vision
                 //dAFZM_FrameCount = (int)ProcessFrameCount;
                 dAFZM_FrameCount = mTriggeredFrameCount;//
 
-            if (dAFZM_FrameCount > MAX_TRGGRAB_COUNT)
-                dAFZM_FrameCount = MAX_TRGGRAB_COUNT;
+            //if (dAFZM_FrameCount > MAX_TRGGRAB_COUNT)
+            //    dAFZM_FrameCount = MAX_TRGGRAB_COUNT;
 
             fperSec = ProcessFrameRate;
             DateTime dt = DateTime.Now;

@@ -356,11 +356,11 @@ namespace CSH030Ex
                 BeginInvoke((MethodInvoker)delegate { UpdateSubMarkView(); });
                 return;
             }
-            mSubMarkView.SetFrameRange(m__G.oCam[0].mFAL.mCommonImgFile.Count);
+            mSubMarkView.SetFrameRange(MILlib.mFAL.mCommonImgFile.Count);
 
             try
             {
-                Mat src = m__G.oCam[0].mFAL.mSourceImg2[0];
+                Mat src = MILlib.mFAL.mSourceImg2[0];
                 OpenCvSharp.Point2d[] sub = m__G.oCam[0].mSubMarkPos[0];
                 if (src == null || src.Empty() || sub == null)
                 {
@@ -418,11 +418,11 @@ namespace CSH030Ex
             if (m__G.m_bPrismCS)
             {
                 double orgTY = ty, orgTZ = tz;
-                double[] p = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, orgTY, orgTZ, true);
+                double[] p = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, orgTY, orgTZ, true);
                 double compPTYforT45 = 0;
                 double compPTYforPTX = 0;
-                tz = m__G.oCam[0].mFAL.CompensateP45TZ(p[2], orgTY, orgTZ, ref compPTYforT45);
-                tx = m__G.oCam[0].mFAL.CompensateP45TX(p[0], orgTY, orgTZ, ref compPTYforPTX);
+                tz = MILlib.mFAL.CompensateP45TZ(p[2], orgTY, orgTZ, ref compPTYforT45);
+                tx = MILlib.mFAL.CompensateP45TX(p[0], orgTY, orgTZ, ref compPTYforPTX);
                 ty = p[1] - compPTYforT45 - compPTYforPTX;
             }
             return new double[] { umscale * m__G.oCam[0].mC_pX[frame], umscale * m__G.oCam[0].mC_pY[frame], umscale * m__G.oCam[0].mC_pZ[frame],
@@ -445,8 +445,8 @@ namespace CSH030Ex
 
             try
             {
-                List<byte[]> mainFiles = m__G.oCam[0].mFAL.mCommonImgFile;
-                List<byte[]> subFiles = m__G.oCam[0].mFAL.mCommonImgFile2;
+                List<byte[]> mainFiles = MILlib.mFAL.mCommonImgFile;
+                List<byte[]> subFiles = MILlib.mFAL.mCommonImgFile2;
                 mSubMarkView.SetFrameRange(mainFiles.Count);
                 if (frame >= mainFiles.Count)
                 {
@@ -464,14 +464,14 @@ namespace CSH030Ex
                 OpenCvSharp.Point[] fMarkPos = m__G.oCam[0].mDetectedMarkPts[frame];
                 if (fMarkPos != null)
                 {
-                    int lModelScale = m__G.oCam[0].mFAL.mFidMarkTop[0].MScale;
+                    int lModelScale = MILlib.mFAL.mFidMarkTop[0].MScale;
                     OpenCvSharp.Rect lrc = new OpenCvSharp.Rect();
                     for (int i = 0; i < fMarkPos.Length; i++)
                     {
                         if (fMarkPos[i].X == 0 && fMarkPos[i].Y == 0)
                             continue;
 
-                        OpenCvSharp.Size msize = i < 3 ? m__G.oCam[0].mFAL.mFidMarkSide[0].modelSize : m__G.oCam[0].mFAL.mFidMarkTop[0].modelSize;
+                        OpenCvSharp.Size msize = i < 3 ? MILlib.mFAL.mFidMarkSide[0].modelSize : MILlib.mFAL.mFidMarkTop[0].modelSize;
                         lrc.X = fMarkPos[i].X * lModelScale;
                         lrc.Y = fMarkPos[i].Y * lModelScale;
                         lrc.Width = lModelScale * msize.Width;
@@ -480,8 +480,8 @@ namespace CSH030Ex
 
                         if (m__G.oCam[0].mbDrawReference)
                         {
-                            int x = (int)m__G.oCam[0].mFAL.mMarkPosOnPanel[i].X;
-                            int y = (int)m__G.oCam[0].mFAL.mMarkPosOnPanel[i].Y;
+                            int x = (int)MILlib.mFAL.mMarkPosOnPanel[i].X;
+                            int y = (int)MILlib.mFAL.mMarkPosOnPanel[i].Y;
                             Cv2.Line(mainImg, x - 10, y, x + 10, y, Scalar.OrangeRed, 1, LineTypes.Link4);
                             Cv2.Line(mainImg, x, y - 10, x, y + 10, Scalar.OrangeRed, 1, LineTypes.Link4);
                         }
@@ -719,10 +719,10 @@ namespace CSH030Ex
 
             //ChartMTF.Hide();
             //LoadscaleNTheta();
-            if (m__G.oCam[0].mFAL != null)
-                if (m__G.oCam[0].mFAL.mFZM != null)
+            if (MILlib.mFAL != null)
+                if (MILlib.mFAL.mFZM != null)
                 {
-                    m__G.oCam[0].mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
+                    MILlib.mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
                 }
 
             groupBox4.Hide();
@@ -758,7 +758,7 @@ namespace CSH030Ex
 #if !OFFLINE
                 m__G.mGageCounter?.OpenAllport();
 #endif
-                MAX_TRGGRAB_COUNT = 3000;
+                MAX_TRGGRAB_COUNT = 2000;
             }
             else
             {
@@ -981,7 +981,7 @@ namespace CSH030Ex
             //GetZLUT(ZLUTfile);
             string strTXTYTZoffset = LoadTXTYZeroOffset();
             m__G.fManage.AddViewLog("CSH ID " + camID0 + "\t" + strTXTYTZoffset);
-
+            MyOwner.Text += "\tID " + camID0.ToString();
             //Regstry Write ====
             Registry.LocalMachine.CreateSubKey("SOFTWARE").CreateSubKey("CSHTest");
             RegistryKey reg = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\CSHTest", true);
@@ -1160,8 +1160,8 @@ namespace CSH030Ex
         {
             if (m__G == null) return;
             if (m__G.oCam[0] == null) return;
-            if (m__G.oCam[0].mFAL == null) return;
-            m__G.oCam[0].mFAL.mCalcEffBand = nband;
+            if (MILlib.mFAL == null) return;
+            MILlib.mFAL.mCalcEffBand = nband;
         }
         public void SetRawGainNGamma(int lGain, double lGamma)
         {
@@ -1363,10 +1363,10 @@ namespace CSH030Ex
 
             m__G.oCam[0].SetTriggeredframeCount(frmCnt);
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
             m__G.oCam[0].PrepareFineCOG();
-            m__G.oCam[0].mFAL.BackupFMI();
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.BackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.oCam[0].ForceTriggerTime();
             m__G.oCam[0].mTrgBufLength = 3000;
 
@@ -1386,14 +1386,14 @@ namespace CSH030Ex
                 DrawMarkPositions();
                 m__G.oCam[0].DrawAllRectangles();
 
-                m__G.oCam[0].mFAL.LoadFMICandidate();
-                m__G.oCam[0].mFAL.BackupFMI();
+                MILlib.mFAL.LoadFMICandidate();
+                MILlib.mFAL.BackupFMI();
                 m__G.oCam[0].GrabB(fcnt);
                 FindMarks(fcnt++);
                 if (fcnt == 10000)
                     fcnt = 0;
 
-                m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+                MILlib.mFAL.RecoverFromBackupFMI();
 
 
                 if (tbInfo.InvokeRequired)
@@ -2273,8 +2273,8 @@ namespace CSH030Ex
 
         //    if (IsOrg)
         //    {
-        //        m__G.oCam[0].mFAL.LoadFMICandidate();
-        //        m__G.oCam[0].mFAL.BackupFMI();
+        //        MILlib.mFAL.LoadFMICandidate();
+        //        MILlib.mFAL.BackupFMI();
         //        SetDefaultMarkConfig(true);
         //    }
 
@@ -2398,7 +2398,7 @@ namespace CSH030Ex
         //        BeginInvoke((MethodInvoker)delegate
         //        {
         //            DrawMarkDetected();
-        //            //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
+        //            //pictureBox2.Image = BitmapConverter.ToBitmap(MILlib.mFAL.mSourceImg[0]);
         //            if (ltextBox[0].Text.Length > 7000)
         //                ltextBox[0].Text = strtmp[0] + "\r\n";
         //            else
@@ -2411,7 +2411,7 @@ namespace CSH030Ex
         //    else
         //    {
         //        DrawMarkDetected();
-        //        //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
+        //        //pictureBox2.Image = BitmapConverter.ToBitmap(MILlib.mFAL.mSourceImg[0]);
 
         //        if (ltextBox[0].Text.Length > 7000)
         //            ltextBox[0].Text = strtmp[0] + "\r\n";
@@ -2445,7 +2445,7 @@ namespace CSH030Ex
         //    //    ltextBox[1].ScrollToCaret();
         //    //}
 
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
         //    m__G.mDoingStatus = "IDLE";
         //    m__G.mIDLEcount = 0;
         //}
@@ -2530,8 +2530,8 @@ namespace CSH030Ex
 
             if (IsOrg)
             {
-                m__G.oCam[0].mFAL.LoadFMICandidate();
-                m__G.oCam[0].mFAL.BackupFMI();
+                MILlib.mFAL.LoadFMICandidate();
+                MILlib.mFAL.BackupFMI();
                 SetDefaultMarkConfig(true);
             }
 
@@ -2573,7 +2573,7 @@ namespace CSH030Ex
 
                 m__G.oCam[0].PrepareFineCOG();
                 m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
-                m__G.oCam[0].FineCOG(true, 0, 0);    // 마크찾기
+                //m__G.oCam[0].FineCOG(true, 0, 0);    // 마크찾기
             }
 
             //if (m__G.m_bPrismCS)
@@ -2611,10 +2611,18 @@ namespace CSH030Ex
             //}
             //else
             //{
-            for (int findex = 1; findex < mavNum + 1; findex++)
-                m__G.oCam[0].FineCOG(false, findex, 0);    // 마크찾기
-            //}
-
+            int HowManyThread = 20;
+            List<int> taskIndices = new List<int>();
+            for (int i = 0; i < HowManyThread; i++)
+            {
+                mb_FinishCalcVision[i] = false;
+                mDebugCalcVisionCount[i] = 0;
+                taskIndices.Add(i);
+            }
+            Parallel.ForEach(taskIndices, taskIndex =>
+            {
+                CalcVisionData(0, taskIndex, mavNum, HowManyThread, taskIndex, false);
+            });
 
             if (ci != 0)
                 m__G.mFAL.mFZM.mbCompY = ci;
@@ -2664,11 +2672,11 @@ namespace CSH030Ex
                     lStdevTXTYTZ[2] = GetStdevOfArray(m__G.oCam[0].mC_pTZ, 1, mavNum) * RAD_To_MIN;
 
                     //  CSHead 좌표계 기준으로 계산된 평균치만 Prism 좌표계로 변환해서 lPrismTXTYTZ 에 저장
-                    lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                    lPrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                     double compPTYforT45 = 0;
                     double compPTYforPTX = 0;
-                    lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                    lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                    lPrismTXTYTZ[2] = MILlib.mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                    lPrismTXTYTZ[0] = MILlib.mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                     lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                     tx = lPrismTXTYTZ[1];
                 }
@@ -2742,7 +2750,7 @@ namespace CSH030Ex
                     {
                         if (bGageOn)
                         {
-                            lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
+                            lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
                             lProbePrismTXTYTZ[1] = lCalibrationData[19];
 
                             strtmp[ci] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t" +
@@ -2787,11 +2795,11 @@ namespace CSH030Ex
                     if (m__G.m_bPrismCS)
                     {
                         //  CSHead 좌표계 기준으로 계산된 평균치만 Prism 좌표계로 변환해서 lPrismTXTYTZ 에 저장
-                        lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[3], lCalibrationData[4], lCalibrationData[5], true);
+                        lPrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[3], lCalibrationData[4], lCalibrationData[5], true);
                         double compPTYforT45 = 0;
                         double compPTYforPTX = 0;
-                        lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], lCalibrationData[4], lCalibrationData[5], ref compPTYforT45);
-                        lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], lCalibrationData[4], lCalibrationData[5], ref compPTYforPTX);
+                        lPrismTXTYTZ[2] = MILlib.mFAL.CompensateP45TZ(lPrismTXTYTZ[2], lCalibrationData[4], lCalibrationData[5], ref compPTYforT45);
+                        lPrismTXTYTZ[0] = MILlib.mFAL.CompensateP45TX(lPrismTXTYTZ[0], lCalibrationData[4], lCalibrationData[5], ref compPTYforPTX);
                         lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                         tx = lPrismTXTYTZ[1];
                     }
@@ -2830,7 +2838,7 @@ namespace CSH030Ex
                         {
                             if (bGageOn)
                             {
-                                lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
+                                lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
                                 lProbePrismTXTYTZ[1] = lCalibrationData[19];
 
                                 if (findex == 1)
@@ -2889,7 +2897,7 @@ namespace CSH030Ex
                 BeginInvoke((MethodInvoker)delegate
                 {
                     DrawMarkDetected();
-                    //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
+                    //pictureBox2.Image = BitmapConverter.ToBitmap(MILlib.mFAL.mSourceImg[0]);
                     if (ltextBox[0].Text.Length > 10000)
                         ltextBox[0].Text = strtmp[0] + "\r\n";
                     else
@@ -2902,7 +2910,7 @@ namespace CSH030Ex
             else
             {
                 DrawMarkDetected();
-                //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
+                //pictureBox2.Image = BitmapConverter.ToBitmap(MILlib.mFAL.mSourceImg[0]);
 
                 if (ltextBox[0].Text.Length > 10000)
                     ltextBox[0].Text = strtmp[0] + "\r\n";
@@ -2936,7 +2944,7 @@ namespace CSH030Ex
             //    ltextBox[1].ScrollToCaret();
             //}
 
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
         }
@@ -3004,8 +3012,8 @@ namespace CSH030Ex
 
             if (IsOrg)
             {
-                m__G.oCam[0].mFAL.LoadFMICandidate();
-                m__G.oCam[0].mFAL.BackupFMI();
+                MILlib.mFAL.LoadFMICandidate();
+                MILlib.mFAL.BackupFMI();
                 SetDefaultMarkConfig(true);
             }
 
@@ -3031,29 +3039,35 @@ namespace CSH030Ex
             //***********************************//
 
 
-            int ci = 0;
-            strtmp[ci] = "";
-            m__G.mFAL.mCandidateIndex = ci;
+            //int ci = 0;
+            //strtmp[ci] = "";
+            //m__G.mFAL.mCandidateIndex = ci;
 
-            if (IsOrg)
-                ChangeFiducialMark(ci);
+            //if (IsOrg)
+            //    ChangeFiducialMark(ci);
 
             if (IsOrg)
             {
 
                 m__G.oCam[0].PrepareFineCOG();
                 m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
-                m__G.oCam[0].FineCOG(true, 0, 0);    // 마크찾기
+                MILlib.mFAL.ResizeSourceImg(0, 0);
+                MILlib.mFAL.ResizeSourceImg2(0, 0);
+                m__G.oCam[0].StaticFineCOG(true, 0, 0);    // 마크찾기
             }
 
 
             for (int findex = 1; findex < mavNum + 1; findex++)
-                m__G.oCam[0].FineCOG(false, findex, 0);    // 마크찾기
+            {
+                MILlib.mFAL.ResizeSourceImg(findex, findex);
+                MILlib.mFAL.ResizeSourceImg2(0, 0);
+                m__G.oCam[0].StaticFineCOG(false, findex, findex);    // 마크찾기
+            }
 
 
-            if (ci != 0)
-                m__G.mFAL.mFZM.mbCompY = ci;
-            else
+            //if (ci != 0)
+            //    m__G.mFAL.mFZM.mbCompY = ci;
+            //else
                 m__G.mFAL.mFZM.mbCompY = 0;
 
             double sx = 0;
@@ -3087,11 +3101,11 @@ namespace CSH030Ex
                 lStdevTXTYTZ[2] = GetStdevOfArray(m__G.oCam[0].mC_pTZ, 1, mavNum) * RAD_To_MIN;
 
                 //  CSHead 좌표계 기준으로 계산된 평균치만 Prism 좌표계로 변환해서 lPrismTXTYTZ 에 저장
-                lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                lPrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                 double compPTYforT45 = 0;
                 double compPTYforPTX = 0;
-                lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                lPrismTXTYTZ[2] = MILlib.mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                lPrismTXTYTZ[0] = MILlib.mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                 lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
                 tx = lPrismTXTYTZ[1];
             }
@@ -3104,7 +3118,7 @@ namespace CSH030Ex
             lCalibrationData[5] = tz;//-tz;
 
             //strtmp[ci] = Nth.ToString() + "\t" + sx.ToString("F2") + "\t" + sy.ToString("F2") + "\t" + sz.ToString("F2") + "\t" + tx.ToString("F2") + "\t" + ty.ToString("F2") + "\t" + tz.ToString("F2") + "\t";
-            strtmp[ci] = Nth.ToString() + "\t"
+            strtmp[0] = Nth.ToString() + "\t"
                    + lCalibrationData[0].ToString("F2") + "\t"
                    + lCalibrationData[1].ToString("F2") + "\t"
                    + lCalibrationData[2].ToString("F2") + "\t"
@@ -3127,7 +3141,7 @@ namespace CSH030Ex
             for (int i = 0; i < 12; i++)
             {
                 if (xavg[i] == 0) continue;
-                strtmp[ci] += xavg[i].ToString("F3") + "\t" + yavg[i].ToString("F3") + "\t";
+                strtmp[0] += xavg[i].ToString("F3") + "\t" + yavg[i].ToString("F3") + "\t";
 
                 lCalibrationData[6 + 2 * kk] = xavg[i];         //mFAL.FineCOG 에서 얻어진 좌표값이 lCalibrationData 에 저장된다.
                 lCalibrationData[6 + 2 * kk + 1] = yavg[i];     //mFAL.FineCOG 에서 얻어진 좌표값이 lCalibrationData 에 저장된다.
@@ -3145,7 +3159,7 @@ namespace CSH030Ex
                     lCalibrationData[20] = 0;
                     lCalibrationData[21] = 0;
 
-                    strtmp[ci] += lCalibrationData[16].ToString("F1") + "\t" + lCalibrationData[17].ToString("F1") + "\t" + lCalibrationData[18].ToString("F1") + "\t" + lCalibrationData[19].ToString("F1") + "\t"
+                    strtmp[0] += lCalibrationData[16].ToString("F1") + "\t" + lCalibrationData[17].ToString("F1") + "\t" + lCalibrationData[18].ToString("F1") + "\t" + lCalibrationData[19].ToString("F1") + "\t"
                         + lCalibrationData[20].ToString("F1") + "\t" + lCalibrationData[21].ToString("F1");// + "\t" + lCalibrationData[22].ToString("F1");
 
                 }
@@ -3154,19 +3168,19 @@ namespace CSH030Ex
                 {
                     if (bGageOn)
                     {
-                        lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
+                        lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
                         lProbePrismTXTYTZ[1] = lCalibrationData[19];
 
-                        strtmp[ci] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t" +
+                        strtmp[0] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t" +
                                         lProbePrismTXTYTZ[0].ToString("F5") + "\t" + lProbePrismTXTYTZ[1].ToString("F5") + "\t" + lProbePrismTXTYTZ[2].ToString("F5");
                     }
                     else
                     {
-                        strtmp[ci] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5");
+                        strtmp[0] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5");
                     }
                 }
             }
-            if (ci == 0 && IsSave)
+            if (IsSave)
             {
                 mCalibrationFullData.Add(lCalibrationData);
                 mGageFullData.Add(gageData);
@@ -3204,383 +3218,12 @@ namespace CSH030Ex
                 ltextBox[0].ScrollToCaret();
             }
 
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
         }
 
-        public void MotorizedFindMarksAnosis(ref double[] lCalibrationData, int Nth, bool IsOrg, bool IsSave = true)
-        {
-            m__G.mDoingStatus = "Checking Vision";
 
-            int mavNum = 16;  //4
-            if (m__G.m_bPrismCS)
-                mavNum = 100;  //4
-
-            m__G.oCam[0].mTargetTriggerCount = 3000;
-            m__G.oCam[0].dAFZM_FrameCount = 9;
-            m__G.oCam[0].mTrgBufLength = MILlib.MAX_TRGGRAB_COUNT;
-            double[] gageData = null;
-            double[] gageData2 = null;
-
-            for (int mi = 0; mi < 5; mi++)
-                m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[mavNum + 1];
-
-            ///////////////////////////////////////////////////////////////////////////////
-            ///////////////////////////////////////////////////////////////////////////////
-
-            //  Grab 과 가장 가까운 시점에 gage 를 읽어들인다.
-            if (m__G.mGageCounter != null)
-            {
-                m__G.mGageCounter.m__G = m__G;
-                if (m__G.m_bCalibrationModel)
-                    gageData = m__G.mGageCounter.ReadPortAll();
-            }
-            ///////////////////////////////////////////////////////////////////////////////
-            ///////////////////////////////////////////////////////////////////////////////
-
-            for (int i = 0; i < mavNum; i++)
-                m__G.oCam[0].GrabB(i + 1, true);    //  1 ~ mavNum 영상이 바뀜, 0번 영상은 그대로 유지
-
-            if (m__G.m_bPrismCS)
-            {
-                if (m__G.mGageCounter != null)
-                {
-                    m__G.mGageCounter.m__G = m__G;
-                    if (m__G.m_bCalibrationModel)
-                        gageData2 = m__G.mGageCounter.ReadPortAll();
-                }
-            }
-
-            if (IsOrg)
-            {
-                m__G.oCam[0].mFAL.LoadFMICandidate();
-                m__G.oCam[0].mFAL.BackupFMI();
-                SetDefaultMarkConfig(true);
-            }
-
-            double minscale = (180 / Math.PI * 60) / mavNum;                           //  rad to min
-            double umscale = (5.5 / Global.LensMag) / mavNum;                           //  pixel to um
-
-            m__G.oCam[0].SetTriggeredframeCount(mavNum + 1);
-
-            //int numFMIcandidate = m__G.mFAL.GetNumFMICandidate();
-            string[] strtmp = new string[2] { "", "" };
-            m__G.mbSuddenStop[0] = false;
-            TextBox[] ltextBox = new TextBox[2] { tbInfo, tbVsnLog };
-
-            double[] lStdevTXTYTZ = new double[6];
-            double[] lPrismTXTYTZ = new double[3];
-
-            //* 250404 Probe Z(TY1, TY2) 디버깅 *//
-            // [0. Probe TY1, TY2 평균] , [1. X거리, Y거리에 따른 Z 보정 (최종)]
-            //double[] probeZ = new double[2];
-            //***********************************//
-
-            int ci = 0;
-            strtmp[ci] = "";
-            m__G.mFAL.mCandidateIndex = ci;
-
-            if (IsOrg)
-                ChangeFiducialMark(ci);
-
-            if (IsOrg)
-            {
-
-                m__G.oCam[0].PrepareFineCOG();
-                m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
-                m__G.oCam[0].FineCOG(true, 0, 0);    // 마크찾기
-            }
-
-            if (m__G.m_bPrismCS)
-            {
-                Task[] taskArray = new Task[5];
-
-                if (!m__G.m_bHideAllGraph) m__G.fManage.AddViewLog(string.Format("FineCOG Parallel\r\n"));
-                int count = mavNum + 1;
-                Task task1 = Task.Run(() =>
-                {
-                    for (int findex = 1; findex < mavNum + 1; findex += 5)
-                        m__G.oCam[0].FineCOG(false, findex, 0);    // 마크찾기
-                });
-                taskArray[0] = task1;
-                Task task2 = Task.Run(() =>
-                {
-                    for (int findex = 2; findex < mavNum + 1; findex += 5)
-                        m__G.oCam[0].FineCOG(false, findex, 1);    // 마크찾기
-                });
-                taskArray[1] = task2;
-                Task task3 = Task.Run(() =>
-                {
-                    for (int findex = 3; findex < mavNum + 1; findex += 5)
-                        m__G.oCam[0].FineCOG(false, findex, 2);    // 마크찾기
-                });
-                taskArray[2] = task3;
-                Task task4 = Task.Run(() =>
-                {
-                    for (int findex = 4; findex < mavNum + 1; findex += 5)
-                        m__G.oCam[0].FineCOG(false, findex, 3);    // 마크찾기
-                });
-                taskArray[3] = task4;
-                Task task5 = Task.Run(() =>
-                {
-                    for (int findex = 5; findex < mavNum + 1; findex += 5)
-                        m__G.oCam[0].FineCOG(false, findex, 4);    // 마크찾기
-                });
-                taskArray[4] = task5;
-                Task.WaitAll(taskArray);
-            }
-            else
-            {
-                for (int findex = 1; findex < mavNum + 1; findex++)
-                    m__G.oCam[0].FineCOG(false, findex, 0);    // 마크찾기
-            }
-
-
-            if (ci != 0)
-                m__G.mFAL.mFZM.mbCompY = ci;
-            else
-                m__G.mFAL.mFZM.mbCompY = 0;
-
-            double sx = 0;
-            double sy = 0;
-            double sz = 0;
-            double tx = 0;
-            double ty = 0;
-            double tz = 0;
-
-            //double[] lPrismTXTYTZ = new double[3];
-            double[] lProbePrismTXTYTZ = new double[3];
-            //double[] lErrorPrismTXTYTZ = new double[3];
-            //bool bGageOn = false;
-
-            for (int findex = 1; findex < mavNum + 1; findex++)
-            {
-                //NthMeasure(findex, true);
-
-                //strtmp += "\r\n" + findex.ToString() + "\t" + m__G.oCam[0].mAvgLED[findex].ToString("F3") + "\t";
-
-                sx += m__G.oCam[0].mC_pX[findex] * umscale;
-                sy += m__G.oCam[0].mC_pY[findex] * umscale;
-                sz += m__G.oCam[0].mC_pZ[findex] * umscale;
-                tx += m__G.oCam[0].mC_pTX[findex] * minscale;   //  Radian to minute / mavNum
-                ty += m__G.oCam[0].mC_pTY[findex] * minscale;   //  Radian to minute / mavNum
-                tz += m__G.oCam[0].mC_pTZ[findex] * minscale;   //  Radian to minute / mavNum
-            }
-            if (m__G.m_bPrismCS)
-            {
-                lStdevTXTYTZ[0] = GetStdevOfArray(m__G.oCam[0].mC_pTX, 1, mavNum) * RAD_To_MIN; //  Radian to Arcminute
-                lStdevTXTYTZ[1] = GetStdevOfArray(m__G.oCam[0].mC_pTY, 1, mavNum) * RAD_To_MIN;
-                lStdevTXTYTZ[2] = GetStdevOfArray(m__G.oCam[0].mC_pTZ, 1, mavNum) * RAD_To_MIN;
-
-                lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
-                double compPTYforT45 = 0;
-                double compPTYforPTX = 0;
-                lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
-                lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
-                tx = lPrismTXTYTZ[1];
-            }
-
-
-            lCalibrationData[0] = sx;//-sx;
-            lCalibrationData[1] = sy;//sy;
-            lCalibrationData[2] = sz;//-sz;
-            lCalibrationData[3] = tx;//tx;
-            lCalibrationData[4] = ty;//-ty;
-            lCalibrationData[5] = tz;//-tz;
-
-            //strtmp[ci] = Nth.ToString() + "\t" + sx.ToString("F2") + "\t" + sy.ToString("F2") + "\t" + sz.ToString("F2") + "\t" + tx.ToString("F2") + "\t" + ty.ToString("F2") + "\t" + tz.ToString("F2") + "\t";
-            strtmp[ci] = Nth.ToString() + "\t"
-                   + lCalibrationData[0].ToString("F2") + "\t"
-                   + lCalibrationData[1].ToString("F2") + "\t"
-                   + lCalibrationData[2].ToString("F2") + "\t"
-                   + lCalibrationData[3].ToString("F2") + "\t"
-                   + lCalibrationData[4].ToString("F2") + "\t"
-                   + lCalibrationData[5].ToString("F2") + "\t";
-
-            double[] xavg = new double[12];
-            double[] yavg = new double[12];
-            for (int findex = 1; findex < mavNum + 1; findex++)
-            {
-                for (int i = 0; i < 12; i++)
-                {
-                    if (m__G.oCam[0].mAzimuthPts[findex][i].X == 0) continue;
-                    xavg[i] += m__G.oCam[0].mAzimuthPts[findex][i].X / mavNum;
-                    yavg[i] += m__G.oCam[0].mAzimuthPts[findex][i].Y / mavNum;
-                }
-            }
-            int kk = 0;
-            for (int i = 0; i < 12; i++)
-            {
-                if (xavg[i] == 0) continue;
-                strtmp[ci] += xavg[i].ToString("F3") + "\t" + yavg[i].ToString("F3") + "\t";
-
-                lCalibrationData[6 + 2 * kk] = xavg[i];
-                lCalibrationData[6 + 2 * kk + 1] = yavg[i];
-                kk++;
-            }
-            if (gageData != null)
-            {
-                if (gageData.Length == 7)
-                {
-                    double[] XYTz = new double[3];
-                    XYTz[0] = gageData[0];
-                    XYTz[1] = gageData[1];
-                    XYTz[2] = Math.Atan((gageData[2] - gageData[3]) / 45000);  //  45mm
-                    double[] TxTyZ = new double[3];
-                    TxTyZ[0] = Math.Atan((gageData[4] - (gageData[5] + gageData[6]) / 2) / 83000);  //  83mm
-                    TxTyZ[1] = Math.Atan((gageData[5] - gageData[6]) / 120000);  //  120mm
-                    TxTyZ[2] = (gageData[5] + gageData[6]) / 2;  //  120mm
-
-                    double compZ = ProbeZcompensationForTXTY(XYTz[0], XYTz[1], TxTyZ[2], TxTyZ[0] /*- mPorg.TX * MIN_To_RAD*/, TxTyZ[1] /*- mPorg.TY * MIN_To_RAD*/);
-
-                    lCalibrationData[16] = XYTz[0]; // um
-                    lCalibrationData[17] = XYTz[1]; // um
-                    lCalibrationData[18] = compZ;// TxTyZ[2]; // um
-                    lCalibrationData[19] = TxTyZ[0] * RAD_To_MIN;       // TX   radian -> min으로 통일
-                    lCalibrationData[20] = TxTyZ[1] * RAD_To_MIN;       // TY   radian -> min으로 통일
-                    lCalibrationData[21] = -XYTz[2] * RAD_To_MIN;       // TZ   radian -> min으로 통일  241216 부호 변경
-
-                    if (m__G.m_bPrismCS)
-                    {
-                        double[] XYTz2 = new double[3];
-                        double[] TxTyZ2 = new double[3];
-                        XYTz2[0] = gageData2[0];
-                        XYTz2[1] = gageData2[1];
-                        XYTz2[2] = Math.Atan((gageData2[2] - gageData2[3]) / 45000);  //  45mm
-                        TxTyZ2[0] = Math.Atan((gageData2[4] - (gageData2[5] + gageData2[6]) / 2) / 83000);  //  83mm
-                        TxTyZ2[1] = Math.Atan((gageData2[5] - gageData2[6]) / 120000);  //  120mm
-                        TxTyZ2[2] = (gageData2[5] + gageData2[6]) / 2;  //  120mm
-                        double compZ2 = ProbeZcompensationForTXTY(XYTz2[0], XYTz2[1], TxTyZ2[2], TxTyZ2[0] /*- mPorg.TX * MIN_To_RAD*/, TxTyZ2[1] /*- mPorg.TY * MIN_To_RAD*/);
-
-                        //double[] lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(TxTyZ2[0], TxTyZ2[1], XYTz2[2]);
-
-                        lCalibrationData[16] = (XYTz[0] + XYTz2[0]) / 2; // um
-                        lCalibrationData[17] = (XYTz[1] + XYTz2[1]) / 2; // um
-                        lCalibrationData[18] = (compZ + compZ2) / 2;// TxTyZ[2]; // um
-                        lCalibrationData[19] = (TxTyZ[0] + TxTyZ2[0]) * RAD_To_MIN / 2;       // TX   radian -> min으로 통일
-                        lCalibrationData[20] = (TxTyZ[1] + TxTyZ2[1]) * RAD_To_MIN / 2;       // TY   radian -> min으로 통일
-                        lCalibrationData[21] = (-XYTz[2] - XYTz2[2]) * RAD_To_MIN / 2;       // TZ   radian -> min으로 통일  241216 부호 변경
-
-                        lStdevTXTYTZ[3] = Math.Abs(0.7071 * (TxTyZ[0] - TxTyZ2[0])) * RAD_To_MIN; //  Radian to Arcminute
-                        lStdevTXTYTZ[4] = Math.Abs(0.7071 * (TxTyZ[1] - TxTyZ2[1])) * RAD_To_MIN;
-                        lStdevTXTYTZ[5] = Math.Abs(0.7071 * (XYTz[2] - XYTz2[2])) * RAD_To_MIN;
-                    }
-
-                    //* 250404 Probe Z(TY1, TY2) 디버깅 *//
-                    // [0. Probe TY1, TY2 평균]
-                    //probeZ[0] = TxTyZ[2];               //  저장 0
-                    //***********************************//
-
-
-
-
-
-
-                    //
-                    // Hexapod
-                    //
-                    //lCalibrationData[16] = gageData[0] * 1000; //ofx - XYTz[0]) * 1000;     // um
-                    //lCalibrationData[17] = -gageData[1] * 1000; //ofy + XYTz[1]) * 1000;     // um
-                    //lCalibrationData[18] = -gageData[2] * 1000; //TxTyZ[2] * 1000;   // um
-                    //lCalibrationData[19] = -gageData[3] * Math.PI / 180; //xTyZ[0];           // TX   radian
-                    //lCalibrationData[20] = gageData[4] * Math.PI / 180; //TxTyZ[1];          // TY   radian
-                    //lCalibrationData[21] = -gageData[5] * Math.PI / 180; //XYTz[2];           // TZ   radian
-                    //
-                    //
-
-                    //* 250404 Probe Z(TY1, TY2) 디버깅 *//
-                    // [1. X거리, Y거리에 따른 Z 보정 (최종)]
-                    //probeZ[1] = compZ;               //  저장 1
-                    //lCalibrationData[22] = m__G.mGageCounter.probeTY1[0];  // [0.첫 Probe 값] 
-                    //lCalibrationData[23] = m__G.mGageCounter.probeTY2[0];
-                    //lCalibrationData[24] = m__G.mGageCounter.probeTY1[1];  // [1.X, Y이동, Z회전에 따른 Glass 기울기에 대한 Probe 보정]
-                    //lCalibrationData[25] = m__G.mGageCounter.probeTY2[1];
-                    //lCalibrationData[26] = m__G.mGageCounter.probeTY1[2];  //  [2.Glass 두께에 따른 Probe보정]
-                    //lCalibrationData[27] = m__G.mGageCounter.probeTY2[2];
-                    //lCalibrationData[28] = probeZ[0];  // [0.Probe TY1, TY2 평균] 
-                    //lCalibrationData[29] = probeZ[1];  // [1.X거리, Y거리에 따른 Z 보정(최종)]
-                    //lCalibrationData[30] = m__G.mGageCounter.probeTX[0];
-                    //lCalibrationData[31] = m__G.mGageCounter.probeTX[1];
-                    //lCalibrationData[32] = m__G.mGageCounter.probeTX[2];
-                    //***********************************//
-
-                    strtmp[ci] += lCalibrationData[16].ToString("F1") + "\t" + lCalibrationData[17].ToString("F1") + "\t" + lCalibrationData[18].ToString("F1") + "\t" + lCalibrationData[19].ToString("F1") + "\t"
-                        + lCalibrationData[20].ToString("F1") + "\t" + lCalibrationData[21].ToString("F1") + "\t";
-
-
-                    //double[] motorCurpos = MotorCurPos6D();
-                    //strtmp[ci] += $"{motorCurpos[0]:F1}\t{motorCurpos[1]:F1}\t{motorCurpos[2]:F1}\t{motorCurpos[3]:F1}\t{motorCurpos[4]:F1}\t{motorCurpos[5]:F1}";
-
-
-                }
-
-                //if (m__G.m_bPrismCS)
-                //{
-                //    lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[3], lCalibrationData[4], lCalibrationData[5], true);
-                //    if (bGageOn)
-                //    {
-                //        lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
-                //        lProbePrismTXTYTZ[1] = lCalibrationData[19];
-
-
-                //        strtmp[ci] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t" +
-                //                        lProbePrismTXTYTZ[0].ToString("F5") + "\t" + lProbePrismTXTYTZ[1].ToString("F5") + "\t" + lProbePrismTXTYTZ[2].ToString("F5");
-                //    }
-                //    else
-                //    {
-                //        strtmp[ci] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5");
-                //    }
-                //}
-            }
-
-            //mCalibrationFullData[0] = lCalibrationData;
-            if (ci == 0 && IsSave)
-            {
-                mCalibrationFullData.Add(lCalibrationData);
-                mGageFullData.Add(gageData);
-                mStdevTXTYTZ.Add(lStdevTXTYTZ);
-                mPrismTXTYTZ.Add(lPrismTXTYTZ);
-
-            }
-
-            if (!m__G.m_bHideAllGraph)
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke((MethodInvoker)delegate
-                    {
-                        DrawMarkDetected();
-                        //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
-                        if (ltextBox[0].Text.Length > 10000)
-                            ltextBox[0].Text = strtmp[0] + "\r\n";
-                        else
-                            ltextBox[0].Text += strtmp[0] + "\r\n";
-
-                        ltextBox[0].SelectionStart = ltextBox[0].Text.Length;
-                        ltextBox[0].ScrollToCaret();
-                    });
-                }
-                else
-                {
-                    DrawMarkDetected();
-                    //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
-
-                    if (ltextBox[0].Text.Length > 10000)
-                        ltextBox[0].Text = strtmp[0] + "\r\n";
-                    else
-                        ltextBox[0].Text += strtmp[0] + "\r\n";
-
-                    ltextBox[0].SelectionStart = ltextBox[0].Text.Length;
-                    ltextBox[0].ScrollToCaret();
-                }
-            }
-
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
-            m__G.mDoingStatus = "IDLE";
-            m__G.mIDLEcount = 0;
-        }
         public void RemoteManualFindMark()
         {
             m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
@@ -3613,8 +3256,8 @@ namespace CSH030Ex
             for (int i = 0; i < mavNum; i++)
                 m__G.oCam[0].GrabB(i + 1, true);    //  1 ~ mavNum 영상이 바뀜, 0번 영상은 그대로 유지
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
-            m__G.oCam[0].mFAL.BackupFMI();
+            MILlib.mFAL.LoadFMICandidate();
+            MILlib.mFAL.BackupFMI();
             SetDefaultMarkConfig(true);
 
             double minscale = (180 / Math.PI * 60) / mavNum;                           //  rad to min
@@ -3769,7 +3412,7 @@ namespace CSH030Ex
                 //}
             }
 
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
         }
@@ -3833,8 +3476,8 @@ namespace CSH030Ex
 
             //string fname = m__G.m_RootDirectory + "\\Result\\RawData\\Image\\LastGrab.bmp";
             //m__G.oCam[0].SaveImageBuf(fname, -1);
-            m__G.oCam[0].mFAL.LoadFMICandidate();
-            m__G.oCam[0].mFAL.BackupFMI();
+            MILlib.mFAL.LoadFMICandidate();
+            MILlib.mFAL.BackupFMI();
             SetDefaultMarkConfig(true);
 
             double minscale = (180 / Math.PI * 60) / mavNum;                           //  rad to min
@@ -3963,8 +3606,8 @@ namespace CSH030Ex
                         //
                         //  32mm : X probe offset from center along X axis
                         //  47mm : Y probe offset from center along Y axis
-                        //double[] XYTz = m__G.oCam[0].mFAL.CalcXYTZfromProbes(-m__G.oCam[0].mFAL.mFZM.mProbeXRx + gageData[0] / 1000, -m__G.oCam[0].mFAL.mFZM.mProbeXRx + gageData[1] / 1000, gageData[2] / 1000 + m__G.oCam[0].mFAL.mFZM.mProbeYRy, gageData[3] / 1000 + m__G.oCam[0].mFAL.mFZM.mProbeYRy, 40, m__G.oCam[0].mFAL.mFZM.mProbeXRx, m__G.oCam[0].mFAL.mFZM.mProbeYRy);    // 32.3 //32.306);
-                        //double[] TxTyZ = m__G.oCam[0].mFAL.CalcTXTYZfromProbes(gageData[5] / 1000, gageData[6] / 1000, gageData[4] / 1000, XYTz[0], XYTz[1], XYTz[2]);
+                        //double[] XYTz = MILlib.mFAL.CalcXYTZfromProbes(-MILlib.mFAL.mFZM.mProbeXRx + gageData[0] / 1000, -MILlib.mFAL.mFZM.mProbeXRx + gageData[1] / 1000, gageData[2] / 1000 + MILlib.mFAL.mFZM.mProbeYRy, gageData[3] / 1000 + MILlib.mFAL.mFZM.mProbeYRy, 40, MILlib.mFAL.mFZM.mProbeXRx, MILlib.mFAL.mFZM.mProbeYRy);    // 32.3 //32.306);
+                        //double[] TxTyZ = MILlib.mFAL.CalcTXTYZfromProbes(gageData[5] / 1000, gageData[6] / 1000, gageData[4] / 1000, XYTz[0], XYTz[1], XYTz[2]);
                         double[] XYTz = new double[3];
                         XYTz[0] = gageData[0];
                         XYTz[1] = gageData[1];
@@ -3974,8 +3617,8 @@ namespace CSH030Ex
                         TxTyZ[1] = Math.Atan((gageData[5] - gageData[6]) / 120000);  //  120mm
                         TxTyZ[2] = (gageData[5] + gageData[6]) / 2;  //  120mm
 
-                        //double ofx = m__G.oCam[0].mFAL.mFZM.mProbeYRy - 32;   //  Fiducial Mark Position relative to Probe Position
-                        //double ofy = m__G.oCam[0].mFAL.mFZM.mProbeXRx - 32;   //  Fiducial Mark Position relative to Probe Position
+                        //double ofx = MILlib.mFAL.mFZM.mProbeYRy - 32;   //  Fiducial Mark Position relative to Probe Position
+                        //double ofy = MILlib.mFAL.mFZM.mProbeXRx - 32;   //  Fiducial Mark Position relative to Probe Position
 
 
                         //lCalibrationData[16] = (ofx - XYTz[0]) * 1000; // um
@@ -4009,7 +3652,7 @@ namespace CSH030Ex
                 {
                     if (bGageOn)
                     {
-                        lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
+                        lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(lCalibrationData[19], lCalibrationData[20], lCalibrationData[21], true, true);
                         lProbePrismTXTYTZ[1] = lCalibrationData[19];
 
                         strtmp[ci] += "\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t" +
@@ -4037,10 +3680,10 @@ namespace CSH030Ex
                 //if (IsShowResult)
                 //        strtmp[ci] += lCalibrationData[16].ToString("F1") + "\t" + lCalibrationData[17].ToString("F1") + "\t" + lCalibrationData[18].ToString("F1") + "\t" + (3437.7 * lCalibrationData[19]).ToString("F1") + "\t"
                 //            + (3437.7 * lCalibrationData[20]).ToString("F1") + "\t" + (3437.7 * lCalibrationData[21]).ToString("F1");
-                double FiducialSuitabilityRecord = m__G.oCam[0].mFAL.mFiducialSuitabilityRecord;
+                double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
 
                 strtmp[ci] += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
-                if (m__G.oCam[0].mFAL.mFZM.mFiducialSuitabilityCheck)
+                if (MILlib.mFAL.mFZM.mFiducialSuitabilityCheck)
                     strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2") + "\tFidScore = " + FiducialSuitabilityRecord.ToString("F3");
                 else
                     strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
@@ -4066,7 +3709,7 @@ namespace CSH030Ex
                     BeginInvoke((MethodInvoker)delegate
                     {
                         DrawMarkDetected();
-                        //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
+                        //pictureBox2.Image = BitmapConverter.ToBitmap(MILlib.mFAL.mSourceImg[0]);
                         if (BtnAdminMode.Text == "Operate Mode")
                         {
                             tbInfo.Font = new Font("Malgun Gothic", 16, FontStyle.Bold);
@@ -4083,7 +3726,7 @@ namespace CSH030Ex
                 else
                 {
                     DrawMarkDetected();
-                    //pictureBox2.Image = BitmapConverter.ToBitmap(m__G.oCam[0].mFAL.mSourceImg[0]);
+                    //pictureBox2.Image = BitmapConverter.ToBitmap(MILlib.mFAL.mSourceImg[0]);
                     if (BtnAdminMode.Text == "Operate Mode")
                     {
                         tbInfo.Font = new Font("Malgun Gothic", 16, FontStyle.Bold);
@@ -4115,7 +3758,7 @@ namespace CSH030Ex
 
             //File.AppendAllLines("D:\\PIE Repeatability\\TimeStability.txt", new[] { strtmp[0] });
 
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
         }
@@ -4126,12 +3769,12 @@ namespace CSH030Ex
             {
                 Mat tmpImg = new Mat();
                 Mat lOverlayedImg = new Mat();
-                Cv2.CvtColor(m__G.oCam[0].mFAL.mSourceImg[0], lOverlayedImg, ColorConversionCodes.GRAY2RGB);
+                Cv2.CvtColor(MILlib.mFAL.mSourceImg[0], lOverlayedImg, ColorConversionCodes.GRAY2RGB);
 
                 sFiducialMark lfMark = null;
                 ref OpenCvSharp.Point[] fMarkPos = ref m__G.oCam[0].mDetectedMarkPos[0];
                 int lMarkCount = fMarkPos.Length;
-                int lModelScale = m__G.oCam[0].mFAL.mFidMarkTop[0].MScale;
+                int lModelScale = MILlib.mFAL.mFidMarkTop[0].MScale;
                 int lwidth = 0;
                 int lheight = 0;
                 OpenCvSharp.Rect lrc = new OpenCvSharp.Rect();
@@ -4143,13 +3786,13 @@ namespace CSH030Ex
 
                     if (i < 3)
                     {
-                        lwidth = m__G.oCam[0].mFAL.mFidMarkSide[0].modelSize.Width;
-                        lheight = m__G.oCam[0].mFAL.mFidMarkSide[0].modelSize.Height;
+                        lwidth = MILlib.mFAL.mFidMarkSide[0].modelSize.Width;
+                        lheight = MILlib.mFAL.mFidMarkSide[0].modelSize.Height;
                     }
                     else
                     {
-                        lwidth = m__G.oCam[0].mFAL.mFidMarkTop[0].modelSize.Width;
-                        lheight = m__G.oCam[0].mFAL.mFidMarkTop[0].modelSize.Height;
+                        lwidth = MILlib.mFAL.mFidMarkTop[0].modelSize.Width;
+                        lheight = MILlib.mFAL.mFidMarkTop[0].modelSize.Height;
                     }
 
                     lrc.X = fMarkPos[i].X * lModelScale;
@@ -4161,8 +3804,8 @@ namespace CSH030Ex
 
                     if (m__G.oCam[0].mbDrawReference)
                     {
-                        int x = (int)m__G.oCam[0].mFAL.mMarkPosOnPanel[i].X;
-                        int y = (int)m__G.oCam[0].mFAL.mMarkPosOnPanel[i].Y;
+                        int x = (int)MILlib.mFAL.mMarkPosOnPanel[i].X;
+                        int y = (int)MILlib.mFAL.mMarkPosOnPanel[i].Y;
                         Cv2.Line(lOverlayedImg, x - 10, y, x + 10, y, Scalar.OrangeRed, 1, LineTypes.Link4);
                         Cv2.Line(lOverlayedImg, x, y - 10, x, y + 10, Scalar.OrangeRed, 1, LineTypes.Link4);
                     }
@@ -4185,10 +3828,10 @@ namespace CSH030Ex
                 if (withID)
                 {
                     // ID Mark Position
-                    lrc.X = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].X * m__G.oCam[0].mFAL.mModelScale + 38 + 13);
-                    lrc.Y = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].Y * m__G.oCam[0].mFAL.mModelScale + 3);
+                    lrc.X = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].X * MILlib.mFAL.mModelScale + 38 + 13);
+                    lrc.Y = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].Y * MILlib.mFAL.mModelScale + 3);
                     lrc.Width = 39;
-                    lrc.Height = 36;// (int)(180 - (m__G.oCam[0].mDetectedMarkPos[0][0].Y + m__G.oCam[0].mDetectedMarkPos[0][1].Y) * m__G.oCam[0].mFAL.mModelScale / 2 - 10);
+                    lrc.Height = 36;// (int)(180 - (m__G.oCam[0].mDetectedMarkPos[0][0].Y + m__G.oCam[0].mDetectedMarkPos[0][1].Y) * MILlib.mFAL.mModelScale / 2 - 10);
                     lOverlayedImg.Rectangle(lrc, Scalar.Magenta, 1);
                     lrc.X += 49;
                     lOverlayedImg.Rectangle(lrc, Scalar.Magenta, 1);
@@ -4215,12 +3858,12 @@ namespace CSH030Ex
         {
             Mat tmpImg = new Mat();
             Mat lOverlayedImg = new Mat();
-            Cv2.CvtColor(m__G.oCam[0].mFAL.mSourceImg[0], lOverlayedImg, ColorConversionCodes.GRAY2RGB);
+            Cv2.CvtColor(MILlib.mFAL.mSourceImg[0], lOverlayedImg, ColorConversionCodes.GRAY2RGB);
 
             sFiducialMark lfMark = null;
             ref OpenCvSharp.Point[] fMarkPos = ref m__G.oCam[0].mDetectedMarkPos[0];
             int lMarkCount = fMarkPos.Length;
-            int lModelScale = m__G.oCam[0].mFAL.mFidMarkTop[0].MScale;
+            int lModelScale = MILlib.mFAL.mFidMarkTop[0].MScale;
             int lwidth = 0;
             int lheight = 0;
             OpenCvSharp.Rect lrc = new OpenCvSharp.Rect();
@@ -4232,13 +3875,13 @@ namespace CSH030Ex
 
                 if (i < 3)
                 {
-                    lwidth = m__G.oCam[0].mFAL.mFidMarkSide[0].modelSize.Width;
-                    lheight = m__G.oCam[0].mFAL.mFidMarkSide[0].modelSize.Height;
+                    lwidth = MILlib.mFAL.mFidMarkSide[0].modelSize.Width;
+                    lheight = MILlib.mFAL.mFidMarkSide[0].modelSize.Height;
                 }
                 else
                 {
-                    lwidth = m__G.oCam[0].mFAL.mFidMarkTop[0].modelSize.Width;
-                    lheight = m__G.oCam[0].mFAL.mFidMarkTop[0].modelSize.Height;
+                    lwidth = MILlib.mFAL.mFidMarkTop[0].modelSize.Width;
+                    lheight = MILlib.mFAL.mFidMarkTop[0].modelSize.Height;
                 }
 
                 lrc.X = fMarkPos[i].X * lModelScale;
@@ -4250,8 +3893,8 @@ namespace CSH030Ex
 
                 if (m__G.oCam[0].mbDrawReference)
                 {
-                    int x = (int)m__G.oCam[0].mFAL.mMarkPosOnPanel[i].X;
-                    int y = (int)m__G.oCam[0].mFAL.mMarkPosOnPanel[i].Y;
+                    int x = (int)MILlib.mFAL.mMarkPosOnPanel[i].X;
+                    int y = (int)MILlib.mFAL.mMarkPosOnPanel[i].Y;
                     Cv2.Line(lOverlayedImg, x - 10, y, x + 10, y, Scalar.OrangeRed, 1, LineTypes.Link4);
                     Cv2.Line(lOverlayedImg, x, y - 10, x, y + 10, Scalar.OrangeRed, 1, LineTypes.Link4);
                 }
@@ -4261,10 +3904,10 @@ namespace CSH030Ex
             if (withID)
             {
                 // ID Mark Position
-                lrc.X = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].X * m__G.oCam[0].mFAL.mModelScale + 39 + 13);
-                lrc.Y = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].Y * m__G.oCam[0].mFAL.mModelScale + 5);
+                lrc.X = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].X * MILlib.mFAL.mModelScale + 39 + 13);
+                lrc.Y = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].Y * MILlib.mFAL.mModelScale + 5);
                 lrc.Width = 39;
-                lrc.Height = (int)(180 - (m__G.oCam[0].mDetectedMarkPos[0][0].Y + m__G.oCam[0].mDetectedMarkPos[0][1].Y) * m__G.oCam[0].mFAL.mModelScale / 2 - 10);
+                lrc.Height = (int)(180 - (m__G.oCam[0].mDetectedMarkPos[0][0].Y + m__G.oCam[0].mDetectedMarkPos[0][1].Y) * MILlib.mFAL.mModelScale / 2 - 10);
                 lOverlayedImg.Rectangle(lrc, Scalar.Magenta, 1);
                 lrc.X += 49;
                 lOverlayedImg.Rectangle(lrc, Scalar.Magenta, 1);
@@ -4317,7 +3960,7 @@ namespace CSH030Ex
                     //if (m__G.mGageCounter != null)
                     //    m__G.mGageCounter.OpenAllport();  // 250210 주석처리
 
-                    m__G.oCam[0].mFAL.mFZM.mFiducialSuitabilityCheck = true;
+                    MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;
                     Task.Run(() => ThreadManualFindMarks(9000));
                 }
                 else
@@ -4337,7 +3980,7 @@ namespace CSH030Ex
                     }
 
                     bThreadManualFindMarks = false;
-                    m__G.oCam[0].mFAL.mFZM.mFiducialSuitabilityCheck = false;
+                    MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
 
                     while (!bFinishThreadManualFindMarks)
                         Thread.Sleep(100);
@@ -4470,22 +4113,22 @@ namespace CSH030Ex
             }
         }
         public double[] AnosisCalData = new double[22]; // 33
-        public void SingleFindMarkAnosis(bool IsSave = true)
-        {
-            //  TCP/IP 를 통한 원격 Calibration 또는 모션제어를 통한 자동 Calibration 시에 활용할 함수
-            //  SingleFindMark is used for External Calibration
-            m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
-            m__G.fGraph.mDriverIC.SetLEDpower(2, (int)((mLEDcurrent[1]) * 500));
-            Thread.Sleep(100);   //  Wait LED Power Up.
+        //public void SingleFindMarkAnosis(bool IsSave = true)
+        //{
+        //    //  TCP/IP 를 통한 원격 Calibration 또는 모션제어를 통한 자동 Calibration 시에 활용할 함수
+        //    //  SingleFindMark is used for External Calibration
+        //    m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
+        //    m__G.fGraph.mDriverIC.SetLEDpower(2, (int)((mLEDcurrent[1]) * 500));
+        //    Thread.Sleep(100);   //  Wait LED Power Up.
 
-            if (mAutoCalibrationIndex == 0)
-                MotorizedFindMarksAnosis(ref AnosisCalData, mAutoCalibrationIndex, true, IsSave);
-            else
-                MotorizedFindMarksAnosis(ref AnosisCalData, mAutoCalibrationIndex, false, IsSave);
+        //    if (mAutoCalibrationIndex == 0)
+        //        MotorizedFindMarksAnosis(ref AnosisCalData, mAutoCalibrationIndex, true, IsSave);
+        //    else
+        //        MotorizedFindMarksAnosis(ref AnosisCalData, mAutoCalibrationIndex, false, IsSave);
 
-            mAutoCalibrationIndex++;
-            m__G.fGraph.Drive_LEDs(0, 0);
-        }
+        //    mAutoCalibrationIndex++;
+        //    m__G.fGraph.Drive_LEDs(0, 0);
+        //}
 
         public void ThreadManualFindMarks(int maxCnt = 500)
         {
@@ -4548,7 +4191,9 @@ namespace CSH030Ex
 
             m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
 
-            m__G.oCam[0].FineCOG(true, index, 0, true);
+            MILlib.mFAL.ResizeSourceImg(index, index);
+            MILlib.mFAL.ResizeSourceImg2(index, index);
+            m__G.oCam[0].StaticFineCOG(true, index, index, true);
 
             if (index == 0)
                 return;
@@ -4651,7 +4296,7 @@ namespace CSH030Ex
             if (openFile.ShowDialog() != DialogResult.OK)
                 return;
 
-            m__G.oCam[0].mFAL.ClearCommonImgFile();
+            MILlib.mFAL.ClearCommonImgFile();
             //  영상들의 처리에 앞서서 반드시 들어가야 한다.
             //  Mark 가 업데이트 되면 반드시 수행, 영상크기가 확정되어야 한다.
             int findex = 0;
@@ -4663,9 +4308,9 @@ namespace CSH030Ex
                 new System.Drawing.Point( 439, 294 ),
                 new System.Drawing.Point( 532, 294 ) };
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
             m__G.oCam[0].PrepareFineCOG();
-            m__G.oCam[0].mFAL.BackupFMI();
+            MILlib.mFAL.BackupFMI();
             m__G.oCam[0].ForceTriggerTime();
 
             //m__G.mFAL.GetDefaultMarkPosOnPanel(out markPos);
@@ -4677,14 +4322,14 @@ namespace CSH030Ex
                 m__G.mMaxThread = int.Parse(tbMaxThread.Text);
 
             if (tbBreakIndex.Text.Length > 0)
-                m__G.oCam[0].mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
+                MILlib.mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
 
             for (int mi = 0; mi < 5; mi++)
-                m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[10000];
+                m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[15000];
 
             if (openFile.FileNames.Length == 1)
             {
-                m__G.oCam[0].mFAL.LoadBMPtoBufN(openFile.FileNames[0], 0);
+                MILlib.mFAL.LoadBMPtoBufN(openFile.FileNames[0], 0);
                 m__G.oCam[0].DrawCSHCross(Brushes.OrangeRed);
 
                 int numFMIcandidate = m__G.mFAL.GetNumFMICandidate();
@@ -4693,13 +4338,13 @@ namespace CSH030Ex
                     m__G.mFAL.mCandidateIndex = ci;
                     ChangeFiducialMark(ci);
 
-                    m__G.oCam[0].mFAL.mbGetHistogram = true;
+                    MILlib.mFAL.mbGetHistogram = true;
                     m__G.oCam[0].mInitialNewTX = 0;             //  첫 장 기준 ( 한 장이면 자기 자신 )
                     m__G.oCam[0].mInitialNewTY = 0;
                     m__G.oCam[0].mbGrabInitial = true;
                     m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, true);
                     m__G.oCam[0].mbGrabInitial = false;
-                    m__G.oCam[0].mFAL.mbGetHistogram = false;
+                    MILlib.mFAL.mbGetHistogram = false;
 
                     string strtmp = openFile.FileNames[0] + ">> \r\n";
 
@@ -4710,7 +4355,7 @@ namespace CSH030Ex
                     }
                     strtmp += "\r\nContrast(>20)\t";
                     for (int i = 0; i < 5; i++)
-                        strtmp += m__G.oCam[0].mFAL.mEffectiveContrast[i].ToString() + "\t";
+                        strtmp += MILlib.mFAL.mEffectiveContrast[i].ToString() + "\t";
 
                     strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
                     tbVsnLog.Text += strtmp + "\r\n";
@@ -4727,7 +4372,7 @@ namespace CSH030Ex
                 foreach (string filename in openFile.FileNames)
                 {
                     //m__G.oCam[0].LoadBMPtoBufN(filename, i++);
-                    m__G.oCam[0].mFAL.LoadBMPtoBufN(filename, i++);
+                    MILlib.mFAL.LoadBMPtoBufN(filename, i++);
                 }
                 m__G.oCam[0].DrawCSHCross(Brushes.OrangeRed);
 
@@ -4812,11 +4457,11 @@ namespace CSH030Ex
                         {
                             double orgTY = m__G.oCam[0].mC_pTY[fileCnt] * minscale;
                             double orgTZ = m__G.oCam[0].mC_pTZ[fileCnt] * minscale;
-                            double[] lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(m__G.oCam[0].mC_pTX[fileCnt] * minscale, orgTY, orgTZ, true);
+                            double[] lPrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(m__G.oCam[0].mC_pTX[fileCnt] * minscale, orgTY, orgTZ, true);
                             double compPTYforT45 = 0;
                             double compPTYforPTX = 0;
-                            lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], orgTY, orgTZ, ref compPTYforT45);
-                            lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], orgTY, orgTZ, ref compPTYforPTX);
+                            lPrismTXTYTZ[2] = MILlib.mFAL.CompensateP45TZ(lPrismTXTYTZ[2], orgTY, orgTZ, ref compPTYforT45);
+                            lPrismTXTYTZ[0] = MILlib.mFAL.CompensateP45TX(lPrismTXTYTZ[0], orgTY, orgTZ, ref compPTYforPTX);
                             lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
 
@@ -4874,7 +4519,7 @@ namespace CSH030Ex
 #endif
                 //MyOwner.MakeSaveResult();
                 m__G.mFAL.SetDefaultMarkNorm();
-                m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+                MILlib.mFAL.RecoverFromBackupFMI();
 
 
                 SupremeTimer.QueryPerformanceCounter(ref endTime);
@@ -4929,7 +4574,14 @@ namespace CSH030Ex
                             break;
                         try
                         {
-                            res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile);    // 마크찾기
+                            if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
+                                res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile);    // 마크찾기
+                            else
+                            {
+                                mFAL.ResizeSourceImg(i, i);
+                                mFAL.ResizeSourceImg2(i, i);
+                                res = m__G.oCam[cam].StaticFineCOG(false, i, i, false, true, false, IsFile);    // 마크찾기
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -4949,7 +4601,14 @@ namespace CSH030Ex
                         if (m__G.mbSuddenStop[0])   //  연산도 중단함.
                             break;
 
-                        res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile);    // 마크찾기
+                        if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
+                            res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile);    // 마크찾기
+                        else
+                        {
+                            mFAL.ResizeSourceImg(i, i);
+                            mFAL.ResizeSourceImg2(i, i);
+                            res = m__G.oCam[cam].StaticFineCOG(false, i, i, false, true, false, IsFile);    // 마크찾기
+                        }
                         if (res)
                             mDebugCalcVisionCount[iBuf]++;
                     }
@@ -5247,7 +4906,9 @@ namespace CSH030Ex
 
             m__G.oCam[0].GrabA();
 
-            m__G.oCam[0].FineCOG(true, 0, 0);
+            MILlib.mFAL.ResizeSourceImg(0, 0);
+            MILlib.mFAL.ResizeSourceImg2(0, 0);
+            m__G.oCam[0].StaticFineCOG(true, 0, 0);
 
             return res0;
         }
@@ -5303,14 +4964,14 @@ namespace CSH030Ex
                 return;
             }
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
 
             int imgIndex = Convert.ToInt16(tbImgNumber.Text);
 
             if (imgIndex == 0)
             {
-                m__G.oCam[0].mFAL.RecoverFromBackupFMI();
-                m__G.oCam[0].mFAL.BackupFMI();
+                MILlib.mFAL.RecoverFromBackupFMI();
+                MILlib.mFAL.BackupFMI();
             }
             m__G.mFAL.mCandidateIndex = 0;
             ChangeFiducialMark(0);
@@ -5414,22 +5075,25 @@ namespace CSH030Ex
                 BeginInvoke((MethodInvoker)delegate
                 {
                     if (tbBreakIndex.Text.Length > 0)
-                        m__G.oCam[0].mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
+                        MILlib.mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
                 });
             }
             else
             {
                 if (tbBreakIndex.Text.Length > 0)
-                    m__G.oCam[0].mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
+                    MILlib.mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
             }
 
-            if (m__G.oCam[0].mFAL.mBreakIndex == imgIndex)
+            if (MILlib.mFAL.mBreakIndex == imgIndex)
                 IsShow = cbSaveNthImg.Checked;
 
+            mFAL.ResizeSourceImg(imgIndex, imgIndex);
+            mFAL.ResizeSourceImg2(imgIndex, imgIndex);
+
             if (imgIndex == 0)
-                m__G.oCam[0].FineCOG(true, imgIndex, 0, IsShow, true, true);// ref sYaw, ref sPitch, ref cx, ref cy, ref nFound, cbSaveNthImg.Checked , 0, m__G.sModelName);   // 마크찾기
+                m__G.oCam[0].StaticFineCOG(true, imgIndex, imgIndex, IsShow, true, true);// ref sYaw, ref sPitch, ref cx, ref cy, ref nFound, cbSaveNthImg.Checked , 0, m__G.sModelName);   // 마크찾기
             else
-                m__G.oCam[0].FineCOG(false, imgIndex, 0, IsShow, true, true);// ref sYaw, ref sPitch, ref cx, ref cy, ref nFound, cbSaveNthImg.Checked , 0, m__G.sModelName);   // 마크찾기
+                m__G.oCam[0].StaticFineCOG(false, imgIndex, imgIndex, IsShow, true, true);// ref sYaw, ref sPitch, ref cx, ref cy, ref nFound, cbSaveNthImg.Checked , 0, m__G.sModelName);   // 마크찾기
 
             //for (int p = 0; p < 12; p++)
             //{
@@ -5585,17 +5249,17 @@ namespace CSH030Ex
                 m__G.mMaxThread = int.Parse(tbMaxThread.Text);
 
             if (tbBreakIndex.Text.Length > 0)
-                m__G.oCam[0].mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
+                MILlib.mFAL.mBreakIndex = int.Parse(tbBreakIndex.Text);
 
             if (cbCompatibility.Checked == true)
-                m__G.oCam[0].mFAL.mCheckCompatibility = true;
+                MILlib.mFAL.mCheckCompatibility = true;
             else
-                m__G.oCam[0].mFAL.mCheckCompatibility = false;
+                MILlib.mFAL.mCheckCompatibility = false;
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
 
-            m__G.oCam[0].mFAL.BackupFMI();
-            //m__G.oCam[0].mFAL.mFastMode = m__G.m_bEulerRotation;   //  FastMode 에서는 계단(튐)현상이 나타나므로 사용하지 않기로 함. 2023.2.23
+            MILlib.mFAL.BackupFMI();
+            //MILlib.mFAL.mFastMode = m__G.m_bEulerRotation;   //  FastMode 에서는 계단(튐)현상이 나타나므로 사용하지 않기로 함. 2023.2.23
 
             long beginTime = 0;
             long endTime = 0;
@@ -5757,7 +5421,7 @@ namespace CSH030Ex
 
             m__G.mFAL.mCandidateIndex = 0;
             ChangeFiducialMark(0);
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
 
             tbInfo.SelectionStart = tbInfo.Text.Length;
             tbInfo.ScrollToCaret();
@@ -6052,14 +5716,14 @@ namespace CSH030Ex
                 return;
             }
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
 
             int imgIndex = Convert.ToInt16(tbImgNumber.Text);
 
             if (imgIndex == 0)
             {
-                m__G.oCam[0].mFAL.RecoverFromBackupFMI();
-                m__G.oCam[0].mFAL.BackupFMI();
+                MILlib.mFAL.RecoverFromBackupFMI();
+                MILlib.mFAL.BackupFMI();
             }
 
             string strtmp = NthMeasure(imgIndex);
@@ -6188,15 +5852,15 @@ namespace CSH030Ex
             else
                 m__G.oCam[0].mTargetTriggerCount = 1000;
 
-            if (m__G.oCam[0].mTargetTriggerCount > 10000)
-                m__G.oCam[0].mTargetTriggerCount = 10000;
+            if (m__G.oCam[0].mTargetTriggerCount > 15000)
+                m__G.oCam[0].mTargetTriggerCount = 15000;
 
             m__G.oCam[0].mRequestedTriggerCount = m__G.oCam[0].mTargetTriggerCount;
             m__G.oCam[0].dAFZM_FrameCount = m__G.oCam[0].mTargetTriggerCount;
             m__G.oCam[0].mTrgBufLength = m__G.oCam[0].mTargetTriggerCount;
 
             for (int mi = 0; mi < 5; mi++)
-                m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[m__G.oCam[0].dAFZM_FrameCount];
+                m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[15000];
 
             m__G.mbSuddenStop[0] = true;
             //MessageBox.Show("m__G.mbSuddenStop[0] = true in button11()");
@@ -6228,6 +5892,11 @@ namespace CSH030Ex
 
             //m__G.oCam[0].mFinishVisionData = true;
             m__G.oCam[0].mFinishVisionData = false;
+            m__G.oCam[0].ResetDataBuffer();
+            m__G.fVision.SetDefaultMarkConfig(false);
+            m__G.oCam[0].PrepareFineCOG();
+            m__G.oCam[0].PointTo6DMotion(-1, m__G.fVision.mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
+
             m__G.oCam[0].ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
             m__G.oCam[0].mFinishVisionData = false;
 
@@ -6241,41 +5910,74 @@ namespace CSH030Ex
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
 
-            string lstr = "";
-            for (int i = 0; i < lgrabbedFrame; i++)
-                lstr += m__G.oCam[0].mGrabAbsTiming[i].ToString("F4") + "\r\n";
+            //string lstr = "";
+            //for (int i = 0; i < lgrabbedFrame; i++)
+            //    lstr += m__G.oCam[0].mGrabAbsTiming[i].ToString("F4") + "\r\n";
 
-            tbVsnLog.Text = lstr;
-            tbVsnLog.SelectionStart = tbVsnLog.Text.Length;
+            //tbVsnLog.Text = lstr;
+
+            string strtmp = "";
+            double umscale = 5.5 / Global.LensMag;                           //  rad to min
+            double minscale = 180 / Math.PI * 60;                           //  rad to min
+
+            for (int findex = 0; findex < m__G.oCam[0].mTargetTriggerCount; findex++)
+            {
+                //if (IsShow)
+                //{
+                //    string fileName = m__G.m_RootDirectory + "\\Result\\RawData\\ImgAna\\";
+                //    if (!Directory.Exists(fileName))
+                //        Directory.CreateDirectory(fileName);
+
+                //    fileName += "Ana" + findex.ToString() + ".bmp";
+                //    m__G.oCam[0].SaveGrabbedImage(findex, fileName);
+                //}
+
+                //strtmp += "\r\n" + findex.ToString() + "\t" + m__G.oCam[0].mAvgLED[findex].ToString("F3") + "\t";
+                strtmp += "\r\n" + findex.ToString() + "\t";
+
+                double sx = m__G.oCam[0].mC_pX[findex] * umscale;
+                double sy = m__G.oCam[0].mC_pY[findex] * umscale;
+                double sz = m__G.oCam[0].mC_pZ[findex] * umscale;
+                double tx = m__G.oCam[0].mC_pTX[findex] * minscale;
+                double ty = m__G.oCam[0].mC_pTY[findex] * minscale;
+                double tz = m__G.oCam[0].mC_pTZ[findex] * minscale;
+
+                double pommx = m__G.oCam[0].mPOMM_X[findex] * umscale;
+                double pommy = m__G.oCam[0].mPOMM_Y[findex] * umscale;
+                double pommz = m__G.oCam[0].mPOMM_Z[findex] * umscale;
+                double pommtx = m__G.oCam[0].mPOMM_TX[findex] * minscale;
+                double pommty = m__G.oCam[0].mPOMM_TY[findex] * minscale;
+                double pommtz = m__G.oCam[0].mPOMM_TZ[findex] * minscale;
+
+                double pscsX = m__G.oCam[0].mPOMM_sX[findex];
+                double pscsY = m__G.oCam[0].mPOMM_sY[findex];
+                double psctX = m__G.oCam[0].mPOMM_tX[findex];
+                double psctY = m__G.oCam[0].mPOMM_tY[findex];
+
+                strtmp += sx.ToString("F2") + "\t" + sy.ToString("F2") + "\t" + sz.ToString("F2") + "\t" + tx.ToString("F2") + "\t" + ty.ToString("F2") + "\t" + tz.ToString("F2") + "\t";
+                if (!m__G.m_bPseudoOMM)
+                {
+                    for (int i = 0; i < 12; i++)
+                    {
+                        if (m__G.oCam[0].mAzimuthPts[findex][i].X == 0) continue;
+                        strtmp += m__G.oCam[0].mAzimuthPts[findex][i].X.ToString("F3") + "\t" + m__G.oCam[0].mAzimuthPts[findex][i].Y.ToString("F3") + "\t";
+                    }
+                    //  보조마크 N, S, E ( 검출 실패값도 그대로 기록 )
+                    for (int i = 0; i < 3; i++)
+                        strtmp += m__G.oCam[0].mSubMarkPts[findex][i].X.ToString("F3") + "\t" + m__G.oCam[0].mSubMarkPts[findex][i].Y.ToString("F3") + "\t";
+                }
+                else
+                {
+                    strtmp += pommx.ToString("F2") + "\t" + pommy.ToString("F2") + "\t" + pommz.ToString("F2") + "\t" + pommtx.ToString("F2") + "\t" + pommty.ToString("F2") + "\t" + pommtz.ToString("F2") + "\t";
+                    strtmp += pscsX.ToString("F3") + "\t" + pscsY.ToString("F3") + "\t" + psctX.ToString("F3") + "\t" + psctY.ToString("F3") + "\t";
+                }
+            }
+            tbVsnLog.Text += strtmp;
+            tbVsnLog.SelectionStart = tbInfo.Text.Length;
             tbVsnLog.ScrollToCaret();
+
         }
 
-        public void btnTriggerGrab()
-        {
-            m__G.mbSuddenStop[0] = true;        //  왜 ?
-            //MessageBox.Show("m__G.mbSuddenStop[0] = true in btnTriggerGrab()");
-            int lgrabbedFrame = 0;
-            double frameRate = 0;
-
-            //SetOrgExposure(0);
-
-            m__G.oCam[0].ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
-
-            //lgrabbedFrame = m__G.oCam[1].ExternalTriggerOrg(ref frameRate);
-
-            tbGrabbedFrame.Text = lgrabbedFrame.ToString();
-            label10.Text = frameRate.ToString("F1") + " frame/sec";
-
-            //m__G.fVision.SetOrgExposure(0);
-
-            string lstr = "";
-            for (int i = 0; i < lgrabbedFrame; i++)
-                lstr += m__G.oCam[0].mGrabAbsTiming[i].ToString("F4") + "\r\n";
-
-            tbInfo.Text = lstr;
-            tbInfo.SelectionStart = tbInfo.Text.Length;
-            tbInfo.ScrollToCaret();
-        }
 
         //private void button13_Click(object sender, EventArgs e)
         //{
@@ -6391,7 +6093,7 @@ namespace CSH030Ex
         //    waitTime = 0;
         //    while (true)
         //    {
-        //        if (m__G.oCam[0].mFAL.mFAutoLearnLoaded)
+        //        if (MILlib.mFAL.mFAutoLearnLoaded)
         //            break;
         //        Thread.Sleep(200);
         //        if (waitTime++ > 50)
@@ -6494,7 +6196,7 @@ namespace CSH030Ex
 
         //    }
         //    m__G.fGraph.Drive_LEDs(0, 0);
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
         //    m__G.oCam[0].dAFZM_FrameCount = index % 1000;
         //    m__G.mbSuddenStop[0] = false;
         //}
@@ -6608,14 +6310,20 @@ namespace CSH030Ex
                 m__G.oCam[0].mInitialNewTY = 0;
                 m__G.oCam[0].mbGrabInitial = true;
             }
-            m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
+            if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
+                m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
+            else
+            {
+                mFAL.ResizeSourceImg(0, 0);
+                mFAL.ResizeSourceImg2(0, 0);
+                m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
+            }
             m__G.oCam[0].mbGrabInitial = false;
             if(!m__G.m_bHideAllGraph) m__G.fManage.AddViewLog(string.Format("FineCOG 0\r\n"));
             if (count < HowManyThread)
             {
                 mb_FinishCalcVision[0] = false;
                 mDebugCalcVisionCount[0] = 0;
-                m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
                 if (count > 1)
                 {
                     CalcVisionData(0, 0, count, 1, 0, IsFile);
@@ -6660,7 +6368,7 @@ namespace CSH030Ex
                     CalcVisionData(0, taskIndex, count, HowManyThread, taskIndex, IsFile);
                 });
             }
-            m__G.oCam[0].FineCOG(false, count-1, 0, false, true, false, IsFile);    // 마크찾기
+            //m__G.oCam[0].StaticFineCOG(false, count-1, 0, false, true, false, IsFile);    // 마크찾기
 
 
             m__G.oCam[0].mFinishVisionData = true;   //  맞다
@@ -6873,7 +6581,9 @@ namespace CSH030Ex
             Thread.Sleep(50);
             m__G.oCam[0].GrabB(0);
 
-            m__G.oCam[0].FineCOG(true, 0, 0, true, false);
+            MILlib.mFAL.ResizeSourceImg(0, 0);
+            MILlib.mFAL.ResizeSourceImg2(0, 0);
+            m__G.oCam[0].StaticFineCOG(true, 0, 0, true, false);
 
             string strtmp = "";
 
@@ -6889,22 +6599,22 @@ namespace CSH030Ex
             }
             for (int i = 0; i < 12; i++)
             {
-                for (int j = 0; j < m__G.oCam[0].mFAL.mFidMarkSide.Count; j++)
+                for (int j = 0; j < MILlib.mFAL.mFidMarkSide.Count; j++)
                 {
-                    if (m__G.oCam[0].m_sMR[i].Azimuth == m__G.oCam[0].mFAL.mFidMarkSide[j].Azimuth)
+                    if (m__G.oCam[0].m_sMR[i].Azimuth == MILlib.mFAL.mFidMarkSide[j].Azimuth)
                     {
-                        double ltop = m__G.oCam[0].m_sMR[i].pos.Y - m__G.oCam[0].mFAL.mFidMarkSide[j].modelSize.Height / 2;
+                        double ltop = m__G.oCam[0].m_sMR[i].pos.Y - MILlib.mFAL.mFidMarkSide[j].modelSize.Height / 2;
                         markYtop.Add(ltop);
-                        double lbtm = m__G.oCam[0].m_sMR[i].pos.Y + m__G.oCam[0].mFAL.mFidMarkSide[j].modelSize.Height / 2;
+                        double lbtm = m__G.oCam[0].m_sMR[i].pos.Y + MILlib.mFAL.mFidMarkSide[j].modelSize.Height / 2;
                         markYbtm.Add(lbtm);
                     }
                 }
 
-                for (int j = 0; j < m__G.oCam[0].mFAL.mFidMarkTop.Count; j++)
+                for (int j = 0; j < MILlib.mFAL.mFidMarkTop.Count; j++)
                 {
-                    if (m__G.oCam[0].m_sMR[i].Azimuth == (m__G.oCam[0].mFAL.mFidMarkTop[j].Azimuth + 8))
+                    if (m__G.oCam[0].m_sMR[i].Azimuth == (MILlib.mFAL.mFidMarkTop[j].Azimuth + 8))
                     {
-                        double lbtm = m__G.oCam[0].m_sMR[i].pos.Y + m__G.oCam[0].mFAL.mFidMarkTop[j].modelSize.Height / 2;
+                        double lbtm = m__G.oCam[0].m_sMR[i].pos.Y + MILlib.mFAL.mFidMarkTop[j].modelSize.Height / 2;
                         markYbtm.Add(lbtm);
                     }
                 }
@@ -6957,12 +6667,12 @@ namespace CSH030Ex
             m__G.oCam[0].CalcBackgroundNoise(0, 50, 0);
 
             StreamWriter wr = new StreamWriter(m__G.m_RootDirectory + "\\DoNotTouch\\BgNoise.csv");
-            for (int i = 0; i < m__G.oCam[0].nSizeX; i++)
+            for (int i = 0; i < MILlib.nSizeX; i++)
                 wr.WriteLine(m__G.oCam[0].mBackgroundNoise[i].ToString());
             wr.Close();
 
             wr = new StreamWriter(m__G.m_RootDirectory + "\\DoNotTouch\\BgNoiseY.csv");
-            for (int i = 0; i < m__G.oCam[0].nSizeY; i++)
+            for (int i = 0; i < MILlib.nSizeY; i++)
                 wr.WriteLine(m__G.oCam[0].mBackgroundNoiseY[i].ToString());
             wr.Close();
             m__G.mDoingStatus = "IDLE";
@@ -7006,7 +6716,7 @@ namespace CSH030Ex
             {
                 return;
             }
-            m__G.oCam[0].mFAL.SetBackgroundNoise(m__G.oCam[0].mBackgroundNoise, m__G.oCam[0].mBackgroundNoiseY);
+            MILlib.mFAL.SetBackgroundNoise(m__G.oCam[0].mBackgroundNoise, m__G.oCam[0].mBackgroundNoiseY);
         }
 
         string[] mModelFileList = null;
@@ -7026,10 +6736,10 @@ namespace CSH030Ex
             if (m__G.oCam[0] == null)
                 return;
 
-            if (m__G.oCam[0].mFAL == null)
+            if (MILlib.mFAL == null)
                 return;
 
-            m__G.oCam[0].mFAL.SetFMICandidates(mModelFileList);
+            MILlib.mFAL.SetFMICandidates(mModelFileList);
         }
 
         //private void button6_Click(object sender, EventArgs e)
@@ -7201,7 +6911,7 @@ namespace CSH030Ex
 
         //private void btnUpdateScales_Click(object sender, EventArgs e)
         //{
-        //    m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
+        //    MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
         //                                         ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
         //                                         ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
         //                                         ms_ZtoXst, ms_ZtoYst, ms_ZtoTXst, ms_ZtoTYst, ms_ZtoTZst,
@@ -7415,7 +7125,7 @@ namespace CSH030Ex
                         dCenterOfFiducialMarkOffset[i - 15] = double.Parse(strdata[0]);
                     }
                 }
-                m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
+                MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                 ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                 ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
                                                 ms_ZtoXst, ms_ZtoYst, ms_ZtoTXst, ms_ZtoTYst, ms_ZtoTZst,
@@ -7438,7 +7148,7 @@ namespace CSH030Ex
                 double Rx = dCenterOfFiducialMarkOffset[6];
                 double Ry = dCenterOfFiducialMarkOffset[7];
 
-                m__G.oCam[0].mFAL.SetCenterOfFiducialMarkOffset(Fx, Fy, L1, L2, txL1, txL2, Rx, Ry);
+                MILlib.mFAL.SetCenterOfFiducialMarkOffset(Fx, Fy, L1, L2, txL1, txL2, Rx, Ry);
 
                 if (ms_sinTheta > 0)
                     m__G.oCam[0].SetSideviewTheta(Math.Asin(ms_sinTheta));
@@ -7526,7 +7236,7 @@ namespace CSH030Ex
                         }
                     }
                 }
-                m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
+                MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                 ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                 ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
                                                 ms_ZtoXst, ms_ZtoYst, ms_ZtoTXst, ms_ZtoTYst, ms_ZtoTZst,
@@ -7629,7 +7339,7 @@ namespace CSH030Ex
             if (!File.Exists(scaleFile))
             {
                 InitializeScaleNTheta();
-                m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
+                MILlib.mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
                 SaveScaleNTheta();  //  초기화목적
             }
 
@@ -7835,8 +7545,8 @@ namespace CSH030Ex
                         }
                     }
                 }
-                m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
-                m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
+                MILlib.mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
+                MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                  ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                  ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
                                                  ms_ZtoXst, ms_ZtoYst, ms_ZtoTXst, ms_ZtoTYst, ms_ZtoTZst,
@@ -7853,8 +7563,8 @@ namespace CSH030Ex
 
                 //  Default Y1Y2Y3 LUT
                 string lutFullPath = m__G.m_RootDirectory + "\\DoNotTouch\\CSH" + m__G.mCamID0 + "Raw.bin";
-                m__G.oCam[0].mFAL.LoadY1Y2Y3LUT(lutFullPath);
-                if (m__G.oCam[0].mFAL.mClearY1Y2Y3LUT)
+                MILlib.mFAL.LoadY1Y2Y3LUT(lutFullPath);
+                if (MILlib.mFAL.mClearY1Y2Y3LUT)
                     m__G.fManage.AddViewLog("Camera Nonelinear Factor not Loaded.\r\n");
                 else
                     m__G.fManage.AddViewLog("Camera Nonelinear Factor Loaded.\r\n");
@@ -8098,8 +7808,8 @@ namespace CSH030Ex
 
         //    DrawMarkPositions();
 
-        //    m__G.oCam[0].mFAL.LoadFMICandidate();
-        //    m__G.oCam[0].mFAL.BackupFMI();
+        //    MILlib.mFAL.LoadFMICandidate();
+        //    MILlib.mFAL.BackupFMI();
 
         //    double tY = 0;
         //    double sY = 0;
@@ -8118,7 +7828,7 @@ namespace CSH030Ex
         //    mDYforScale[0] = tY / 10;
         //    mDYforScale[1] = sY / 10;
 
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
 
         //    tb_mX_NtoS.Text = (tX / 5).ToString("F3");
 
@@ -8133,8 +7843,8 @@ namespace CSH030Ex
 
         //    DrawMarkPositions();
 
-        //    m__G.oCam[0].mFAL.LoadFMICandidate();
-        //    m__G.oCam[0].mFAL.BackupFMI();
+        //    MILlib.mFAL.LoadFMICandidate();
+        //    MILlib.mFAL.BackupFMI();
 
         //    double tY = 0;
         //    double sY = 0;
@@ -8152,7 +7862,7 @@ namespace CSH030Ex
         //    mDYforScale[2] = tY / 10;
         //    mDYforScale[3] = sY / 10;
 
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
 
         //    double dYonTop = Math.Abs(mDYforScale[2] - mDYforScale[0]);
         //    double dYonSide = Math.Abs(mDYforScale[3] - mDYforScale[1]);
@@ -8173,8 +7883,8 @@ namespace CSH030Ex
         //    //  Z 축으로 - value 만큼 이동한 상태에 대한 측정치로서 Side View N/S/E 마크의 Y 좌표 평균을 저장한다.
         //    DrawMarkPositions();
 
-        //    m__G.oCam[0].mFAL.LoadFMICandidate();
-        //    m__G.oCam[0].mFAL.BackupFMI();
+        //    MILlib.mFAL.LoadFMICandidate();
+        //    MILlib.mFAL.BackupFMI();
 
         //    double tY = 0;
         //    double sY = 0;
@@ -8191,7 +7901,7 @@ namespace CSH030Ex
         //    mDYforScale[4] = tY / 10;
         //    mDYforScale[5] = sY / 10;
 
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
 
         //    StartLive();
 
@@ -8203,8 +7913,8 @@ namespace CSH030Ex
         //    //  Z 축으로 + value 만큼 이동한 상태에 대한 측정치로서 Side View N/S/E 마크의 Y 좌표 평균을 저장한다.
         //    DrawMarkPositions();
 
-        //    m__G.oCam[0].mFAL.LoadFMICandidate();
-        //    m__G.oCam[0].mFAL.BackupFMI();
+        //    MILlib.mFAL.LoadFMICandidate();
+        //    MILlib.mFAL.BackupFMI();
 
         //    double tY = 0;
         //    double sY = 0;
@@ -8220,7 +7930,7 @@ namespace CSH030Ex
         //    mDYforScale[6] = tY / 10;
         //    mDYforScale[7] = sY / 10;
 
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
 
         //    double dYforDZonTop = Math.Abs(mDYforScale[6] - mDYforScale[4]);
         //    double dYforDZonSide = Math.Abs(mDYforScale[7] - mDYforScale[5]);
@@ -8239,7 +7949,7 @@ namespace CSH030Ex
         //    ms_scaleZ = double.Parse(tbPairedMarkScaleZ.Text);
         //    ms_sinTheta = double.Parse(tbPairedMarkSinTheta.Text);
 
-        //    m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ);
+        //    MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ);
         //    if (ms_sinTheta > 0)
         //        m__G.oCam[0].SetSideviewTheta(Math.Asin(ms_sinTheta));
         //    else
@@ -8267,8 +7977,8 @@ namespace CSH030Ex
         //    m__G.mDoingStatus = "Checking Vision";
         //    DrawMarkPositions();
 
-        //    m__G.oCam[0].mFAL.LoadFMICandidate();
-        //    m__G.oCam[0].mFAL.BackupFMI();
+        //    MILlib.mFAL.LoadFMICandidate();
+        //    MILlib.mFAL.BackupFMI();
 
         //    double[] tY = new double[2];
         //    double[] sY = new double[2];
@@ -8280,13 +7990,13 @@ namespace CSH030Ex
         //    for (int i = 0; i < 5; i++)
         //    {
         //        m__G.oCam[0].GrabB(1);
-        //        //foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in m__G.oCam[0].mFAL.mFidMarkSide)
+        //        //foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in MILlib.mFAL.mFidMarkSide)
         //        //{
         //        //    OpenCvSharp.Rect rc = lFmark.searchRoi;
         //        //    rc.Y = rc.Y - rc.Height / 5;
         //        //    lFmark.searchRoi.Y = rc.Y;
         //        //}
-        //        //foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in m__G.oCam[0].mFAL.mFidMarkTop)
+        //        //foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in MILlib.mFAL.mFidMarkTop)
         //        //{
         //        //    OpenCvSharp.Rect rc = lFmark.searchRoi;
         //        //    rc.Y = rc.Y - rc.Height / 5;
@@ -8300,13 +8010,13 @@ namespace CSH030Ex
         //        //  하측으로 ROI 이동한 상태에서 상측 mark 만 측정
 
         //        OpenCvSharp.Rect[] rc = new OpenCvSharp.Rect[12];
-        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in m__G.oCam[0].mFAL.mFidMarkSide)
+        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in MILlib.mFAL.mFidMarkSide)
         //        {
         //            rc[lFmark.Azimuth] = new OpenCvSharp.Rect();
         //            rc[lFmark.Azimuth] = lFmark.searchRoi;
         //            lFmark.searchRoi.Y = (int)(m__G.oCam[0].mAzimuthPts[1][lFmark.Azimuth].Y  + 3);
         //        }
-        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in m__G.oCam[0].mFAL.mFidMarkTop)
+        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in MILlib.mFAL.mFidMarkTop)
         //        {
         //            rc[lFmark.Azimuth + 8] = new OpenCvSharp.Rect();
         //            rc[lFmark.Azimuth + 8] = lFmark.searchRoi;
@@ -8317,17 +8027,17 @@ namespace CSH030Ex
         //        sY[1] += m__G.oCam[0].mAzimuthPts[1][0].Y + m__G.oCam[0].mAzimuthPts[1][4].Y;
         //        tX[1] += m__G.oCam[0].mAzimuthPts[1][8].X - m__G.oCam[0].mAzimuthPts[1][10].X;
         //                //  ROI 복구
-        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in m__G.oCam[0].mFAL.mFidMarkSide)
+        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in MILlib.mFAL.mFidMarkSide)
         //        {
         //            lFmark.searchRoi.Y = rc[lFmark.Azimuth].Y;
         //        }
-        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in m__G.oCam[0].mFAL.mFidMarkTop)
+        //        foreach (FAutoLearn.FAutoLearn.sFiducialMark lFmark in MILlib.mFAL.mFidMarkTop)
         //        {
         //            lFmark.searchRoi.Y = rc[lFmark.Azimuth + 8].Y;
         //        }
         //    }
 
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
 
         //    double avgXfromXtoS = (tX[0] + tX[1]) / 10;
         //    double avgYbetweenPairTop = Math.Abs((tY[0] - tY[1]) / 10);
@@ -8452,8 +8162,8 @@ namespace CSH030Ex
             }
 
             // offset, sign 초기화
-            m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
-            m__G.oCam[0].mFAL.mFZM.SetSignTXTY(false, false);
+            MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+            MILlib.mFAL.mFZM.SetSignTXTY(false, false);
 
 
             int cntData = mCalibrationFullData.Count;
@@ -8477,7 +8187,7 @@ namespace CSH030Ex
             ////  masterTx, masterTy, masterTz  는 부호반전을 고려한 희망하는 값    (min)
             ////  orgMasterTx, orgMasterTy, orgMasterTz 는 희망하는 값  (min)
             SaveTXTYZeroOffset(lx, ly, lz, ltx, lty, ltz, orgMasterX, orgMasterY, orgMasterZ, orgMasterTx, orgMasterTy, orgMasterTz, true);
-            m__G.oCam[0].mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
+            MILlib.mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
 
 
 
@@ -8493,8 +8203,8 @@ namespace CSH030Ex
             //m__G.oCam[0].GrabB(4);
             //m__G.oCam[0].GrabB(5);
 
-            //m__G.oCam[0].mFAL.LoadFMICandidate();
-            //m__G.oCam[0].mFAL.BackupFMI();
+            //MILlib.mFAL.LoadFMICandidate();
+            //MILlib.mFAL.BackupFMI();
 
             // X, Y, Z 추가 25.03.25
             //double lx = 0;
@@ -8505,8 +8215,8 @@ namespace CSH030Ex
             //double ltz = 0;
 
             //MessageBox.Show("Call SetTXTYOffset 1");
-            // m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
-            // m__G.oCam[0].mFAL.mFZM.SetSignTXTY(false, false);
+            // MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+            // MILlib.mFAL.mFZM.SetSignTXTY(false, false);
 
             //for (int i = 1; i < 6; i++)
             //{
@@ -8571,9 +8281,9 @@ namespace CSH030Ex
             ////  masterTx, masterTy, masterTz  는 부호반전을 고려한 희망하는 값    (min)  
             ////  orgMasterTx, orgMasterTy, orgMasterTz 는 희망하는 값  (min)
             //SaveTXTYZeroOffset(lx, ly, lz, ltx, lty, ltz, masterTx, masterTy, masterTz, orgMasterX, orgMasterY, orgMasterZ, orgMasterTx, orgMasterTy, orgMasterTz);
-            //m__G.oCam[0].mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
+            //MILlib.mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
 
-            //m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            //MILlib.mFAL.RecoverFromBackupFMI();
 
         }
         // offset X, Y, Z 추가 25.03.25
@@ -8581,7 +8291,7 @@ namespace CSH030Ex
         {
 
             //MessageBox.Show("Call SetTXTYOffset 2");
-            m__G.oCam[0].mFAL.mFZM.SetTXTYOffset((x - orgMasterX) * Um_To_Pixel, (y - orgMasterY) * Um_To_Pixel, (z - orgMasterZ) * Um_To_Pixel, (tx - orgMasterTx) * MIN_To_RAD, (ty - orgMasterTy) * MIN_To_RAD, (tz - orgMasterTz) * MIN_To_RAD);
+            MILlib.mFAL.mFZM.SetTXTYOffset((x - orgMasterX) * Um_To_Pixel, (y - orgMasterY) * Um_To_Pixel, (z - orgMasterZ) * Um_To_Pixel, (tx - orgMasterTx) * MIN_To_RAD, (ty - orgMasterTy) * MIN_To_RAD, (tz - orgMasterTz) * MIN_To_RAD);
 
             string filename = "";
             int Index = GetMasterZeroIndex();
@@ -8631,7 +8341,7 @@ namespace CSH030Ex
                 int count = GetMasterZeroCount();
                 if (count < 1)
                 {
-                    m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+                    MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
                     SaveTXTYZeroOffset(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, true);
                     return "X Y Z TX TY TZ offset = 0, 0, 0, 0, 0, 0";
                 }
@@ -8656,7 +8366,7 @@ namespace CSH030Ex
                 double orgMasterTy = double.Parse(eachLine[10]);    // min
                 double orgMasterTz = double.Parse(eachLine[11]);    // min
 
-                m__G.oCam[0].mFAL.mFZM.SetTXTYOffset((x - orgMasterX) * Um_To_Pixel, (y - orgMasterY) * Um_To_Pixel, (z - orgMasterZ) * Um_To_Pixel, (tx - orgMasterTx) * MIN_To_RAD, (ty - orgMasterTy) * MIN_To_RAD, (tz - orgMasterTz) * MIN_To_RAD);
+                MILlib.mFAL.mFZM.SetTXTYOffset((x - orgMasterX) * Um_To_Pixel, (y - orgMasterY) * Um_To_Pixel, (z - orgMasterZ) * Um_To_Pixel, (tx - orgMasterTx) * MIN_To_RAD, (ty - orgMasterTy) * MIN_To_RAD, (tz - orgMasterTz) * MIN_To_RAD);
 
                 tbMasterX.Text = orgMasterX.ToString("F2");
                 tbMasterY.Text = orgMasterY.ToString("F2");
@@ -8669,7 +8379,7 @@ namespace CSH030Ex
             }
             catch
             {
-                m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+                MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
 
                 return "X Y Z TX TY TZ offset = 0, 0, 0, 0, 0, 0";
             }
@@ -8942,14 +8652,14 @@ namespace CSH030Ex
                 Directory.CreateDirectory(folderName);
             string fileName = folderName + "LastGrab.bmp";
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
-            m__G.oCam[0].mFAL.BackupFMI();
+            MILlib.mFAL.LoadFMICandidate();
+            MILlib.mFAL.BackupFMI();
             SetDefaultMarkConfig(true);
             //DrawMarkPositions();
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
             m__G.oCam[0].PrepareFineCOG();
-            m__G.oCam[0].mFAL.BackupFMI();
+            MILlib.mFAL.BackupFMI();
             m__G.oCam[0].ForceTriggerTime();
 
             int findex = 0;
@@ -9008,7 +8718,7 @@ namespace CSH030Ex
                 double[] lErrorPrismTXTYTZ = new double[3];
 
                 m__G.oCam[0].PrepareFineCOG();
-                m__G.oCam[0].mFAL.mbGetHistogram = true;
+                MILlib.mFAL.mbGetHistogram = true;
 
                 m__G.oCam[0].mbGrabInitial = true;
                 NthMeasure(0);
@@ -9029,7 +8739,7 @@ namespace CSH030Ex
                 }
 
 
-                m__G.oCam[0].mFAL.mbGetHistogram = false;
+                MILlib.mFAL.mbGetHistogram = false;
 
                 sx = m__G.oCam[0].mC_pX[0] * umscale;
                 sy = m__G.oCam[0].mC_pY[0] * umscale;
@@ -9044,7 +8754,7 @@ namespace CSH030Ex
 
                 for (int i = 0; i < 5; i++)
                 {
-                    var constrast = m__G.oCam[0].mFAL.mEffectiveContrast[i];
+                    var constrast = MILlib.mFAL.mEffectiveContrast[i];
 
                     if (constrast < 50)
                     {
@@ -9064,20 +8774,20 @@ namespace CSH030Ex
 
                 if (m__G.m_bPrismCS)
                 {
-                    m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(0, 0, 0);  // init에서는 ConvertTXTYTZofCSHtoPrism를 하기전 PrismZeroTXTZ를 0으로 초기화
-                    lPrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
+                    MILlib.mFAL.mFZM.SetPrismZeroTXTZ(0, 0, 0);  // init에서는 ConvertTXTYTZofCSHtoPrism를 하기전 PrismZeroTXTZ를 0으로 초기화
+                    lPrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(tx, ty, tz, true);
                     double compPTYforT45 = 0;
                     double compPTYforPTX = 0;
-                    lPrismTXTYTZ[2] = m__G.oCam[0].mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
-                    lPrismTXTYTZ[0] = m__G.oCam[0].mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
+                    lPrismTXTYTZ[2] = MILlib.mFAL.CompensateP45TZ(lPrismTXTYTZ[2], ty, tz, ref compPTYforT45);
+                    lPrismTXTYTZ[0] = MILlib.mFAL.CompensateP45TX(lPrismTXTYTZ[0], ty, tz, ref compPTYforPTX);
                     lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
-                    m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(lPrismTXTYTZ[0], lPrismTXTYTZ[1], lPrismTXTYTZ[2]);
+                    MILlib.mFAL.mFZM.SetPrismZeroTXTZ(lPrismTXTYTZ[0], lPrismTXTYTZ[1], lPrismTXTYTZ[2]);
 
                     strtmp += "\tP45\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t";
                 }
             }
-            double FiducialSuitabilityRecord = m__G.oCam[0].mFAL.mFiducialSuitabilityRecord;
+            double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
             strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2") + "\tFidScore : " + FiducialSuitabilityRecord.ToString("F3");
                 ;
             m__G.oCam[0].SaveGrabbedImage(0, fileName);
@@ -9096,7 +8806,7 @@ namespace CSH030Ex
                 tbInfo.Text += strtmp + "\r\n";
             }
 
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
 
@@ -9112,17 +8822,17 @@ namespace CSH030Ex
         public void FindIDmark(Mat cropImg)
         {
             Rect IDmarkRegion = new Rect();
-            IDmarkRegion.X = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].X * m__G.oCam[0].mFAL.mModelScale + 38);
-            IDmarkRegion.Y = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].Y * m__G.oCam[0].mFAL.mModelScale + 3);
-            IDmarkRegion.Width = (int)(m__G.oCam[0].mDetectedMarkPos[0][0].X - m__G.oCam[0].mDetectedMarkPos[0][1].X - 9) * m__G.oCam[0].mFAL.mModelScale;
-            IDmarkRegion.Height = 36;// (int)(180 - (m__G.oCam[0].mDetectedMarkPos[0][0].Y + m__G.oCam[0].mDetectedMarkPos[0][1].Y) * m__G.oCam[0].mFAL.mModelScale / 2);
+            IDmarkRegion.X = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].X * MILlib.mFAL.mModelScale + 38);
+            IDmarkRegion.Y = (int)(m__G.oCam[0].mDetectedMarkPos[0][1].Y * MILlib.mFAL.mModelScale + 3);
+            IDmarkRegion.Width = (int)(m__G.oCam[0].mDetectedMarkPos[0][0].X - m__G.oCam[0].mDetectedMarkPos[0][1].X - 9) * MILlib.mFAL.mModelScale;
+            IDmarkRegion.Height = 36;// (int)(180 - (m__G.oCam[0].mDetectedMarkPos[0][0].Y + m__G.oCam[0].mDetectedMarkPos[0][1].Y) * MILlib.mFAL.mModelScale / 2);
             if (IDmarkRegion.X < 1 || IDmarkRegion.Y < 1 || IDmarkRegion.Width < 1 || IDmarkRegion.Height < 1)
                 mMarkID = 0;
             else
             {
                 Mat IDmarkImg = cropImg.SubMat(IDmarkRegion);
                 //Cv2.ImShow("A", IDmarkImg);
-                mMarkID = m__G.oCam[0].mFAL.FindMarkID(IDmarkImg);
+                mMarkID = MILlib.mFAL.FindMarkID(IDmarkImg);
             }
         }
 
@@ -9189,12 +8899,12 @@ namespace CSH030Ex
             }
             Thread.Sleep(10);
 
-            mMarkShift[0].X = -18.3333 * m__G.oCam[0].mFAL.mFZM.mScaleX[1] * ((m__G.oCam[0].mAzimuthPts[1][8].X + m__G.oCam[0].mAzimuthPts[1][8].X) / 2 - lCarrierRefPt.X);
-            mMarkShift[0].Y = -18.3333 * m__G.oCam[0].mFAL.mFZM.mScaleY[1] * ((m__G.oCam[0].mAzimuthPts[1][8].Y + m__G.oCam[0].mAzimuthPts[1][8].Y) / 2 - lCarrierRefPt.Y);
-            mMarkShift[1].X = -18.3333 * m__G.oCam[0].mFAL.mFZM.mScaleX[1] * ((m__G.oCam[0].mAzimuthPts[1][10].X + m__G.oCam[0].mAzimuthPts[1][10].X) / 2 - lCarrierRefPt.X + 260);
-            mMarkShift[1].Y = -18.3333 * m__G.oCam[0].mFAL.mFZM.mScaleY[1] * ((m__G.oCam[0].mAzimuthPts[1][10].Y + m__G.oCam[0].mAzimuthPts[1][10].Y) / 2 - lCarrierRefPt.Y);
-            //mMarkShift[2].X = -18.3333 * m__G.oCam[0].mFAL.mFZM.mScaleX[1] * ((m__G.oCam[0].mAzimuthPts[1][6].X + m__G.oCam[0].mAzimuthPts[1][6].X) / 2 - lCarrierRefPt.X + 130);
-            //mMarkShift[2].Y = -18.3333 * m__G.oCam[0].mFAL.mFZM.mScaleY[1] * ((m__G.oCam[0].mAzimuthPts[1][6].Y + m__G.oCam[0].mAzimuthPts[1][6].Y) / 2 - lCarrierRefPt.Y);
+            mMarkShift[0].X = -18.3333 * MILlib.mFAL.mFZM.mScaleX[1] * ((m__G.oCam[0].mAzimuthPts[1][8].X + m__G.oCam[0].mAzimuthPts[1][8].X) / 2 - lCarrierRefPt.X);
+            mMarkShift[0].Y = -18.3333 * MILlib.mFAL.mFZM.mScaleY[1] * ((m__G.oCam[0].mAzimuthPts[1][8].Y + m__G.oCam[0].mAzimuthPts[1][8].Y) / 2 - lCarrierRefPt.Y);
+            mMarkShift[1].X = -18.3333 * MILlib.mFAL.mFZM.mScaleX[1] * ((m__G.oCam[0].mAzimuthPts[1][10].X + m__G.oCam[0].mAzimuthPts[1][10].X) / 2 - lCarrierRefPt.X + 260);
+            mMarkShift[1].Y = -18.3333 * MILlib.mFAL.mFZM.mScaleY[1] * ((m__G.oCam[0].mAzimuthPts[1][10].Y + m__G.oCam[0].mAzimuthPts[1][10].Y) / 2 - lCarrierRefPt.Y);
+            //mMarkShift[2].X = -18.3333 * MILlib.mFAL.mFZM.mScaleX[1] * ((m__G.oCam[0].mAzimuthPts[1][6].X + m__G.oCam[0].mAzimuthPts[1][6].X) / 2 - lCarrierRefPt.X + 130);
+            //mMarkShift[2].Y = -18.3333 * MILlib.mFAL.mFZM.mScaleY[1] * ((m__G.oCam[0].mAzimuthPts[1][6].Y + m__G.oCam[0].mAzimuthPts[1][6].Y) / 2 - lCarrierRefPt.Y);
             string lstr = "CarrierShift(um) >\t" + mMarkShift[0].X.ToString("F1") + "\t " + mMarkShift[0].Y.ToString("F1") + "\t "
                         + mMarkShift[1].X.ToString("F1") + "\t " + mMarkShift[1].Y.ToString("F1") + "\t "
                         + mMarkShift[2].X.ToString("F1") + "\t " + mMarkShift[2].Y.ToString("F1") + "\tfrom (" + lCarrierRefPt.X.ToString("F3") + "," + lCarrierRefPt.Y.ToString("F3") + ")\r\n";
@@ -9266,7 +8976,7 @@ namespace CSH030Ex
             //    lCropImg1 = new Mat(openFileDialog1.FileNames[i], ImreadModes.Grayscale);
             //    lCropImg2 = new Mat();
             //    lCropImg1.CopyTo(lCropImg2);
-            //    lCropImg1.CopyTo(m__G.oCam[0].mFAL.mSourceImg[0]);
+            //    lCropImg1.CopyTo(MILlib.mFAL.mSourceImg[0]);
 
             //    refRoiImg1 = lCropImg1.SubMat(refRoiRegion);
             //    refRoiImg2 = lCropImg2.SubMat(refRoiRegion);
@@ -9703,7 +9413,7 @@ namespace CSH030Ex
 
         //public void JH_SK_CreateLUTfromMeasuredData(double[][] measure, string axis, string cameraID, bool IsRemote = false)
         //{
-        //    if (m__G.oCam[0].mFAL.mFZM == null)
+        //    if (MILlib.mFAL.mFZM == null)
         //    {
         //        MessageBox.Show("mFZM not loaded.");
         //        return;
@@ -10092,7 +9802,7 @@ namespace CSH030Ex
         //                szy1[i].X = stablizedData[i][18];   //  Z from 6 axis stage
         //                szy1[i].Y = stablizedData[i][7] - stablizedData[i][17] * ProbeYtoSideViewPixel; // Y1 - probe Y in pixel unit ; from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szy1, effLength, ref a1, ref b1);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(szy1, effLength, ref a1, ref b1);
         //            double[] LUT1_tmp = new double[effLength];
         //            double[] LUT1 = new double[effLength];
         //            for (int i = 0; i < effLength; i++)
@@ -10117,7 +9827,7 @@ namespace CSH030Ex
         //                szy2[i].X = stablizedData[i][18];   //  Z from 6 axis stage
         //                szy2[i].Y = stablizedData[i][9] - stablizedData[i][17] * ProbeYtoSideViewPixel; // Y2 - probe Y in pixel unit ; from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szy2, effLength, ref a2, ref b2);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(szy2, effLength, ref a2, ref b2);
         //            double[] LUT2_tmp = new double[effLength];
         //            double[] LUT2 = new double[effLength];
         //            for (int i = 0; i < effLength; i++)
@@ -10143,7 +9853,7 @@ namespace CSH030Ex
         //                szy3[i].X = stablizedData[i][18];      //  Z from 6 axis stage
         //                szy3[i].Y = stablizedData[i][11] - stablizedData[i][17] * ProbeYtoSideViewPixel; // Y3 - probe Y in pixel unit ; from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szy3, effLength, ref a3, ref b3);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(szy3, effLength, ref a3, ref b3);
         //            double[] LUT3_tmp = new double[effLength];
         //            double[] LUT3 = new double[effLength];
         //            for (int i = 0; i < effLength; i++)
@@ -10162,9 +9872,9 @@ namespace CSH030Ex
         //                sZZ[i].Y = stablizedData[i][18];        //  Z from 6 axis stage
         //                sZZ[i].X = stablizedData[i][2];         //  Z 변위의 CSHead 측정값
         //            }
-        //            //m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szz, effLength, ref a, ref b);
+        //            //MILlib.mFAL.mFZM.mcLMS1stPoly(szz, effLength, ref a, ref b);
         //            //a = a * 0.9993; // 0.9992; // 헥사포드 Cal 변경
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZZ, effLength, ref ZtoZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZZ, effLength, ref ZtoZab);
 
         //            //a = (a - 1) * 0.4 + 1; 
         //            //  YLUT 에 의한 Scale 보상이 있으므로 측정된 Scale 의 40% 만 보상해준다. 40% 는 실험적으로 확인됬으나,
@@ -10203,20 +9913,20 @@ namespace CSH030Ex
         //                sZtoTZ[i] = new FZMath.Point2D(sZZ[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoX, effLength, ref ZtoXab[0], ref ZtoXab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoY, effLength, ref ZtoYab[0], ref ZtoYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoX, effLength, ref ZtoXab[0], ref ZtoXab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoY, effLength, ref ZtoYab[0], ref ZtoYab[1]);
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoTX, effLength, ref ZtoTXab[0], ref ZtoTXab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoTY, effLength, ref ZtoTYab[0], ref ZtoTYab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoTZ, effLength, ref ZtoTZab[0], ref ZtoTZab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoTX, effLength, ref ZtoTXab[0], ref ZtoTXab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoTY, effLength, ref ZtoTYab[0], ref ZtoTYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoTZ, effLength, ref ZtoTZab[0], ref ZtoTZab[1]);
 
         //            if (!isAutoCalibrationEastView)
         //            {
         //                // ZtoX, ZtoY 수정
         //                //double aZtoX = 0;
         //                //double aZtoY = 0;
-        //                //m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoX, effLength, ref aZtoX, ref b);
-        //                //m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZtoY, effLength, ref aZtoY, ref b);
+        //                //MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoX, effLength, ref aZtoX, ref b);
+        //                //MILlib.mFAL.mFZM.mcLMS1stPoly(sZtoY, effLength, ref aZtoY, ref b);
         //                lstr = $"ZZ Scale\t{ZtoZab[0]:E5}\t{ZtoZab[1]:E5}\t{ZtoZab[2]:E5}\r\n";
         //                lstr += $"ZtoX\t{ZtoXab[0]:E5}\r\n";
         //                lstr += $"ZtoY\t{ZtoYab[0]:E5}\r\n";
@@ -10270,8 +9980,8 @@ namespace CSH030Ex
         //                sXX[i].Y = stablizedData[i][16];    //  X 변위의 Displacement Sensor 측정값   6 axis stage
         //                sXX[i].X = stablizedData[i][0];     //  X 변위의 CSHead 측정값
         //            }
-        //            //m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXX, effLength, ref a, ref b);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXX, effLength, ref XtoXab);  //  A[0]X^2 + A[1]X + A[2]
+        //            //MILlib.mFAL.mFZM.mcLMS1stPoly(sXX, effLength, ref a, ref b);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXX, effLength, ref XtoXab);  //  A[0]X^2 + A[1]X + A[2]
 
         //            lstr = "XX Scale,\t" + XtoXab[0].ToString("E5") + ",\t" + XtoXab[1].ToString("E5") + ",\t" + XtoXab[2].ToString("E5") + "\r\n";
 
@@ -10290,12 +10000,12 @@ namespace CSH030Ex
         //                sXtoTY[i] = new FZMath.Point2D(sXX[i].X, stablizedData[i][4] - stablizedData[i][20]);   //  Y - probe Y from 6 axis stage
         //                sXtoTZ[i] = new FZMath.Point2D(sXX[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXtoY, effLength, ref XtoYab[0], ref XtoYab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXtoZ, effLength, ref XtoZab);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sXtoY, effLength, ref XtoYab[0], ref XtoYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXtoZ, effLength, ref XtoZab);
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXtoTX, effLength, ref XtoTXab[0], ref XtoTXab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXtoTY, effLength, ref XtoTYab[0], ref XtoTYab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXtoTZ, effLength, ref XtoTZab[0], ref XtoTZab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sXtoTX, effLength, ref XtoTXab[0], ref XtoTXab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sXtoTY, effLength, ref XtoTYab[0], ref XtoTYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sXtoTZ, effLength, ref XtoTZab[0], ref XtoTZab[1]);
 
         //            lstr += "XtoY,\t" + XtoYab[0].ToString("E5") + "\r\n";
         //            lstr += "XtoZ,\t" + XtoZab[0].ToString("E5") + ",\t" + XtoZab[1].ToString("E5") + ",\t" + XtoZab[2].ToString("E5") + "\r\n";
@@ -10370,8 +10080,8 @@ namespace CSH030Ex
         //                sYY[i].Y = stablizedData[i][17];    //  Y 변위의 Displacement Sensor 측정값   from 6 axis stage
         //                sYY[i].X = stablizedData[i][1];
         //            }
-        //            //m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYY, effLength, ref a, ref b);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYY, effLength, ref YtoYab);
+        //            //MILlib.mFAL.mFZM.mcLMS1stPoly(sYY, effLength, ref a, ref b);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYY, effLength, ref YtoYab);
 
         //            lstr = "YY Scale,\t" + YtoYab[0].ToString("E5") + ",\t" + YtoYab[1].ToString("E5") + ",\t" + YtoYab[2].ToString("E5") + "\r\n";
         //            /////////////////////////////////////////////////////////////////////////////////
@@ -10389,12 +10099,12 @@ namespace CSH030Ex
         //                sYtoTY[i] = new FZMath.Point2D(sYY[i].X, stablizedData[i][4] - stablizedData[i][20]);   //  Y - probe Y from 6 axis stage
         //                sYtoTZ[i] = new FZMath.Point2D(sYY[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYtoX, effLength, ref YtoXab[0], ref YtoXab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYtoZ, effLength, ref YtoZab);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sYtoX, effLength, ref YtoXab[0], ref YtoXab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYtoZ, effLength, ref YtoZab);
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYtoTX, effLength, ref YtoTXab[0], ref YtoTXab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYtoTY, effLength, ref YtoTYab[0], ref YtoTYab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYtoTZ, effLength, ref YtoTZab[0], ref YtoTZab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sYtoTX, effLength, ref YtoTXab[0], ref YtoTXab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sYtoTY, effLength, ref YtoTYab[0], ref YtoTYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sYtoTZ, effLength, ref YtoTZab[0], ref YtoTZab[1]);
 
 
         //            lstr += "YtoX,\t" + YtoXab[0].ToString("E5") + "\r\n";
@@ -10480,9 +10190,9 @@ namespace CSH030Ex
         //                sTXtoTY[i] = new FZMath.Point2D(sTXTX[i].X, stablizedData[i][4] - stablizedData[i][20]);   //  Y - probe Y from 6 axis stage
         //                sTXtoTZ[i] = new FZMath.Point2D(sTXTX[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTXTX, effLength, ref TXtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sTXtoTY, effLength, ref TXtoTYab[0], ref TXtoTYab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sTXtoTZ, effLength, ref TXtoTZab[0], ref TXtoTZab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTXTX, effLength, ref TXtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sTXtoTY, effLength, ref TXtoTYab[0], ref TXtoTYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sTXtoTZ, effLength, ref TXtoTZab[0], ref TXtoTZab[1]);
 
 
         //            lstr += "TX Scale,\t" + TXtoTXab[0].ToString("E5") + ",\t" + TXtoTXab[1].ToString("E5") + ",\t" + TXtoTXab[2].ToString("E5") + "\r\n";
@@ -10527,9 +10237,9 @@ namespace CSH030Ex
         //                sTYtoTX[i] = new FZMath.Point2D(sTYTY[i].X, stablizedData[i][3] - stablizedData[i][19]);
         //                sTYtoTZ[i] = new FZMath.Point2D(sTYTY[i].X, stablizedData[i][5] - stablizedData[i][21]);
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sTYTY, effLength, ref TYtoTYab[0], ref TYtoTYab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sTYtoTX, effLength, ref TYtoTXab[0], ref TYtoTXab[1]);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sTYtoTZ, effLength, ref TYtoTZab[0], ref TYtoTZab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sTYTY, effLength, ref TYtoTYab[0], ref TYtoTYab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sTYtoTX, effLength, ref TYtoTXab[0], ref TYtoTXab[1]);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(sTYtoTZ, effLength, ref TYtoTZab[0], ref TYtoTZab[1]);
 
         //            lstr += "TY Scale,\t" + TYtoTYab[0].ToString("E5") + "\r\n";
 
@@ -10572,7 +10282,7 @@ namespace CSH030Ex
 
         //public void CreateLUTfromMeasuredData(double[][] measure, string axis, string cameraID, bool IsRemote = false)
         //{
-        //    if (m__G.oCam[0].mFAL.mFZM == null)
+        //    if (MILlib.mFAL.mFZM == null)
         //    {
         //        MessageBox.Show("mFZM not loaded.");
         //        return;
@@ -10961,7 +10671,7 @@ namespace CSH030Ex
         //                szy1[i].X = stablizedData[i][18];   //  Z from 6 axis stage
         //                szy1[i].Y = stablizedData[i][7] - stablizedData[i][17] * ProbeYtoSideViewPixel; // Y1 - probe Y in pixel unit ; from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szy1, effLength, ref a1, ref b1);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(szy1, effLength, ref a1, ref b1);
         //            double[] LUT1_tmp = new double[effLength];
         //            double[] LUT1 = new double[effLength];
         //            for (int i = 0; i < effLength; i++)
@@ -10986,7 +10696,7 @@ namespace CSH030Ex
         //                szy2[i].X = stablizedData[i][18];   //  Z from 6 axis stage
         //                szy2[i].Y = stablizedData[i][9] - stablizedData[i][17] * ProbeYtoSideViewPixel; // Y2 - probe Y in pixel unit ; from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szy2, effLength, ref a2, ref b2);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(szy2, effLength, ref a2, ref b2);
         //            double[] LUT2_tmp = new double[effLength];
         //            double[] LUT2 = new double[effLength];
         //            for (int i = 0; i < effLength; i++)
@@ -11012,7 +10722,7 @@ namespace CSH030Ex
         //                szy3[i].X = stablizedData[i][18];      //  Z from 6 axis stage
         //                szy3[i].Y = stablizedData[i][11] - stablizedData[i][17] * ProbeYtoSideViewPixel; // Y3 - probe Y in pixel unit ; from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(szy3, effLength, ref a3, ref b3);
+        //            MILlib.mFAL.mFZM.mcLMS1stPoly(szy3, effLength, ref a3, ref b3);
         //            double[] LUT3_tmp = new double[effLength];
         //            double[] LUT3 = new double[effLength];
         //            for (int i = 0; i < effLength; i++)
@@ -11030,7 +10740,7 @@ namespace CSH030Ex
         //                sZZ[i].Y = stablizedData[i][18];        //  Z from 6 axis stage
         //                sZZ[i].X = stablizedData[i][2];         //  Z 변위의 CSHead 측정값
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZZ, effLength, ref ZtoZab);    // 2차로 변경
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZZ, effLength, ref ZtoZab);    // 2차로 변경
         //            //ZtoZab[0] = ZtoZab[0] * 0.9993; // 0.9992; // 헥사포드 Cal 변경
         //            //a = (a - 1) * 0.4 + 1; 
         //            //  YLUT 에 의한 Scale 보상이 있으므로 측정된 Scale 의 40% 만 보상해준다. 40% 는 실험적으로 확인됬으나,
@@ -11068,11 +10778,11 @@ namespace CSH030Ex
         //                sZtoTZ[i] = new FZMath.Point2D(sZZ[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZtoX, effLength, ref ZtoXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZtoY, effLength, ref ZtoYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZtoTX, effLength, ref ZtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZtoTY, effLength, ref ZtoTYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sZtoTZ, effLength, ref ZtoTZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZtoX, effLength, ref ZtoXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZtoY, effLength, ref ZtoYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZtoTX, effLength, ref ZtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZtoTY, effLength, ref ZtoTYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sZtoTZ, effLength, ref ZtoTZab);
 
         //            if (!isAutoCalibrationEastView)
         //            {
@@ -11155,12 +10865,12 @@ namespace CSH030Ex
         //                sXtoTZ[i] = new FZMath.Point2D(sXX[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXX, effLength, ref XtoXab);  //  A[0]X^2 + A[1]X + A[2]
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXtoY, effLength, ref XtoYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXtoZ, effLength, ref XtoZab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXtoTX, effLength, ref XtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXtoTY, effLength, ref XtoTYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sXtoTZ, effLength, ref XtoTZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXX, effLength, ref XtoXab);  //  A[0]X^2 + A[1]X + A[2]
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXtoY, effLength, ref XtoYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXtoZ, effLength, ref XtoZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXtoTX, effLength, ref XtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXtoTY, effLength, ref XtoTYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sXtoTZ, effLength, ref XtoTZab);
 
         //            lstr = "XX Scale\t" + XtoXab[0].ToString("E5") + ",\t" + XtoXab[1].ToString("E5") + ",\t" + XtoXab[2].ToString("E5") + "\r\n";
         //            lstr += "XtoY\t" + XtoYab[0].ToString("E5") + ",\t" + XtoYab[1].ToString("E5") + ",\t" + XtoYab[2].ToString("E5") + "\r\n";
@@ -11245,13 +10955,13 @@ namespace CSH030Ex
         //                sYtoTY[i] = new FZMath.Point2D(sYY[i].X, stablizedData[i][4] - stablizedData[i][20]);   //  Y - probe Y from 6 axis stage
         //                sYtoTZ[i] = new FZMath.Point2D(sYY[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYY, effLength, ref YtoYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYtoX, effLength, ref YtoXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYtoZ, effLength, ref YtoZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYY, effLength, ref YtoYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYtoX, effLength, ref YtoXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYtoZ, effLength, ref YtoZab);
 
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYtoTX, effLength, ref YtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYtoTY, effLength, ref YtoTYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sYtoTZ, effLength, ref YtoTZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYtoTX, effLength, ref YtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYtoTY, effLength, ref YtoTYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sYtoTZ, effLength, ref YtoTZab);
 
         //            lstr = "YY Scale\t" + YtoYab[0].ToString("E5") + ",\t" + YtoYab[1].ToString("E5") + ",\t" + YtoYab[2].ToString("E5") + "\r\n";
         //            lstr += "YtoX\t" + YtoXab[0].ToString("E5") + ",\t" + YtoXab[1].ToString("E5") + ",\t" + YtoXab[2].ToString("E5") + "\r\n";
@@ -11352,9 +11062,9 @@ namespace CSH030Ex
         //                sTXtoTY[i] = new FZMath.Point2D(sTXTX[i].X, stablizedData[i][4] - stablizedData[i][20]);   //  Y - probe Y from 6 axis stage
         //                sTXtoTZ[i] = new FZMath.Point2D(sTXTX[i].X, stablizedData[i][5] - stablizedData[i][21]);   //  Y - probe Y from 6 axis stage
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTXTX, effLength, ref TXtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTXtoTY, effLength, ref TXtoTYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTXtoTZ, effLength, ref TXtoTZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTXTX, effLength, ref TXtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTXtoTY, effLength, ref TXtoTYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTXtoTZ, effLength, ref TXtoTZab);
 
         //            lstr += "TX Scale\t" + TXtoTXab[0].ToString("E5") + ",\t" + TXtoTXab[1].ToString("E5") + ",\t" + TXtoTXab[2].ToString("E5") + "\r\n";
         //            lstr += "TXtoTY\t" + TXtoTYab[0].ToString("E5") + ",\t" + TXtoTYab[1].ToString("E5") + ",\t" + TXtoTYab[2].ToString("E5") + "\r\n";
@@ -11411,9 +11121,9 @@ namespace CSH030Ex
         //                sTYtoTX[i] = new FZMath.Point2D(sTYTY[i].X, stablizedData[i][3] - stablizedData[i][19]);
         //                sTYtoTZ[i] = new FZMath.Point2D(sTYTY[i].X, stablizedData[i][5] - stablizedData[i][21]);
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTYTY, effLength, ref TYtoTYab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTYtoTX, effLength, ref TYtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTYtoTZ, effLength, ref TYtoTZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTYTY, effLength, ref TYtoTYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTYtoTX, effLength, ref TYtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTYtoTZ, effLength, ref TYtoTZab);
 
         //            lstr += "TY Scale\t" + TYtoTYab[0].ToString("E5") + ",\t" + TYtoTYab[1].ToString("E5") + ",\t" + TYtoTYab[2].ToString("E5") + "\r\n";
         //            lstr += "TYtoTX\t" + TYtoTXab[0].ToString("E5") + ",\t" + TYtoTXab[1].ToString("E5") + ",\t" + TYtoTXab[2].ToString("E5") + "\r\n";
@@ -11470,9 +11180,9 @@ namespace CSH030Ex
         //                sTZtoTX[i] = new FZMath.Point2D(sTZTZ[i].X, stablizedData[i][3] - stablizedData[i][19]);
         //                sTZtoTY[i] = new FZMath.Point2D(sTZTZ[i].X, stablizedData[i][4] - stablizedData[i][20]);
         //            }
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTZTZ, effLength, ref TZtoTZab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTZtoTX, effLength, ref TZtoTXab);
-        //            m__G.oCam[0].mFAL.mFZM.mcLMS2ndPoly(sTZtoTY, effLength, ref TZtoTYab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTZTZ, effLength, ref TZtoTZab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTZtoTX, effLength, ref TZtoTXab);
+        //            MILlib.mFAL.mFZM.mcLMS2ndPoly(sTZtoTY, effLength, ref TZtoTYab);
 
         //            lstr += "TZ Scale\t" + TZtoTZab[0].ToString("E5") + ",\t" + TZtoTZab[1].ToString("E5") + ",\t" + TZtoTZab[2].ToString("E5") + "\r\n";
         //            lstr += "TZtoTX\t" + TZtoTXab[0].ToString("E5") + ",\t" + TZtoTXab[1].ToString("E5") + ",\t" + TZtoTXab[2].ToString("E5") + "\r\n";
@@ -11927,11 +11637,11 @@ namespace CSH030Ex
                 AddVsnLog("Start AutoCalibration");
 
                 // ScaleNTheta 초기화 (EastViewScale은 유지)
-                double eastViewYPscale = m__G.oCam[0].mFAL.mFZM.mEastviewYPscale;
+                double eastViewYPscale = MILlib.mFAL.mFZM.mEastviewYPscale;
                 InitializeScaleNTheta();
-                m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
+                MILlib.mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
                 ms_EastViewYPscale = eastViewYPscale;
-                m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
+                MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                  ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                  ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
                                                  ms_ZtoXst, ms_ZtoYst, ms_ZtoTXst, ms_ZtoTYst, ms_ZtoTZst,
@@ -12156,7 +11866,7 @@ namespace CSH030Ex
             int sdi = 0;
             //  Y1, Y2, Y3 LUT 적용후 효과 확인목적으로 적용 전 상태 먼저 측정         
             //  검증 후 아래 5줄 삭제
-            //m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = true;
+            //MILlib.mFAL.mClearY1Y2Y3LUT = true;
             //MotorMoveAbs6D(mCSHorg.X, mCSHorg.Y, mCSHorg.Z, 0, 0, 0);
             //stabilizedDataList.Add(ScanAxis(Axis.Z, zOnewayStroke, 10, false, false, false, null, 0, 1, 0));
             //File.WriteAllLines(@"D:\\Y1Y2Y3LUT\\Z_0.csv", stabilizedDataList[sdi].Select(row => string.Join(",", row.Select(v => v.ToString("F6")))));
@@ -12172,20 +11882,20 @@ namespace CSH030Ex
             //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
             //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
             //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-            //m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = true;
+            //MILlib.mFAL.mClearY1Y2Y3LUT = true;
 
             //stabilizedDataList.Add(ScanAxis(Axis.Z, zOnewayStroke, 4, false, false, false, null, 0, 1, 0));
-            if (!m__G.oCam[0].mFAL.mClearY1Y2Y3LUT)
+            if (!MILlib.mFAL.mClearY1Y2Y3LUT)
             {
                 stabilizedDataList.Add(FastScanAxis(Axis.Z, zOnewayStroke, 4, false, false, false, null, 0, 1, 0));
                 File.WriteAllLines(@"D:\\Y1Y2Y3LUT\\Z_0.csv", stabilizedDataList[sdi].Select(row => string.Join(",", row.Select(v => v.ToString("F6")))));
-                m__G.oCam[0].mFAL.CreateY1Y2Y3LUT(stabilizedDataList[sdi].ToArray(), m__G.mCamID0); //  m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = false 로 바뀜.
+                MILlib.mFAL.CreateY1Y2Y3LUT(stabilizedDataList[sdi].ToArray(), m__G.mCamID0); //  MILlib.mFAL.mClearY1Y2Y3LUT = false 로 바뀜.
             }
             else
             {
                 stabilizedDataList.Add(ScanAxis(Axis.Y, zOnewayStroke, 350, true));
             }
-            //m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = false;
+            //MILlib.mFAL.mClearY1Y2Y3LUT = false;
             //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
             //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
             //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -12205,7 +11915,7 @@ namespace CSH030Ex
 
             //for (int i = 0; i < stabilizedDataList[sdi].Count; i++)
             //{
-            //    m__G.oCam[0].mFAL.ApplyY1Y2Y3LUT(ref afterLUT[i][7], ref afterLUT[i][9], ref afterLUT[i][11]);
+            //    MILlib.mFAL.ApplyY1Y2Y3LUT(ref afterLUT[i][7], ref afterLUT[i][9], ref afterLUT[i][11]);
             //    ptsSide[0] = new Point2D(afterLUT[i][6], afterLUT[i][7]);
             //    ptsSide[0] = new Point2D(afterLUT[i][6], afterLUT[i][7]);
 
@@ -12220,7 +11930,7 @@ namespace CSH030Ex
 
             //    ptsTop[1] = new Point2D(afterLUT[i][14], afterLUT[i][15]);
             //    ptsTop[1] = new Point2D(afterLUT[i][14], afterLUT[i][15]);
-            //    m__G.oCam[0].mFAL.mFZM.Extract6DMotion(i, ptsTop, ptsSide, ref lTranslation, ref lC_pTZ, ref lC_pZ, ref lC_pTX, ref lC_pTY);
+            //    MILlib.mFAL.mFZM.Extract6DMotion(i, ptsTop, ptsSide, ref lTranslation, ref lC_pTZ, ref lC_pZ, ref lC_pTX, ref lC_pTY);
             //    afterLUT[i][0] = lTranslation.X * umscale;
             //    afterLUT[i][1] = lTranslation.Y * umscale;
             //    afterLUT[i][2] = lC_pZ * umscale;
@@ -13139,12 +12849,12 @@ namespace CSH030Ex
 
                         if (IsRecal)
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sXX, effLength, ref XtoXab[1], ref XtoXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sXtoY, effLength, ref XtoYab[1], ref XtoYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sXtoZ, effLength, ref XtoZab[1], ref XtoZab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sXtoTX, effLength, ref XtoTXab[1], ref XtoTXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sXtoTY, effLength, ref XtoTYab[1], ref XtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sXtoTZ, effLength, ref XtoTZab[1], ref XtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sXX, effLength, ref XtoXab[1], ref XtoXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sXtoY, effLength, ref XtoYab[1], ref XtoYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sXtoZ, effLength, ref XtoZab[1], ref XtoZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sXtoTX, effLength, ref XtoTXab[1], ref XtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sXtoTY, effLength, ref XtoTYab[1], ref XtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sXtoTZ, effLength, ref XtoTZab[1], ref XtoTZab[2]);
 
                             if (double.IsNaN(XtoXab[1]) || double.IsNaN(XtoYab[1]) || double.IsNaN(XtoZab[1]) || double.IsNaN(XtoTXab[1]) || double.IsNaN(XtoTYab[1]) || double.IsNaN(XtoTZab[1]))
                                 return false;
@@ -13160,32 +12870,32 @@ namespace CSH030Ex
                             {
                                 if (i == 1)
                                 {
-                                    XtoXab[i] = m__G.oCam[0].mFAL.mFZM.mScaleX[i] * XtoXab[i];
-                                    XtoYab[i] = m__G.oCam[0].mFAL.mFZM.mXtoYst[i] + XtoYab[i];
-                                    XtoZab[i] = m__G.oCam[0].mFAL.mFZM.mXtoZst[i] + XtoZab[i];
-                                    XtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mXtoTXst[i] + XtoTXab[i];
-                                    XtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mXtoTYst[i] + XtoTYab[i];
-                                    XtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mXtoTZst[i] + XtoTZab[i];
+                                    XtoXab[i] = MILlib.mFAL.mFZM.mScaleX[i] * XtoXab[i];
+                                    XtoYab[i] = MILlib.mFAL.mFZM.mXtoYst[i] + XtoYab[i];
+                                    XtoZab[i] = MILlib.mFAL.mFZM.mXtoZst[i] + XtoZab[i];
+                                    XtoTXab[i] = MILlib.mFAL.mFZM.mXtoTXst[i] + XtoTXab[i];
+                                    XtoTYab[i] = MILlib.mFAL.mFZM.mXtoTYst[i] + XtoTYab[i];
+                                    XtoTZab[i] = MILlib.mFAL.mFZM.mXtoTZst[i] + XtoTZab[i];
                                 }
                                 else
                                 {
-                                    XtoXab[i] = m__G.oCam[0].mFAL.mFZM.mScaleX[i];
-                                    XtoYab[i] = m__G.oCam[0].mFAL.mFZM.mXtoYst[i];
-                                    XtoZab[i] = m__G.oCam[0].mFAL.mFZM.mXtoZst[i];
-                                    XtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mXtoTXst[i];
-                                    XtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mXtoTYst[i];
-                                    XtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mXtoTZst[i];
+                                    XtoXab[i] = MILlib.mFAL.mFZM.mScaleX[i];
+                                    XtoYab[i] = MILlib.mFAL.mFZM.mXtoYst[i];
+                                    XtoZab[i] = MILlib.mFAL.mFZM.mXtoZst[i];
+                                    XtoTXab[i] = MILlib.mFAL.mFZM.mXtoTXst[i];
+                                    XtoTYab[i] = MILlib.mFAL.mFZM.mXtoTYst[i];
+                                    XtoTZab[i] = MILlib.mFAL.mFZM.mXtoTZst[i];
                                 }
                             }
                         }
                         else
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sXX, effLength, ref XtoXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sXtoY, effLength, ref XtoYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sXtoZ, effLength, ref XtoZab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sXtoTX, effLength, ref XtoTXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sXtoTY, effLength, ref XtoTYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sXtoTZ, effLength, ref XtoTZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sXX, effLength, ref XtoXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sXtoY, effLength, ref XtoYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sXtoZ, effLength, ref XtoZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sXtoTX, effLength, ref XtoTXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sXtoTY, effLength, ref XtoTYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sXtoTZ, effLength, ref XtoTZab);
 
                             if (double.IsNaN(XtoXab[1]) || double.IsNaN(XtoYab[1]) || double.IsNaN(XtoZab[1]) || double.IsNaN(XtoTXab[1]) || double.IsNaN(XtoTYab[1]) || double.IsNaN(XtoTZab[1]))
                                 return false;
@@ -13226,7 +12936,7 @@ namespace CSH030Ex
 
                                     double YavgfromXY = sY.Average();
                                     double[] XtoXabfromeXY = new double[3];
-                                    m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXX, effLength, ref XtoXabfromeXY[1], ref XtoXabfromeXY[0]);
+                                    MILlib.mFAL.mFZM.mcLMS1stPoly(sXX, effLength, ref XtoXabfromeXY[1], ref XtoXabfromeXY[0]);
 
                                     XYtoXab[i] = (XtoXabfromeXY[1] - XtoXab[1]) / (YavgfromXY - Yavg);
                                 }
@@ -13255,7 +12965,7 @@ namespace CSH030Ex
 
                                     double ZavgfromXZ = sZ.Average();
                                     double[] XtoXabfromeXZ = new double[3];
-                                    m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sXX, effLength, ref XtoXabfromeXZ[1], ref XtoXabfromeXZ[0]);
+                                    MILlib.mFAL.mFZM.mcLMS1stPoly(sXX, effLength, ref XtoXabfromeXZ[1], ref XtoXabfromeXZ[0]);
 
                                     XZtoXab[i] = (XtoXabfromeXZ[1] - XtoXab[1]) / (ZavgfromXZ - Zavg);
                                 }
@@ -13368,12 +13078,12 @@ namespace CSH030Ex
 
                         if (IsRecal)
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sYY, effLength, ref YtoYab[1], ref YtoYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sYtoX, effLength, ref YtoXab[1], ref YtoXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sYtoZ, effLength, ref YtoZab[1], ref YtoZab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sYtoTX, effLength, ref YtoTXab[1], ref YtoTXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sYtoTY, effLength, ref YtoTYab[1], ref YtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sYtoTZ, effLength, ref YtoTZab[1], ref YtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sYY, effLength, ref YtoYab[1], ref YtoYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sYtoX, effLength, ref YtoXab[1], ref YtoXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sYtoZ, effLength, ref YtoZab[1], ref YtoZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sYtoTX, effLength, ref YtoTXab[1], ref YtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sYtoTY, effLength, ref YtoTYab[1], ref YtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sYtoTZ, effLength, ref YtoTZab[1], ref YtoTZab[2]);
 
                             if (double.IsNaN(YtoYab[1]) || double.IsNaN(YtoXab[1]) || double.IsNaN(YtoZab[1]) || double.IsNaN(YtoTXab[1]) || double.IsNaN(YtoTYab[1]) || double.IsNaN(YtoTZab[1]))
                                 return false;
@@ -13389,32 +13099,32 @@ namespace CSH030Ex
                             {
                                 if (i == 1)
                                 {
-                                    YtoYab[i] = m__G.oCam[0].mFAL.mFZM.mScaleY[i] * YtoYab[i];
-                                    YtoXab[i] = m__G.oCam[0].mFAL.mFZM.mYtoXst[i] + YtoXab[i];
-                                    YtoZab[i] = m__G.oCam[0].mFAL.mFZM.mYtoZst[i] + YtoZab[i];
-                                    YtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mYtoTXst[i] + YtoTXab[i];
-                                    YtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mYtoTYst[i] + YtoTYab[i];
-                                    YtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mYtoTZst[i] + YtoTZab[i];
+                                    YtoYab[i] = MILlib.mFAL.mFZM.mScaleY[i] * YtoYab[i];
+                                    YtoXab[i] = MILlib.mFAL.mFZM.mYtoXst[i] + YtoXab[i];
+                                    YtoZab[i] = MILlib.mFAL.mFZM.mYtoZst[i] + YtoZab[i];
+                                    YtoTXab[i] = MILlib.mFAL.mFZM.mYtoTXst[i] + YtoTXab[i];
+                                    YtoTYab[i] = MILlib.mFAL.mFZM.mYtoTYst[i] + YtoTYab[i];
+                                    YtoTZab[i] = MILlib.mFAL.mFZM.mYtoTZst[i] + YtoTZab[i];
                                 }
                                 else
                                 {
-                                    YtoYab[i] = m__G.oCam[0].mFAL.mFZM.mScaleY[i];
-                                    YtoXab[i] = m__G.oCam[0].mFAL.mFZM.mYtoXst[i];
-                                    YtoZab[i] = m__G.oCam[0].mFAL.mFZM.mYtoZst[i];
-                                    YtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mYtoTXst[i];
-                                    YtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mYtoTYst[i];
-                                    YtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mYtoTZst[i];
+                                    YtoYab[i] = MILlib.mFAL.mFZM.mScaleY[i];
+                                    YtoXab[i] = MILlib.mFAL.mFZM.mYtoXst[i];
+                                    YtoZab[i] = MILlib.mFAL.mFZM.mYtoZst[i];
+                                    YtoTXab[i] = MILlib.mFAL.mFZM.mYtoTXst[i];
+                                    YtoTYab[i] = MILlib.mFAL.mFZM.mYtoTYst[i];
+                                    YtoTZab[i] = MILlib.mFAL.mFZM.mYtoTZst[i];
                                 }
                             }
                         }
                         else
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sYY, effLength, ref YtoYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sYtoX, effLength, ref YtoXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sYtoZ, effLength, ref YtoZab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sYtoTX, effLength, ref YtoTXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sYtoTY, effLength, ref YtoTYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sYtoTZ, effLength, ref YtoTZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sYY, effLength, ref YtoYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sYtoX, effLength, ref YtoXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sYtoZ, effLength, ref YtoZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sYtoTX, effLength, ref YtoTXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sYtoTY, effLength, ref YtoTYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sYtoTZ, effLength, ref YtoTZab);
 
                             if (double.IsNaN(YtoYab[1]) || double.IsNaN(YtoXab[1]) || double.IsNaN(YtoZab[1]) || double.IsNaN(YtoTXab[1]) || double.IsNaN(YtoTYab[1]) || double.IsNaN(YtoTZab[1]))
                                 return false;
@@ -13456,7 +13166,7 @@ namespace CSH030Ex
 
                                     double XavgfromYX = sX.Average();
                                     double[] YtoYabfromeYX = new double[3];
-                                    m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYY, effLength, ref YtoYabfromeYX[1], ref YtoYabfromeYX[0]);
+                                    MILlib.mFAL.mFZM.mcLMS1stPoly(sYY, effLength, ref YtoYabfromeYX[1], ref YtoYabfromeYX[0]);
 
                                     YXtoYab[i] = (YtoYabfromeYX[1] - YtoYab[1]) / (XavgfromYX - Xavg);
                                 }
@@ -13485,7 +13195,7 @@ namespace CSH030Ex
 
                                     double ZavgfromYZ = sZ.Average();
                                     double[] YtoYabfromeYZ = new double[3];
-                                    m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sYY, effLength, ref YtoYabfromeYZ[1], ref YtoYabfromeYZ[0]);
+                                    MILlib.mFAL.mFZM.mcLMS1stPoly(sYY, effLength, ref YtoYabfromeYZ[1], ref YtoYabfromeYZ[0]);
 
                                     YZtoYab[i] = (YtoYabfromeYZ[1] - YtoYab[1]) / (ZavgfromYZ - Zavg);
                                 }
@@ -13609,12 +13319,12 @@ namespace CSH030Ex
 
                         if (IsRecal)
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZZ, effLength, ref ZtoZab[1], ref ZtoZab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZtoX, effLength, ref ZtoXab[1], ref ZtoXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZtoY, effLength, ref ZtoYab[1], ref ZtoYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZtoTX, effLength, ref ZtoTXab[1], ref ZtoTXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZtoTY, effLength, ref ZtoTYab[1], ref ZtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZtoTZ, effLength, ref ZtoTZab[1], ref ZtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sZZ, effLength, ref ZtoZab[1], ref ZtoZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sZtoX, effLength, ref ZtoXab[1], ref ZtoXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sZtoY, effLength, ref ZtoYab[1], ref ZtoYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sZtoTX, effLength, ref ZtoTXab[1], ref ZtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sZtoTY, effLength, ref ZtoTYab[1], ref ZtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sZtoTZ, effLength, ref ZtoTZab[1], ref ZtoTZab[2]);
 
                             if (double.IsNaN(ZtoZab[1]) || double.IsNaN(ZtoXab[1]) || double.IsNaN(ZtoYab[1]) || double.IsNaN(ZtoTXab[1]) || double.IsNaN(ZtoTYab[1]) || double.IsNaN(ZtoTZab[1]))
                                 return false;
@@ -13630,33 +13340,33 @@ namespace CSH030Ex
                             {
                                 if (i == 1)
                                 {
-                                    ZtoZab[i] = m__G.oCam[0].mFAL.mFZM.mScaleZ[i] * ZtoZab[i];
-                                    ZtoXab[i] = m__G.oCam[0].mFAL.mFZM.mZtoXst[i] + ZtoXab[i];
-                                    ZtoYab[i] = m__G.oCam[0].mFAL.mFZM.mZtoYst[i] + ZtoYab[i];
-                                    ZtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mZtoTXst[i] + ZtoTXab[i];
-                                    ZtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mZtoTYst[i] + ZtoTYab[i];
-                                    ZtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mZtoTZst[i] + ZtoTZab[i];
+                                    ZtoZab[i] = MILlib.mFAL.mFZM.mScaleZ[i] * ZtoZab[i];
+                                    ZtoXab[i] = MILlib.mFAL.mFZM.mZtoXst[i] + ZtoXab[i];
+                                    ZtoYab[i] = MILlib.mFAL.mFZM.mZtoYst[i] + ZtoYab[i];
+                                    ZtoTXab[i] = MILlib.mFAL.mFZM.mZtoTXst[i] + ZtoTXab[i];
+                                    ZtoTYab[i] = MILlib.mFAL.mFZM.mZtoTYst[i] + ZtoTYab[i];
+                                    ZtoTZab[i] = MILlib.mFAL.mFZM.mZtoTZst[i] + ZtoTZab[i];
                                 }
                                 else
                                 {
-                                    ZtoZab[i] = m__G.oCam[0].mFAL.mFZM.mScaleZ[i];
-                                    ZtoXab[i] = m__G.oCam[0].mFAL.mFZM.mZtoXst[i];
-                                    ZtoYab[i] = m__G.oCam[0].mFAL.mFZM.mZtoYst[i];
-                                    ZtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mZtoTXst[i];
-                                    ZtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mZtoTYst[i];
-                                    ZtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mZtoTZst[i];
+                                    ZtoZab[i] = MILlib.mFAL.mFZM.mScaleZ[i];
+                                    ZtoXab[i] = MILlib.mFAL.mFZM.mZtoXst[i];
+                                    ZtoYab[i] = MILlib.mFAL.mFZM.mZtoYst[i];
+                                    ZtoTXab[i] = MILlib.mFAL.mFZM.mZtoTXst[i];
+                                    ZtoTYab[i] = MILlib.mFAL.mFZM.mZtoTYst[i];
+                                    ZtoTZab[i] = MILlib.mFAL.mFZM.mZtoTZst[i];
                                 }
                             }
                         }
                         else
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sZZ, effLength, ref ZtoZab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sZtoX, effLength, ref ZtoXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sZtoY, effLength, ref ZtoYab);
-                            //m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sZtoTX, effLength, ref ZtoTXab[1], ref ZtoTXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sZtoTX, sZtoTX_end, ref ZtoTXab, sZtoTX_begin);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sZtoTY, effLength, ref ZtoTYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sZtoTZ, effLength, ref ZtoTZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sZZ, effLength, ref ZtoZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sZtoX, effLength, ref ZtoXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sZtoY, effLength, ref ZtoYab);
+                            //MILlib.mFAL.mFZM.mcLP1stPoly(sZtoTX, effLength, ref ZtoTXab[1], ref ZtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sZtoTX, sZtoTX_end, ref ZtoTXab, sZtoTX_begin);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sZtoTY, effLength, ref ZtoTYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sZtoTZ, effLength, ref ZtoTZab);
 
                             lstr = "ZZ Scale\t" + ZtoZab[0].ToString("E5") + ",\r\n" + ZtoZab[1].ToString("E5") + ",\t" + ZtoZab[2].ToString("E5") + "\r\n";
                             lstr += "ZtoX\t" + ZtoXab[0].ToString("E5") + ",\t" + ZtoXab[1].ToString("E5") + ",\t" + ZtoXab[2].ToString("E5") + "\r\n";
@@ -13697,7 +13407,7 @@ namespace CSH030Ex
 
                                     double XavgfromZX = sX.Average();
                                     double[] ZtoZabfromeZX = new double[3];
-                                    m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZZ, effLength, ref ZtoZabfromeZX[1], ref ZtoZabfromeZX[0]);
+                                    MILlib.mFAL.mFZM.mcLMS1stPoly(sZZ, effLength, ref ZtoZabfromeZX[1], ref ZtoZabfromeZX[0]);
 
                                     ZXtoZab[i] = (ZtoZabfromeZX[1] - ZtoZab[1]) / (XavgfromZX - Xavg);
                                 }
@@ -13726,7 +13436,7 @@ namespace CSH030Ex
 
                                     double ZavgfromZY = sY.Average();
                                     double[] ZtoZabfromeZY = new double[3];
-                                    m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(sZZ, effLength, ref ZtoZabfromeZY[1], ref ZtoZabfromeZY[0]);
+                                    MILlib.mFAL.mFZM.mcLMS1stPoly(sZZ, effLength, ref ZtoZabfromeZY[1], ref ZtoZabfromeZY[0]);
 
                                     ZYtoZab[i] = (ZtoZabfromeZY[1] - ZtoZab[1]) / (ZavgfromZY - Yavg);
                                 }
@@ -13841,20 +13551,20 @@ namespace CSH030Ex
                         if (IsRecal)
                         {
                             //  자기자신에 대한 Calibration 은 CosSin 보상으로 변경한다.
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXTX, effLength, ref TXtoTXab[1], ref TXtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXTX, effLength, ref TXtoTXab[1], ref TXtoTXab[2]);
                             double cCoef = 0;
                             double sCoef = 0;
                             //FastCosSin(sTXTX, effLength, ref TXtoTXab[1], ref TXtoTXab[2], ref cCoef, ref sCoef);
-                            //TXsinCoef = m__G.oCam[0].mFAL.mFZM.mTXsinCoef + sCoef;
-                            //TXcosCoef = m__G.oCam[0].mFAL.mFZM.mTXcosCoef + cCoef;
+                            //TXsinCoef = MILlib.mFAL.mFZM.mTXsinCoef + sCoef;
+                            //TXcosCoef = MILlib.mFAL.mFZM.mTXcosCoef + cCoef;
 
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoTY, effLength, ref TXtoTYab[1], ref TXtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoTZ, effLength, ref TXtoTZab[1], ref TXtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoTY, effLength, ref TXtoTYab[1], ref TXtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoTZ, effLength, ref TXtoTZab[1], ref TXtoTZab[2]);
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoX, effLength, ref TXtoXab[1], ref TXtoXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoY, effLength, ref TXtoYab[1], ref TXtoYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoZ, effLength, ref TXtoZab[1], ref TXtoZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoX, effLength, ref TXtoXab[1], ref TXtoXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoY, effLength, ref TXtoYab[1], ref TXtoYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoZ, effLength, ref TXtoZab[1], ref TXtoZab[2]);
 
                             lstr = "TX Scale\t" + TXtoTXab[1].ToString("E5") + "\r\n";
                             lstr = "TX cCoef\t" + cCoef.ToString("E5") + "\r\n";
@@ -13869,36 +13579,36 @@ namespace CSH030Ex
                             {
                                 if (i == 1)
                                 {
-                                    TXtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mScaleTX[i] * TXtoTXab[i];
-                                    TXtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoTYst[i] + TXtoTYab[i];
-                                    TXtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoTZst[i] + TXtoTZab[i];
+                                    TXtoTXab[i] = MILlib.mFAL.mFZM.mScaleTX[i] * TXtoTXab[i];
+                                    TXtoTYab[i] = MILlib.mFAL.mFZM.mTXtoTYst[i] + TXtoTYab[i];
+                                    TXtoTZab[i] = MILlib.mFAL.mFZM.mTXtoTZst[i] + TXtoTZab[i];
 
-                                    TXtoXab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoXst[i] + TXtoXab[i];
-                                    TXtoYab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoYst[i] + TXtoYab[i];
-                                    TXtoZab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoZst[i] + TXtoZab[i];
+                                    TXtoXab[i] = MILlib.mFAL.mFZM.mTXtoXst[i] + TXtoXab[i];
+                                    TXtoYab[i] = MILlib.mFAL.mFZM.mTXtoYst[i] + TXtoYab[i];
+                                    TXtoZab[i] = MILlib.mFAL.mFZM.mTXtoZst[i] + TXtoZab[i];
                                 }
                                 else
                                 {
-                                    TXtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mScaleTX[i];
-                                    TXtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoTYst[i];
-                                    TXtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoTZst[i];
+                                    TXtoTXab[i] = MILlib.mFAL.mFZM.mScaleTX[i];
+                                    TXtoTYab[i] = MILlib.mFAL.mFZM.mTXtoTYst[i];
+                                    TXtoTZab[i] = MILlib.mFAL.mFZM.mTXtoTZst[i];
 
-                                    TXtoXab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoXst[i];
-                                    TXtoYab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoYst[i];
-                                    TXtoZab[i] = m__G.oCam[0].mFAL.mFZM.mTXtoZst[i];
+                                    TXtoXab[i] = MILlib.mFAL.mFZM.mTXtoXst[i];
+                                    TXtoYab[i] = MILlib.mFAL.mFZM.mTXtoYst[i];
+                                    TXtoZab[i] = MILlib.mFAL.mFZM.mTXtoZst[i];
                                 }
                             }
 
                         }
                         else
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTXTX, effLength, ref TXtoTXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoTY, effLength, ref TXtoTYab[1], ref TXtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTXtoTZ, effLength, ref TXtoTZab[1], ref TXtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTXTX, effLength, ref TXtoTXab);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoTY, effLength, ref TXtoTYab[1], ref TXtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTXtoTZ, effLength, ref TXtoTZab[1], ref TXtoTZab[2]);
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTXtoX, effLength, ref TXtoXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTXtoY, effLength, ref TXtoYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTXtoZ, effLength, ref TXtoZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTXtoX, effLength, ref TXtoXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTXtoY, effLength, ref TXtoYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTXtoZ, effLength, ref TXtoZab);
 
                             if (double.IsNaN(TXtoTXab[1]) || double.IsNaN(TXtoTYab[1]) || double.IsNaN(TXtoTZab[1]) || double.IsNaN(TXtoXab[1]) || double.IsNaN(TXtoYab[1]) || double.IsNaN(TXtoZab[1]))
                                 return false;
@@ -14006,19 +13716,19 @@ namespace CSH030Ex
                         if (IsRecal)
                         {
                             //
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYTY, effLength, ref TYtoTYab[1], ref TYtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYTY, effLength, ref TYtoTYab[1], ref TYtoTYab[2]);
                             double cCoef = 0;
                             double sCoef = 0;
                             //FastCosSin(sTYTY, effLength, ref TYtoTYab[1], ref TYtoTYab[2], ref cCoef, ref sCoef);
-                            //TYsinCoef = m__G.oCam[0].mFAL.mFZM.mTYsinCoef + sCoef;
-                            //TYcosCoef = m__G.oCam[0].mFAL.mFZM.mTYcosCoef + cCoef;
+                            //TYsinCoef = MILlib.mFAL.mFZM.mTYsinCoef + sCoef;
+                            //TYcosCoef = MILlib.mFAL.mFZM.mTYcosCoef + cCoef;
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYtoTX, effLength, ref TYtoTXab[1], ref TYtoTXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYtoTZ, effLength, ref TYtoTZab[1], ref TYtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYtoTX, effLength, ref TYtoTXab[1], ref TYtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYtoTZ, effLength, ref TYtoTZab[1], ref TYtoTZab[2]);
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYtoX, effLength, ref TYtoXab[1], ref TYtoXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYtoY, effLength, ref TYtoYab[1], ref TYtoYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYtoZ, effLength, ref TYtoZab[1], ref TYtoZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYtoX, effLength, ref TYtoXab[1], ref TYtoXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYtoY, effLength, ref TYtoYab[1], ref TYtoYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYtoZ, effLength, ref TYtoZab[1], ref TYtoZab[2]);
 
                             if (double.IsNaN(TYtoTYab[1]) || double.IsNaN(TYtoTXab[1]) || double.IsNaN(TYtoTZab[1]) || double.IsNaN(TYtoXab[1]) || double.IsNaN(TYtoYab[1]) || double.IsNaN(TYtoZab[1]))
                                 return false;
@@ -14033,35 +13743,35 @@ namespace CSH030Ex
                             {
                                 if (i == 1)
                                 {
-                                    TYtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mScaleTY[i] * TYtoTYab[i];
-                                    TYtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoTXst[i] + TYtoTXab[i];
-                                    TYtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoTZst[i] + TYtoTZab[i];
+                                    TYtoTYab[i] = MILlib.mFAL.mFZM.mScaleTY[i] * TYtoTYab[i];
+                                    TYtoTXab[i] = MILlib.mFAL.mFZM.mTYtoTXst[i] + TYtoTXab[i];
+                                    TYtoTZab[i] = MILlib.mFAL.mFZM.mTYtoTZst[i] + TYtoTZab[i];
 
-                                    TYtoXab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoXst[i] + TYtoXab[i];
-                                    TYtoYab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoYst[i] + TYtoYab[i];
-                                    TYtoZab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoZst[i] + TYtoZab[i];
+                                    TYtoXab[i] = MILlib.mFAL.mFZM.mTYtoXst[i] + TYtoXab[i];
+                                    TYtoYab[i] = MILlib.mFAL.mFZM.mTYtoYst[i] + TYtoYab[i];
+                                    TYtoZab[i] = MILlib.mFAL.mFZM.mTYtoZst[i] + TYtoZab[i];
                                 }
                                 else
                                 {
-                                    TYtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mScaleTY[i];
-                                    TYtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoTXst[i];
-                                    TYtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoTZst[i];
+                                    TYtoTYab[i] = MILlib.mFAL.mFZM.mScaleTY[i];
+                                    TYtoTXab[i] = MILlib.mFAL.mFZM.mTYtoTXst[i];
+                                    TYtoTZab[i] = MILlib.mFAL.mFZM.mTYtoTZst[i];
 
-                                    TYtoXab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoXst[i];
-                                    TYtoYab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoYst[i];
-                                    TYtoZab[i] = m__G.oCam[0].mFAL.mFZM.mTYtoZst[i];
+                                    TYtoXab[i] = MILlib.mFAL.mFZM.mTYtoXst[i];
+                                    TYtoYab[i] = MILlib.mFAL.mFZM.mTYtoYst[i];
+                                    TYtoZab[i] = MILlib.mFAL.mFZM.mTYtoZst[i];
                                 }
                             }
                         }
                         else
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTYTY, effLength, ref TYtoTYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTYtoTX, effLength, ref TYtoTXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTYtoTZ, effLength, ref TYtoTZab[1], ref TYtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTYTY, effLength, ref TYtoTYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTYtoTX, effLength, ref TYtoTXab);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTYtoTZ, effLength, ref TYtoTZab[1], ref TYtoTZab[2]);
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTYtoX, effLength, ref TYtoXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTYtoY, effLength, ref TYtoYab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTYtoZ, effLength, ref TYtoZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTYtoX, effLength, ref TYtoXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTYtoY, effLength, ref TYtoYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTYtoZ, effLength, ref TYtoZab);
 
                             if (double.IsNaN(TYtoTYab[1]) || double.IsNaN(TYtoTXab[1]) || double.IsNaN(TYtoTZab[1]) || double.IsNaN(TYtoXab[1]) || double.IsNaN(TYtoYab[1]) || double.IsNaN(TYtoZab[1]))
                                 return false;
@@ -14169,19 +13879,19 @@ namespace CSH030Ex
                         if (IsRecal)
                         {
                             //
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZTZ, effLength, ref TZtoTZab[1], ref TZtoTZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZTZ, effLength, ref TZtoTZab[1], ref TZtoTZab[2]);
                             double cCoef = 0;
                             double sCoef = 0;
                             //FastCosSin(sTZTZ, effLength, ref TZtoTZab[1], ref TZtoTZab[2], ref cCoef, ref sCoef);
-                            //TZsinCoef = m__G.oCam[0].mFAL.mFZM.mTZsinCoef + sCoef;
-                            //TZcosCoef = m__G.oCam[0].mFAL.mFZM.mTZcosCoef + cCoef;
+                            //TZsinCoef = MILlib.mFAL.mFZM.mTZsinCoef + sCoef;
+                            //TZcosCoef = MILlib.mFAL.mFZM.mTZcosCoef + cCoef;
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZtoTX, effLength, ref TZtoTXab[1], ref TZtoTXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZtoTY, effLength, ref TZtoTYab[1], ref TZtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZtoZ, effLength, ref TZtoZab[1], ref TZtoZab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZtoTX, effLength, ref TZtoTXab[1], ref TZtoTXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZtoTY, effLength, ref TZtoTYab[1], ref TZtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZtoZ, effLength, ref TZtoZab[1], ref TZtoZab[2]);
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZtoX, effLength, ref TZtoXab[1], ref TZtoXab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZtoY, effLength, ref TZtoYab[1], ref TZtoYab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZtoX, effLength, ref TZtoXab[1], ref TZtoXab[2]);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZtoY, effLength, ref TZtoYab[1], ref TZtoYab[2]);
 
                             if (double.IsNaN(TZtoTZab[1]) || double.IsNaN(TZtoTXab[1]) || double.IsNaN(TZtoTYab[1]) || double.IsNaN(TZtoZab[1]) || double.IsNaN(TZtoXab[1]) || double.IsNaN(TZtoYab[1]))
                                 return false;
@@ -14197,36 +13907,36 @@ namespace CSH030Ex
                             {
                                 if (i == 1)
                                 {
-                                    TZtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mScaleTZ[i] * TZtoTZab[i];
-                                    TZtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoTXst[i] + TZtoTXab[i];
-                                    TZtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoTYst[i] + TZtoTYab[i];
-                                    TZtoZab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoZst[i] + TZtoZab[i];
+                                    TZtoTZab[i] = MILlib.mFAL.mFZM.mScaleTZ[i] * TZtoTZab[i];
+                                    TZtoTXab[i] = MILlib.mFAL.mFZM.mTZtoTXst[i] + TZtoTXab[i];
+                                    TZtoTYab[i] = MILlib.mFAL.mFZM.mTZtoTYst[i] + TZtoTYab[i];
+                                    TZtoZab[i] = MILlib.mFAL.mFZM.mTZtoZst[i] + TZtoZab[i];
 
-                                    TZtoXab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoXst[i] + TZtoXab[i];
-                                    TZtoYab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoYst[i] + TZtoYab[i];
+                                    TZtoXab[i] = MILlib.mFAL.mFZM.mTZtoXst[i] + TZtoXab[i];
+                                    TZtoYab[i] = MILlib.mFAL.mFZM.mTZtoYst[i] + TZtoYab[i];
                                 }
                                 else
                                 {
-                                    TZtoTZab[i] = m__G.oCam[0].mFAL.mFZM.mScaleTZ[i];
-                                    TZtoTXab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoTXst[i];
-                                    TZtoTYab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoTYst[i];
-                                    TZtoZab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoZst[i];
+                                    TZtoTZab[i] = MILlib.mFAL.mFZM.mScaleTZ[i];
+                                    TZtoTXab[i] = MILlib.mFAL.mFZM.mTZtoTXst[i];
+                                    TZtoTYab[i] = MILlib.mFAL.mFZM.mTZtoTYst[i];
+                                    TZtoZab[i] = MILlib.mFAL.mFZM.mTZtoZst[i];
 
-                                    TZtoXab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoXst[i];
-                                    TZtoYab[i] = m__G.oCam[0].mFAL.mFZM.mTZtoYst[i];
+                                    TZtoXab[i] = MILlib.mFAL.mFZM.mTZtoXst[i];
+                                    TZtoYab[i] = MILlib.mFAL.mFZM.mTZtoYst[i];
                                 }
                             }
 
                         }
                         else
                         {
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTZTZ, effLength, ref TZtoTZab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTZtoTX, effLength, ref TZtoTXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP1stPoly(sTZtoTY, effLength, ref TZtoTYab[1], ref TZtoTYab[2]);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTZtoZ, effLength, ref TZtoZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTZTZ, effLength, ref TZtoTZab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTZtoTX, effLength, ref TZtoTXab);
+                            MILlib.mFAL.mFZM.mcLP1stPoly(sTZtoTY, effLength, ref TZtoTYab[1], ref TZtoTYab[2]);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTZtoZ, effLength, ref TZtoZab);
 
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTZtoX, effLength, ref TZtoXab);
-                            m__G.oCam[0].mFAL.mFZM.mcLP2ndPoly(sTZtoY, effLength, ref TZtoYab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTZtoX, effLength, ref TZtoXab);
+                            MILlib.mFAL.mFZM.mcLP2ndPoly(sTZtoY, effLength, ref TZtoYab);
 
                             if (double.IsNaN(TZtoTZab[1]) || double.IsNaN(TZtoTXab[1]) || double.IsNaN(TZtoTYab[1]) || double.IsNaN(TZtoZab[1]) || double.IsNaN(TZtoXab[1]) || double.IsNaN(TZtoYab[1]))
                                 return false;
@@ -14344,7 +14054,7 @@ namespace CSH030Ex
         {
             if (stabilizedDataList == null || stabilizedDataList.Count == 0) return;
 
-            if (m__G.oCam[0].mFAL.mFZM == null)
+            if (MILlib.mFAL.mFZM == null)
             {
                 MessageBox.Show("mFZM not loaded.");
                 return;
@@ -14385,12 +14095,12 @@ namespace CSH030Ex
                             errAvgTY += stabilizedData[j][4] - stabilizedData[j][20];
                             errAvgTZ += stabilizedData[j][5] - stabilizedData[j][21];
                         }
-                        errAvgX = errAvgX / stabilizedData.Count + m__G.oCam[0].mFAL.mFZM.NormdistRand(0, 0.001);
-                        errAvgY = errAvgY / stabilizedData.Count + m__G.oCam[0].mFAL.mFZM.NormdistRand(0, 0.001);
-                        errAvgZ = errAvgZ / stabilizedData.Count + m__G.oCam[0].mFAL.mFZM.NormdistRand(0, 0.001);
-                        errAvgTX = errAvgTX / stabilizedData.Count + m__G.oCam[0].mFAL.mFZM.NormdistRand(0, 0.000002);
-                        errAvgTY = errAvgTY / stabilizedData.Count + m__G.oCam[0].mFAL.mFZM.NormdistRand(0, 0.000002);
-                        errAvgTZ = errAvgTZ / stabilizedData.Count + m__G.oCam[0].mFAL.mFZM.NormdistRand(0, 0.000002);
+                        errAvgX = errAvgX / stabilizedData.Count + MILlib.mFAL.mFZM.NormdistRand(0, 0.001);
+                        errAvgY = errAvgY / stabilizedData.Count + MILlib.mFAL.mFZM.NormdistRand(0, 0.001);
+                        errAvgZ = errAvgZ / stabilizedData.Count + MILlib.mFAL.mFZM.NormdistRand(0, 0.001);
+                        errAvgTX = errAvgTX / stabilizedData.Count + MILlib.mFAL.mFZM.NormdistRand(0, 0.000002);
+                        errAvgTY = errAvgTY / stabilizedData.Count + MILlib.mFAL.mFZM.NormdistRand(0, 0.000002);
+                        errAvgTZ = errAvgTZ / stabilizedData.Count + MILlib.mFAL.mFZM.NormdistRand(0, 0.000002);
 
                         for (int j = 0; j < stabilizedData.Count; j++)
                         {
@@ -14412,15 +14122,15 @@ namespace CSH030Ex
                         {
                             double[] lProbePrismTXTYTZ = new double[3];
                             double[] lErrorPrismTXTYTZ = new double[3];
-                            lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[j][19], stabilizedData[j][20], stabilizedData[j][21], true, true);
+                            lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[j][19], stabilizedData[j][20], stabilizedData[j][21], true, true);
 
                             //  현재 값이 min 단위다, rad 로 바꾼 뒤 min 으로 다시바꿔야 한다.
                             double compPTYforT45 = 0;
                             double compPTYforPTX = 0;
-                            double p45TZ = m__G.oCam[0].mFAL.CompensateP45TZ(mPrismTXTYTZ[j][2], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforT45);
+                            double p45TZ = MILlib.mFAL.CompensateP45TZ(mPrismTXTYTZ[j][2], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforT45);
                             mPrismTXTYTZ[j][2] = p45TZ;//  rad to min
 
-                            double p45TX = m__G.oCam[0].mFAL.CompensateP45TX(mPrismTXTYTZ[j][0], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforPTX);
+                            double p45TX = MILlib.mFAL.CompensateP45TX(mPrismTXTYTZ[j][0], stabilizedData[j][4], stabilizedData[j][5], ref compPTYforPTX);
                             mPrismTXTYTZ[j][0] = p45TX;//  rad to min
 
                             mPrismTXTYTZ[j][1] = mPrismTXTYTZ[j][1] - compPTYforT45 - compPTYforPTX;   //  원래 있어야하는 코드
@@ -14472,7 +14182,7 @@ namespace CSH030Ex
 
             //for ( int i=0; i< 3; i++)
             //{
-            //    var lines = m__G.oCam[0].mFAL.mEdgePos[i].Select(row => string.Join(",", row));
+            //    var lines = MILlib.mFAL.mEdgePos[i].Select(row => string.Join(",", row));
             //    string filename = "D:\\MarkPeriodicError\\" + i.ToString() + ".csv";
             //    if (lines == null)
             //    {
@@ -14532,7 +14242,7 @@ namespace CSH030Ex
                         //ptsRaw[i + k] = new Point2d(lineData[offset], lineData[22 + offset]);
                         dArray[k] = lineData[offset];
                     }
-                    l3stdev.Add(new Point2d(lineData[offset], 3 * m__G.oCam[0].mFAL.GetStdev(dArray)));
+                    l3stdev.Add(new Point2d(lineData[offset], 3 * MILlib.mFAL.GetStdev(dArray)));
                     dataList.Add(oneData);
                 }
             }
@@ -14810,7 +14520,7 @@ namespace CSH030Ex
                         ms_pTX[2] += coef2nd;
                         ms_pTX[3] += coef1st;
                     }
-                    m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);   //  updateScaleNTheta == false 일 때도 보정 계수 반영
+                    MILlib.mFAL.SetPrismCalfactors(ms_p45, ms_pTX);   //  updateScaleNTheta == false 일 때도 보정 계수 반영
                 }
 
             }
@@ -14853,7 +14563,7 @@ namespace CSH030Ex
         {
             if (stabilizedDataList == null || stabilizedDataList.Count == 0) return;
 
-            if (m__G.oCam[0].mFAL.mFZM == null)
+            if (MILlib.mFAL.mFZM == null)
             {
                 MessageBox.Show("mFZM not loaded.");
                 return;
@@ -14913,7 +14623,7 @@ namespace CSH030Ex
         {
             if (stabilizedDataList == null || stabilizedDataList.Count == 0) return;
 
-            if (m__G.oCam[0].mFAL.mFZM == null)
+            if (MILlib.mFAL.mFZM == null)
             {
                 MessageBox.Show("mFZM not loaded.");
                 return;
@@ -14957,7 +14667,7 @@ namespace CSH030Ex
 
                         if (m__G.m_bPrismCS)
                         {
-                            lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[j][19], stabilizedData[j][20], stabilizedData[j][21], true, true);
+                            lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[j][19], stabilizedData[j][20], stabilizedData[j][21], true, true);
                             lProbePrismTXTYTZ[1] = stabilizedData[j][19];   //  원래 있어야하는 코드
 
                             lErrorPrismTXTYTZ[0] = mPrismTXTYTZ[j][0] - lProbePrismTXTYTZ[0];
@@ -15965,7 +15675,7 @@ namespace CSH030Ex
 
                 if (m__G.m_bPrismCS)
                 {
-                    lProbePrismTXTYTZ = m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[i][19], stabilizedData[i][20], stabilizedData[i][21], true, true);
+                    lProbePrismTXTYTZ = MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(stabilizedData[i][19], stabilizedData[i][20], stabilizedData[i][21], true, true);
                     lProbePrismTXTYTZ[1] = stabilizedData[i][19];   //  PrismTY == ProbeTX
 
                     lErrorPrismTXTYTZ[0] = mPrismTXTYTZ[i][0] - lProbePrismTXTYTZ[0];
@@ -16919,7 +16629,7 @@ namespace CSH030Ex
                     // stablizedData가 아닌 mGageFullData를 사용해서 LMS 구해야함. 수정완료.
                     lmsData[i] = new FZMath.Point2D(mGageFullData[i + 3][1] - orgY, (mGageFullData[i + 3][5] + mGageFullData[i + 3][6]) / 2 - orgZ);    //  TY(min) measured, Z(um) measured // -800~800um
                 }
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(lmsData, 5, ref a, ref b);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(lmsData, 5, ref a, ref b);
                 ZshiftWhileMoveingY = (mGageFullData[7][5] + mGageFullData[7][6]) / 2 - (mGageFullData[3][5] + mGageFullData[3][6]) / 2;
                 ZshiftWhileMoveingYDebug[itrCnt] = ZshiftWhileMoveingY;
                 TX = Math.Atan(a) * RAD_To_MIN;    //  rad -> min
@@ -16959,7 +16669,7 @@ namespace CSH030Ex
                     //lmsData[i] = new FZMath.Point2D(stablizedData[i + 3][16] - orgX, stablizedData[i + 3][18] - orgZ);    //  TX(min) measured, Z(um) measured
                     lmsData[i] = new FZMath.Point2D(mGageFullData[i + 3][0] - orgX, (mGageFullData[i + 3][5] + mGageFullData[i + 3][6]) / 2 - orgZ);
                 }
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(lmsData, 5, ref a, ref b);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(lmsData, 5, ref a, ref b);
                 //ZshiftWhileMoveingX = stablizedData[7][18] - stablizedData[3][18];
                 ZshiftWhileMoveingX = (mGageFullData[7][5] + mGageFullData[7][6]) / 2 - (mGageFullData[3][5] + mGageFullData[3][6]) / 2;
                 ZshiftWhileMoveingXDebug[itrCnt] = ZshiftWhileMoveingX;
@@ -17420,10 +17130,10 @@ namespace CSH030Ex
             Pz_Py[0] = mHexapodPivots[2].X - mHexapodPivots[1].X;
             Pz_Py[1] = mHexapodPivots[2].Y - mHexapodPivots[1].Y;
             Pz_Py[2] = mHexapodPivots[2].Z - mHexapodPivots[1].Z;
-            m__G.oCam[0].mFAL.mFZM.RotationXYZ(0, TYrad, 0, ref Rty);
+            MILlib.mFAL.mFZM.RotationXYZ(0, TYrad, 0, ref Rty);
             //  ~ 여기까지 검증됨
             double[] RtyPz_Py = new double[3];
-            m__G.oCam[0].mFAL.mFZM.MatrixCross(ref Rty, ref Pz_Py, ref RtyPz_Py, 3);
+            MILlib.mFAL.mFZM.MatrixCross(ref Rty, ref Pz_Py, ref RtyPz_Py, 3);
             F2.X = RtyPz_Py[0] + Vy1.X;
             F2.Y = RtyPz_Py[1] + Vy1.Y;
             F2.Z = RtyPz_Py[2] + Vy1.Z;
@@ -17457,9 +17167,9 @@ namespace CSH030Ex
             F2_F_Pz_Px[0] = F2.X - mFidorg.X + mHexapodPivots[2].X - mHexapodPivots[0].X;
             F2_F_Pz_Px[1] = F2.Y - mFidorg.Y + mHexapodPivots[2].Y - mHexapodPivots[0].Y;
             F2_F_Pz_Px[2] = F2.Z - mFidorg.Z + mHexapodPivots[2].Z - mHexapodPivots[0].Z;
-            m__G.oCam[0].mFAL.mFZM.RotationXYZ(TXrad, 0, 0, ref Rtx);
+            MILlib.mFAL.mFZM.RotationXYZ(TXrad, 0, 0, ref Rtx);
             double[] RtxPz_Px = new double[3];
-            m__G.oCam[0].mFAL.mFZM.MatrixCross(ref Rtx, ref F2_F_Pz_Px, ref RtxPz_Px, 3);
+            MILlib.mFAL.mFZM.MatrixCross(ref Rtx, ref F2_F_Pz_Px, ref RtxPz_Px, 3);
             F4.X = RtxPz_Px[0] + Vx1.X;
             F4.Y = RtxPz_Px[1] + Vx1.Y;
             F4.Z = RtxPz_Px[2] + Vx1.Z;
@@ -17794,7 +17504,7 @@ namespace CSH030Ex
             motorizedMeasurementRun = true;
             btnScan.Text = "Stop";
 
-            m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = true;
+            MILlib.mFAL.mClearY1Y2Y3LUT = true;
 
             try
             {
@@ -17881,7 +17591,7 @@ namespace CSH030Ex
                         double[] lStep = null;
                         if (axis == Axis.ALL)
                         {
-                            //m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = false;
+                            //MILlib.mFAL.mClearY1Y2Y3LUT = false;
 
                             loneWayStroke = new double[6] { 1550, 1700, 1400, 160, 170, 180 };  //  4 Line Mark
                             lStep = new double[6] { 50, 50, 50, 10, 10, 10 };
@@ -17921,7 +17631,7 @@ namespace CSH030Ex
 
                                     //MotorXYZ(orgPos[0], orgPos[1], orgPos[2]);
 
-                                    if (m__G.oCam[0].mFAL.mClearY1Y2Y3LUT)
+                                    if (MILlib.mFAL.mClearY1Y2Y3LUT)
                                         AddVsnLog($"--- {sweepAxis} Axis / 6axes Scan without MicroYcal Completed ---");
                                     else
                                         AddVsnLog($"--- {sweepAxis} Axis / 6axes Scan with MicroYcal Completed ---");
@@ -17941,7 +17651,7 @@ namespace CSH030Ex
 
                                 var stabilizedDataList = new List<List<double[]>> { FastScanAxis(sweepAxis, loneWayStroke[(int)sweepAxis], lStep[(int)sweepAxis], false, false, false) };
                                 SaveMeasuredData(stabilizedDataList, $"{sweepAxis}_2um", "Scan");
-                                if (m__G.oCam[0].mFAL.mClearY1Y2Y3LUT)
+                                if (MILlib.mFAL.mClearY1Y2Y3LUT)
                                     AddVsnLog($"--- {sweepAxis} Axis / 6axes Scan without MicroYcal Completed ---");
                                 else
                                     AddVsnLog($"--- {sweepAxis} Axis / 6axes Scan with MicroYcal Completed ---");
@@ -18087,7 +17797,7 @@ namespace CSH030Ex
 
 
             motorizedMeasurementRun = true;
-            m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = !cbMicroYcal.Checked;
+            MILlib.mFAL.mClearY1Y2Y3LUT = !cbMicroYcal.Checked;
             btnAutoCal.Text = "Stop";
 
             string DoNotTouchPathName = m__G.m_RootDirectory + "\\DoNotTouch\\";
@@ -18150,7 +17860,7 @@ namespace CSH030Ex
 
             motorizedMeasurementRun = true;
             btnEastScale.Text = "Stop";
-            m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = !cbMicroYcal.Checked;
+            MILlib.mFAL.mClearY1Y2Y3LUT = !cbMicroYcal.Checked;
 
 
             bool res = false;
@@ -18161,8 +17871,8 @@ namespace CSH030Ex
                 {
                     AddVsnLog("Reset scales");
                     InitializeScaleNTheta();
-                    m__G.oCam[0].mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
-                    m__G.oCam[0].mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
+                    MILlib.mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
+                    MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                      ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                      ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
                                                      ms_ZtoXst, ms_ZtoYst, ms_ZtoTXst, ms_ZtoTYst, ms_ZtoTZst,
@@ -18582,7 +18292,7 @@ namespace CSH030Ex
             tbEulerTheta.Text = (mPhiThetaPsi[1] * 180 / Math.PI).ToString("F2");
             tbEulerPsi.Text = (mPhiThetaPsi[2] * 180 / Math.PI).ToString("F2");
 
-            m__G.oCam[0].mFAL.SetEulerAngle(mPhiThetaPsi);
+            MILlib.mFAL.SetEulerAngle(mPhiThetaPsi);
             string eulerFile = m__G.m_RootDirectory + "\\DoNotTouch\\EulerAngle" + camID0 + ".txt";
             StreamWriter wr = new StreamWriter(eulerFile);
             wr.WriteLine(mPhiThetaPsi[0].ToString("F8"));
@@ -18594,14 +18304,14 @@ namespace CSH030Ex
 
             //  Debugging : Verification
             //double[,] EulerR = new double[3,3];
-            //m__G.oCam[0].mFAL.mFZM.RotationEuler(mPhiThetaPsi[0], mPhiThetaPsi[1], mPhiThetaPsi[2], ref EulerR);
+            //MILlib.mFAL.mFZM.RotationEuler(mPhiThetaPsi[0], mPhiThetaPsi[1], mPhiThetaPsi[2], ref EulerR);
             //double[] curPos = new double[3] ;
             //curPos[0] = sX;
             //curPos[1] = sY;
             //curPos[2] = sZ;
 
             //double[] RotatedCurPos = new double[3] { 0,0,0 };
-            //m__G.oCam[0].mFAL.mFZM.MatrixCross(ref EulerR, ref curPos, ref RotatedCurPos,3);
+            //MILlib.mFAL.mFZM.MatrixCross(ref EulerR, ref curPos, ref RotatedCurPos,3);
 
             //tbVsnLog.Text = RotatedCurPos[0].ToString("F2") + "\t" + RotatedCurPos[1].ToString("F1") + "\t" + RotatedCurPos[2].ToString("F1") + "\r\n";
             //tbVsnLog.SelectionStart = tbVsnLog.Text.Length;
@@ -18677,7 +18387,7 @@ namespace CSH030Ex
                     m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
                     m__G.fGraph.mDriverIC.SetLEDpower(2, (int)((mLEDcurrent[1]) * 500));
                     //Prism45SeparationTest();
-                    //m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0); // Prism45SeparationTest사용할때는 SetTXTYOffset써야함.
+                    //MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0); // Prism45SeparationTest사용할때는 SetTXTYOffset써야함.
                     Thread.Sleep(1000);
 
                     Prism45Test(itrCnt, true);
@@ -18762,7 +18472,7 @@ namespace CSH030Ex
                     m__G.fGraph.mDriverIC.SetLEDpower(1, (int)((mLEDcurrent[0]) * 500));
                     m__G.fGraph.mDriverIC.SetLEDpower(2, (int)((mLEDcurrent[1]) * 500));
                     //Prism45SeparationTest();
-                    //m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0); // Prism45SeparationTest사용할때는 SetTXTYOffset써야함.
+                    //MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0); // Prism45SeparationTest사용할때는 SetTXTYOffset써야함.
                     Thread.Sleep(1000);
 
                     Prism45Test(itrCnt, false);
@@ -18819,8 +18529,8 @@ namespace CSH030Ex
                         break;
                 }
 
-                m__G.oCam[0].mFAL.mFZM.SetPrismZeroTXTZ(0, 0, 0);
-                m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+                MILlib.mFAL.mFZM.SetPrismZeroTXTZ(0, 0, 0);
+                MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
                 SingleFindMark();
 
                 AddVsnLog("Start to find CSHorg");
@@ -18952,8 +18662,8 @@ namespace CSH030Ex
                     }
 
                     // offset, sign 초기화
-                    m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
-                    m__G.oCam[0].mFAL.mFZM.SetSignTXTY(false, false);
+                    MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+                    MILlib.mFAL.mFZM.SetSignTXTY(false, false);
                     SingleFindMark();
 
                     var lastData = mCalibrationFullData[mCalibrationFullData.Count() - 1];
@@ -18968,8 +18678,8 @@ namespace CSH030Ex
                     ////  ltx, lty, ltz 는 측정값 (min)
                     ////  masterTx, masterTy, masterTz  는 부호반전을 고려한 희망하는 값    (min)
                     ////  orgMasterTx, orgMasterTy, orgMasterTz 는 희망하는 값  (min)
-                    m__G.oCam[0].mFAL.mFZM.SetTXTYOffset((lx - orgMasterX) * Um_To_Pixel, (ly - orgMasterY) * Um_To_Pixel, (lz - orgMasterZ) * Um_To_Pixel, (ltx - orgMasterTx) * MIN_To_RAD, (lty - orgMasterTy) * MIN_To_RAD, (ltz - orgMasterTz) * MIN_To_RAD);
-                    m__G.oCam[0].mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
+                    MILlib.mFAL.mFZM.SetTXTYOffset((lx - orgMasterX) * Um_To_Pixel, (ly - orgMasterY) * Um_To_Pixel, (lz - orgMasterZ) * Um_To_Pixel, (ltx - orgMasterTx) * MIN_To_RAD, (lty - orgMasterTy) * MIN_To_RAD, (ltz - orgMasterTz) * MIN_To_RAD);
+                    MILlib.mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
                     Thread.Sleep(300);
                     SingleFindMark();
 
@@ -19001,7 +18711,7 @@ namespace CSH030Ex
                     SingleFindMark();
                 }
 
-                m__G.oCam[0].mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
+                MILlib.mFAL.mFZM.SetTXTYOffset(0, 0, 0, 0, 0, 0);
 
 
                 // 한 축 측정완료시 rawData 메일 전송
@@ -19781,8 +19491,8 @@ namespace CSH030Ex
                             Xref[1] = Pref_local[2];
 
                             // XA 계산 및 출력
-                            var angle0 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[2];
-                            var angle1 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[2];
+                            var angle0 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[2];
+                            var angle1 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[2];
                             angle = angle1 - angle0;  //  min
 
                             X0[0] = P0_local[0]; //  X pos um
@@ -19814,8 +19524,8 @@ namespace CSH030Ex
                             P0_local = Transform(T, P0, true);
                             P1_local = Transform(T, P1, true);
 
-                            angle0 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[2];
-                            angle1 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[2];
+                            angle0 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[2];
+                            angle1 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[2];
                             angle = angle1 - angle0;  //  min
 
 
@@ -19848,8 +19558,8 @@ namespace CSH030Ex
                             P0_local = Transform(T, P0, true);
                             P1_local = Transform(T, P1, true);
 
-                            angle0 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[2];
-                            angle1 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[2];
+                            angle0 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[2];
+                            angle1 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[2];
                             angle = angle1 - angle0;  //  min
 
                             X0[0] = P0_local[0]; //  X pos um
@@ -19940,8 +19650,8 @@ namespace CSH030Ex
                             Xref[1] = -Pref_local[1];
 
                             // XA 계산 및 출력
-                            var angle0 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[0];
-                            var angle1 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[0];
+                            var angle0 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[0];
+                            var angle1 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[0];
                             angle = angle1 - angle0;  //  min
 
                             X0[0] = -P0_local[0]; //  X pos um
@@ -19976,8 +19686,8 @@ namespace CSH030Ex
                             P0_local = Transform(T, P0, true);
                             P1_local = Transform(T, P1, true);
 
-                            angle0 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[0];
-                            angle1 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[0];
+                            angle0 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[1][19], mCalibrationFullData[1][20], mCalibrationFullData[1][21], true, true)[0];
+                            angle1 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[0];
                             angle = angle1 - angle0;  //  min
 
 
@@ -20011,8 +19721,8 @@ namespace CSH030Ex
                             P0_local = Transform(T, P0, true);
                             P1_local = Transform(T, P1, true);
 
-                            angle0 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[0];
-                            angle1 = -m__G.oCam[0].mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[0];
+                            angle0 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[2][19], mCalibrationFullData[2][20], mCalibrationFullData[2][21], true, true)[0];
+                            angle1 = -MILlib.mFAL.mFZM.ConvertTXTYTZofCSHtoPrism(mCalibrationFullData[3][19], mCalibrationFullData[3][20], mCalibrationFullData[3][21], true, true)[0];
                             angle = angle1 - angle0;  //  min
 
                             X0[0] = -P0_local[0]; //  X pos um
@@ -21164,7 +20874,7 @@ namespace CSH030Ex
             
             double[] loneWayStroke = new double[6] { 1500, 1500, 1000, 150, 170, 180 };
             double[] lStep = new double[6] { 300, 300, 300, 30, 30, 30 };
-            m__G.oCam[0].mFAL.mClearY1Y2Y3LUT = false;
+            MILlib.mFAL.mClearY1Y2Y3LUT = false;
 
             Axis sweepAxis = Axis.X;
             int repeatCount = 0;
@@ -21395,7 +21105,7 @@ namespace CSH030Ex
                 m__G.oCam[0].mTrgBufLength = m__G.oCam[0].mTargetTriggerCount;
 
                 for (int mi = 0; mi < 5; mi++)
-                    m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[m__G.oCam[0].dAFZM_FrameCount];
+                    m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[15000];
 
                 m__G.mbSuddenStop[0] = true;
                 //MessageBox.Show("m__G.mbSuddenStop[0] = true in button11()");

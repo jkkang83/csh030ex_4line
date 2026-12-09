@@ -860,6 +860,8 @@ namespace CSH030Ex
             this.BackColor = OfflineMode.BackColor;
             OfflineMode.Disable(button2, btnSendTCP, btnSaveNStartLan);     //  Distribute / TCP 송신 비활성화
 #endif
+            //this.Text += "\tID " + m__G.fVision.camID0.ToString();
+
             this.Show();
             lblDefaultModel.Text = m__G.mFAL.GetLastFMI();
 
@@ -1544,7 +1546,35 @@ namespace CSH030Ex
 
         ////    return sFilePath;
         ////}
-
+        [Serializable]
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        public struct sSaveResult15
+        {
+            [MarshalAs(UnmanagedType.I8)]
+            public Int64 sTime;             //  sTime = DateTime.Now.ToBinary(), When reading, DateTime now = DateTime.FromBinary(sTime);
+            [MarshalAs(UnmanagedType.I4)]
+            public int frameCount;
+            [MarshalAs(UnmanagedType.R8)]
+            public double fps;
+            [MarshalAs(UnmanagedType.R8)]
+            public double ledLeft;
+            [MarshalAs(UnmanagedType.R8)]
+            public double ledRight;
+            [MarshalAs(UnmanagedType.R8)]
+            public double testTime;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
+            public double[] X;                                
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
+            public double[] Y;                                
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
+            public double[] Z;                                
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
+            public double[] TX;                               
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
+            public double[] TY;                               
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
+            public double[] TZ;
+        }
         [Serializable]
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         public struct sSaveResult
@@ -1561,17 +1591,17 @@ namespace CSH030Ex
             public double ledRight;
             [MarshalAs(UnmanagedType.R8)]
             public double testTime;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10000)]
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
             public double[] X;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10000)]
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
             public double[] Y;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10000)]
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
             public double[] Z;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10000)]
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
             public double[] TX;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10000)]
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
             public double[] TY;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10000)]
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 15000)]
             public double[] TZ;
         }
         [Serializable]
@@ -1828,12 +1858,12 @@ namespace CSH030Ex
             {
                 sSaveResult sResult = new sSaveResult();
 
-                sResult.X = new double[10000];
-                sResult.Y = new double[10000];
-                sResult.Z = new double[10000];
-                sResult.TX = new double[10000];
-                sResult.TY = new double[10000];
-                sResult.TZ = new double[10000];
+                sResult.X  = new double[15000];
+                sResult.Y  = new double[15000];
+                sResult.Z  = new double[15000];
+                sResult.TX = new double[15000];
+                sResult.TY = new double[15000];
+                sResult.TZ = new double[15000];
 
                 DateTime startDateTime = m__G.oCam[0].GetLastTriggerTime();
                 DateTimeOffset datetimeOffset = new DateTimeOffset(startDateTime);
@@ -5131,12 +5161,12 @@ namespace CSH030Ex
             //SaveProductMaker();
             SaveModel();
             WriteCurrentCBstates();
-            if (m__G.oCam[0].mFAL != null)
-                if (m__G.oCam[0].mFAL.mFZM != null)
+            if (MILlib.mFAL != null)
+                if (MILlib.mFAL.mFZM != null)
                 {
                     m__G.m_bXTiltReverse = cbXTiltReverse.Checked;
                     m__G.m_bYTiltReverse = cbYTiltReverse.Checked;
-                    m__G.oCam[0].mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
+                    MILlib.mFAL.mFZM.SetSignTXTY(m__G.m_bXTiltReverse, m__G.m_bYTiltReverse);
                 }
 
             if (MachineType == (int)CSH030Ex.MachineType.Master)
@@ -6065,7 +6095,7 @@ namespace CSH030Ex
                 return;
             if (m__G.oCam[0] == null)
                 return;
-            if (m__G.oCam[0].mFAL == null)
+            if (MILlib.mFAL == null)
                 return;
             if (lbxModelFiles.SelectedItem == null)
                 return;
@@ -6082,7 +6112,7 @@ namespace CSH030Ex
             if (!bLoadLastModelFile)
             {
                 string sFile = lbxModelFiles.SelectedItem.ToString();
-                int lModelScale = m__G.oCam[0].mFAL.ExternalLoadFMIFile(sFile);
+                int lModelScale = MILlib.mFAL.ExternalLoadFMIFile(sFile);
                 if (m__G != null)
                     if (m__G.oCam[0] != null)
                         m__G.oCam[0].ResetModelScale(1.0 / lModelScale);
@@ -6138,12 +6168,12 @@ namespace CSH030Ex
         {
             string sengMsg = "[" + m__G.mTesterID + "]";
 
-            sengMsg += "#" + m__G.oCam[0].mFAL.mLastFMIfile;
+            sengMsg += "#" + MILlib.mFAL.mLastFMIfile;
             sengMsg += "#" + m__G.m_RootDirectory + "\\DoNotTouch\\" + mFile4ModelFileList;
             sengMsg += "#" + m__G.m_RootDirectory + "\\DoNotTouch\\" + "OpticsConfig.txt";
             sengMsg += "#" + m__G.m_RootDirectory + "\\DoNotTouch\\" + "LastDesignInfo.png";
             sengMsg += "#" + m__G.m_RootDirectory + "\\DoNotTouch\\" + "LastFMIfile.txt";
-            sengMsg += "#" + m__G.oCam[0].mFAL.mLastSchematicFile;
+            sengMsg += "#" + MILlib.mFAL.mLastSchematicFile;
             SendCopyDataMessage(sengMsg);
 
         }
@@ -6232,10 +6262,10 @@ namespace CSH030Ex
                                 tmpFileName = m__G.m_RootDirectory + "\\DoNotTouch\\" + mFile4ModelFileList;
                                 break;
                             case "ModelFile":
-                                tmpFileName = m__G.oCam[0].mFAL.mLastFMIfile;
+                                tmpFileName = MILlib.mFAL.mLastFMIfile;
                                 break;
                             case "SchematicFile":
-                                tmpFileName = m__G.oCam[0].mFAL.mLastSchematicFile;
+                                tmpFileName = MILlib.mFAL.mLastSchematicFile;
                                 break;
                             case "LastDesignInfoFile":
                                 tmpFileName = m__G.m_RootDirectory + "\\DoNotTouch\\LastDesignInfo.png";
@@ -6368,7 +6398,7 @@ namespace CSH030Ex
 
                         if (FilePath.Contains("OpticsConfig"))
                         {
-                            m__G.oCam[0].mFAL.LoadOpticsConfig();
+                            MILlib.mFAL.LoadOpticsConfig();
                         }
                         else if (FilePath.Contains("ModelFileList"))
                         {
@@ -6376,11 +6406,11 @@ namespace CSH030Ex
                         }
                         else if (FilePath.Contains("ModelFile"))
                         {
-                            m__G.oCam[0].mFAL.ExternalLoadFMIFile(FilePath);
+                            MILlib.mFAL.ExternalLoadFMIFile(FilePath);
                         }
                         else if (FilePath.Contains("SchematicFile"))
                         {
-                            m__G.oCam[0].mFAL.ExternalUpdateSchmatics(FilePath);
+                            MILlib.mFAL.ExternalUpdateSchmatics(FilePath);
                         }
                         else if (FilePath.Contains("LastDesignInfo"))
                         {
@@ -6449,15 +6479,15 @@ namespace CSH030Ex
                     m__G.fVision.mPhiThetaPsi[0] = double.Parse(eachLine[0]);
                     m__G.fVision.mPhiThetaPsi[1] = double.Parse(eachLine[1]);
                     m__G.fVision.mPhiThetaPsi[2] = double.Parse(eachLine[2]);
-                    m__G.oCam[0].mFAL.SetEulerAngle(m__G.fVision.mPhiThetaPsi);
+                    MILlib.mFAL.SetEulerAngle(m__G.fVision.mPhiThetaPsi);
                 }
-                m__G.oCam[0].mFAL.ValidateEulerRotation(true);
+                MILlib.mFAL.ValidateEulerRotation(true);
                 m__G.fVision.UpdateEulerAngle();
             }
             else
             {
                 m__G.m_bEulerRotation = false;
-                m__G.oCam[0].mFAL.ValidateEulerRotation(false);
+                MILlib.mFAL.ValidateEulerRotation(false);
             }
         }
 
@@ -6555,7 +6585,7 @@ namespace CSH030Ex
             else
                 m__G.m_bPseudoOMM = false;
 
-            m__G.oCam[0].bPseudoOMM = m__G.m_bPseudoOMM;
+            MILlib.bPseudoOMM = m__G.m_bPseudoOMM;
 
         }
 
@@ -6831,7 +6861,7 @@ namespace CSH030Ex
             cbPseudoOMM.Checked = enable;
 
             m__G.m_bPseudoOMM = enable;
-            m__G.oCam[0].bPseudoOMM = enable;
+            MILlib.bPseudoOMM = enable;
         }
 
         private void chSaveVideo_CheckedChanged(object sender, EventArgs e)

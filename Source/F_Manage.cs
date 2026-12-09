@@ -144,10 +144,10 @@ namespace CSH030Ex
             mPWdialog.MyOwner = MyOwner;
 
             for (int i = 0; i < 6; i++)
-                mStroke[i] = new double[10000];
+                mStroke[i] = new double[15000];
 
             for (int i = 0; i < 12; i++)
-                mPosAzimuth[i] = new OpenCvSharp.Point2d[10000];
+                mPosAzimuth[i] = new OpenCvSharp.Point2d[15000];
 
             Network.StartServer(int.Parse(ServerPort.Text));
             Network.RecieveEvened += Network_RecieveEvened;
@@ -795,33 +795,7 @@ namespace CSH030Ex
         }
         public void AnosisRemoteData()
         {
-            byte[] sCmdBuf = null;
-            byte[] sRnBuf = null;
-            byte[] sendBuf = null;
-
-            if (m__G.fVision.bHaltLive)
-            {
-                m__G.fVision.StartLive();
-            }
-
-            m__G.fVision.SetTriggerGrabbedFrame(1);
-            //m__G.fVision.RemoteManualFindMark();
-            m__G.fVision.SingleFindMarkAnosis(false);
-            m__G.oCam[0].ForceTriggerTime();
-            byte[] sDatabuffer = MyOwner.MakeSaveResultAnosis(true);
-            sCmdBuf = Encoding.ASCII.GetBytes("A_D@1@");
-            sRnBuf = Encoding.ASCII.GetBytes("@\r\n");
-            sendBuf = new byte[sCmdBuf.Length + sDatabuffer.Length + sRnBuf.Length];
-
-            Array.Copy(sCmdBuf, 0, sendBuf, 0, sCmdBuf.Length);
-
-            Array.Copy(sDatabuffer, 0, sendBuf, sCmdBuf.Length, sDatabuffer.Length);
-
-            Array.Copy(sRnBuf, 0, sendBuf, sCmdBuf.Length + sDatabuffer.Length, sRnBuf.Length);
-
-            //if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("A_D Send\r\n"));
-            Network.SendData(sendBuf);
-            isReceivedMD = true;
+            return; //  사용안함
         }
         // true: CSV 그래프 테스트 / false: 기존 실제 검사
         private bool m_bGraphSimulationMode = false;
@@ -1252,15 +1226,15 @@ namespace CSH030Ex
 
             m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
 
-            //m__G.oCam[0].mFAL.RecoverFromBackupFMI();
-            //m__G.oCam[0].mFAL.BackupFMI();
+            //MILlib.mFAL.RecoverFromBackupFMI();
+            //MILlib.mFAL.BackupFMI();
 
             if (!m__G.fVision.mLoaded)
             {
                 m__G.fVision.InitBaslerCam();
             }
 
-            if (!m__G.oCam[0].mFAL.mFAutoLearnLoaded)
+            if (!MILlib.mFAL.mFAutoLearnLoaded)
             {
                 m__G.mFAL.Show();
                 m__G.mFAL.WindowState = System.Windows.Forms.FormWindowState.Maximized;
@@ -1325,7 +1299,7 @@ namespace CSH030Ex
                 }
             }
 
-            Task.Run(() => m__G.oCam[0].mFAL.LoadFMICandidate());
+            Task.Run(() => MILlib.mFAL.LoadFMICandidate());
 
 
             if (cbRealTimeMeasure.Checked && frmCnt == 0)
@@ -1375,7 +1349,7 @@ namespace CSH030Ex
             waitTime = 0;
             while (true)
             {
-                if (m__G.oCam[0].mFAL.mFAutoLearnLoaded)
+                if (MILlib.mFAL.mFAutoLearnLoaded)
                     break;
                 Thread.Sleep(200);
                 if (waitTime++ > 50)
@@ -1394,7 +1368,7 @@ namespace CSH030Ex
             m__G.mDoingStatus = "Realtime Measure";
 
             //m__G.fVision.SetOrgExposure(0);
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.oCam[0].PointTo6DMotion(-1, m__G.fVision.mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
 
             int index = 0;
@@ -1404,7 +1378,9 @@ namespace CSH030Ex
             Thread[] threadRealTimeVisionData = new Thread[12];
 
             m__G.oCam[0].GrabA_User(0);
-            m__G.oCam[0].FineCOG(true, 0, 0);
+            MILlib.mFAL.ResizeSourceImg(0, 0);
+            MILlib.mFAL.ResizeSourceImg2(0, 0);
+            m__G.oCam[0].StaticFineCOG(true, 0, 0);
             index++;
             int oldindex = 0;
             //int indexThread = 0;
@@ -1425,7 +1401,9 @@ namespace CSH030Ex
                     break;
 
                 m__G.oCam[0].mTrgBufLength = MILlib.MAX_TRGGRAB_COUNT;
-                m__G.oCam[0].FineCOG(false, index9999, 0);
+                MILlib.mFAL.ResizeSourceImg(index9999, index9999);
+                MILlib.mFAL.ResizeSourceImg2(index9999, index9999);
+                m__G.oCam[0].StaticFineCOG(false, index9999, index9999);
                 //res[indexThread] = false;
                 //res[indexThread] = m__G.oCam[0].FineCOG(false, index9999, indexThread);
 
@@ -1538,7 +1516,7 @@ namespace CSH030Ex
             }
             m__G.fVision.CameraReset(2, false);
             m__G.fGraph.Drive_LEDs(0, 0);
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.oCam[0].dAFZM_FrameCount = index % 1000;
             mRealTimeUnit = 0;
             m__G.mbSuddenStop[0] = false;
@@ -1585,11 +1563,11 @@ namespace CSH030Ex
         //    }
         //    waitTime = 0;
 
-        //    //m__G.oCam[0].mFAL.mFastMode = m__G.m_bEulerRotation;   //  FastMode 에서는 계단(튐)현상이 나타나므로 사용하지 않기로 함. 2023.2.23
+        //    //MILlib.mFAL.mFastMode = m__G.m_bEulerRotation;   //  FastMode 에서는 계단(튐)현상이 나타나므로 사용하지 않기로 함. 2023.2.23
 
         //    while (true)
         //    {
-        //        if (m__G.oCam[0].mFAL.mFAutoLearnLoaded)
+        //        if (MILlib.mFAL.mFAutoLearnLoaded)
         //            break;
         //        Thread.Sleep(100);
         //        if (waitTime++ > 80)
@@ -1609,7 +1587,7 @@ namespace CSH030Ex
         //    //m__G.fVision.SetOrgExposure(0);
         //    //m__G.mDoingStatus = "Triggered Measure";
 
-        //    m__G.oCam[0].mFAL.BackupFMI();
+        //    MILlib.mFAL.BackupFMI();
 
         //    if ( frmCnt > 0 )
         //        m__G.oCam[0].mTargetTriggerCount = frmCnt;
@@ -1637,7 +1615,7 @@ namespace CSH030Ex
         //        //m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL, true);
         //        m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
 
-        //        m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //        MILlib.mFAL.RecoverFromBackupFMI();
 
 
         //        //////////////////////////////////////////////////////////////////////////
@@ -1865,7 +1843,7 @@ namespace CSH030Ex
         //    }
 
         //    m__G.fGraph.Drive_LEDs(0, 0);
-        //    m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+        //    MILlib.mFAL.RecoverFromBackupFMI();
         //    m__G.mbSuddenStop[0] = false;
         //    if (InvokeRequired)
         //    {
@@ -1927,17 +1905,20 @@ namespace CSH030Ex
             Network.SendData(mA_S_GrabBegin);
             if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("A_S Send, Trigger Waiting Start\r\n"));
         }
+
+
         public void StartTriggerTestNew()
         {
+            m__G.oCam[0].ResetDataBuffer();
             mbStartTriggerTest = true;
             long triggeredTime = 0;
 
             int waitTime = 0;
             while (true)
             {
-                if (m__G.fVision.mLoaded) break;
+                if (m__G.fVision.mLoaded) 
+                    break;
                 Thread.Sleep(1);
-
                 if (waitTime++ > 80)
                 {
                     if (InvokeRequired) BeginInvoke((MethodInvoker)delegate { btnStartTriggeredGrab.Enabled = true; });
@@ -1947,14 +1928,12 @@ namespace CSH030Ex
                     return;
                 }
             }
-
             waitTime = 0;
 
             while (true)
             {
-                if (m__G.oCam[0].mFAL.mFAutoLearnLoaded) break;
+                if (MILlib.mFAL.mFAutoLearnLoaded) break;
                 Thread.Sleep(1);
-
                 if (waitTime++ > 80)
                 {
                     if (InvokeRequired) BeginInvoke((MethodInvoker)delegate { btnStartTriggeredGrab.Enabled = true; });
@@ -1964,7 +1943,6 @@ namespace CSH030Ex
                     return;
                 }
             }
-
             m__G.mDoingStatus = "Trigger Testing";
 
             if (m__G.oCam[0].mRequestedTriggerCount > 0)
@@ -1992,10 +1970,19 @@ namespace CSH030Ex
             m__G.oCam[0].SetSaveLostMarkFrame(m__G.m_bSaveLostTestSet);
             m__G.oCam[0].mAbort = false;
 
+            m__G.fVision.SetDefaultMarkConfig(false);
+            m__G.oCam[0].PrepareFineCOG();
+            m__G.oCam[0].PointTo6DMotion(-1, m__G.fVision.mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
+
             while (true)
             {
-                TriggerLossClear();
+                //  Euler Angle Rotation 측정 및 적용
+                if (mbEulerMeasureApply)
+                    MILlib.mFAL.ValidateEulerRotation(false); //  측정시에는 Euler Anlge Rotation 적용하지 않은상태에서 RAw Data 추출.
+                else
+                    MILlib.mFAL.ValidateEulerRotation(mbEulerSimpleApply); //  측정시에는 Euler Anlge Rotation 적용하지 않은상태에서 RAw Data 추출.
 
+                TriggerLossClear();
                 timeForTrigger = 0;
                 lmaxThread = m__G.mMaxThread;
                 frameRate = 0;
@@ -2008,15 +1995,14 @@ namespace CSH030Ex
                 strAutoLastFrame = "";
                 HasAutoLastFrame = false;
 
-                m__G.fVision.SetDefaultMarkConfig(false);
                 m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
                 mbStartTriggerTest = true;
                 m__G.oCam[0].mFinishVisionData = true;
 
+                m__G.oCam[0].ResetDataBuffer();
                 SupremeTimer.QueryPerformanceCounter(ref startTime);
 
                 m__G.oCam[0].ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
-
                 if (m__G.oCam[0].mAbort)
                 {
                     m__G.mDoingStatus = "IDLE";
@@ -2027,12 +2013,10 @@ namespace CSH030Ex
                     AddViewLog("Abort waiting trigger." + m__G.oCam[0].mMatroxMsg + "\r\n");
                     return;
                 }
-
                 if (m__G.mbSuddenStop[0])
                 {
                     AddViewLog("SuddenStop ==");
                     m__G.mbSuddenStop[0] = false;
-
                     if (InvokeRequired) BeginInvoke((MethodInvoker)delegate { btnStartTriggeredGrab.Enabled = true; });
                     else btnStartTriggeredGrab.Enabled = true;
 
@@ -2051,7 +2035,6 @@ namespace CSH030Ex
                 endTriggerTime = endTime;
 
                 resTime = (m__G.oCam[0].mBeforeTime - startTime) / (double)lTimerFrequency;
-
                 if (m__G.oCam[0].mMatroxMsg.Contains("Timeout 3"))
                 {
                     try { AddViewLog("    A_E Trigger Timeout Error " + m__G.oCam[0].mMatroxMsg + "\r\n"); }
@@ -2061,37 +2044,29 @@ namespace CSH030Ex
                 if (m__G.m_bAutoLastFrame)
                 {
                     HasAutoLastFrame = false;
-
                     if (lgrabbedFrame < m__G.oCam[0].mTargetTriggerCount)
                     {
                         HasAutoLastFrame = true;
-
                         int framefromtrigger = lgrabbedFrame;
                         long modeChangeFrom = 0;
                         long modeChangeTo = 0;
-
                         SupremeTimer.QueryPerformanceCounter(ref modeChangeFrom);
                         m__G.fVision.CameraReset(2, true);
                         SupremeTimer.QueryPerformanceCounter(ref modeChangeTo);
-
                         while (lgrabbedFrame < m__G.oCam[0].mTargetTriggerCount)
                         {
                             m__G.oCam[0].GrabB(lgrabbedFrame, true);
                             lgrabbedFrame++;
                         }
-
                         m__G.fVision.CameraReset(2, false);
                         m__G.oCam[0].SetTriggeredframeCount(lgrabbedFrame);
-
                         resTime = (modeChangeTo - modeChangeFrom) / (double)lTimerFrequency;
                         strAutoLastFrame = framefromtrigger.ToString();
 
                         if (m__G.oCam[0].mTargetTriggerCount > 50 && m__G.m_bSaveLostTestSet)
                         {
                             string fileName = m__G.m_RootDirectory + "\\Result\\RawData\\ImgAna\\" + m__G.oCam[0].mTargetTriggerCount.ToString() + "\\";
-
                             if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
-
                             for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
                             {
                                 string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
@@ -2104,47 +2079,37 @@ namespace CSH030Ex
                 if (m__G.m_bSaveImage && m__G.oCam[0].mTargetTriggerCount == m__G.m_SaveImageCount)
                 {
                     string fileName = m__G.m_RootDirectory + "\\Result\\RawData\\TestIamge\\";
-
                     if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
-
                     for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
                     {
                         string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
                         m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
                     }
                 }
-
                 m__G.fGraph.Drive_LEDs(0, 0);
-
                 m__G.mFAL.mCandidateIndex = 0;
                 SupremeTimer.QueryPerformanceCounter(ref startTime);
 
-                m__G.oCam[0].mFAL.mGotoLoopCount = 0;
-                m__G.oCam[0].mFAL.mAccuShiftX = 0;
-                m__G.oCam[0].mFAL.mAccuShiftY = 0;
+                MILlib.mFAL.mGotoLoopCount = 0;
+                MILlib.mFAL.mAccuShiftX = 0;
+                MILlib.mFAL.mAccuShiftY = 0;
 
-                if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process Start\r\n");
-
-                if (m__G.oCam[0].mTargetTriggerCount < 20) lmaxThread = 1;
-
-                if (mbEulerMeasureApply) m__G.oCam[0].mFAL.ValidateEulerRotation(false);
-                else m__G.oCam[0].mFAL.ValidateEulerRotation(mbEulerSimpleApply);
-
-                if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process Start.. Thread Count = " + lmaxThread.ToString() + "\r\n");
-
-                if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount)
-                    m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread, setSubMarkRef: true);
-                else
-                    m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread, setSubMarkRef: true);
+                //if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process Start\r\n");
+                //if (m__G.oCam[0].mTargetTriggerCount < 20) lmaxThread = 1;
+                //if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process Start.. Thread Count = " + lmaxThread.ToString() + "\r\n");
+                //if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount)
+                //    m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread, setSubMarkRef: true);
+                //else
+                //    m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread, setSubMarkRef: true);
 
                 if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process End\r\n");
 
                 SupremeTimer.QueryPerformanceCounter(ref endTime);
                 resTime = (endTime - startTime) / (double)lTimerFrequency;
 
-                int gotoCount = m__G.oCam[0].mFAL.mGotoLoopCount;
-                int accShiftX = m__G.oCam[0].mFAL.mAccuShiftX;
-                int accShiftY = m__G.oCam[0].mFAL.mAccuShiftY;
+                int gotoCount = MILlib.mFAL.mGotoLoopCount;
+                int accShiftX = MILlib.mFAL.mAccuShiftX;
+                int accShiftY = MILlib.mFAL.mAccuShiftY;
 
                 string strRes = "\t" + m__G.oCam[0].mTargetTriggerCount.ToString() + "\t>>\t" + triggergrabbedCnt.ToString() + "\t" + lgrabbedFrame.ToString() + " " + HasAutoLastFrame.ToString() + "\t" + resTime.ToString("F3") + " sec.\r\n";
 
@@ -2172,70 +2137,73 @@ namespace CSH030Ex
 
                 int saveFrameCount = m__G.oCam[0].mTargetTriggerCount;
                 int receivedTriggerCount = Math.Max(0, Math.Min(triggergrabbedCnt, saveFrameCount));
-                imageSaveTask = Task.Run(() =>
+                if (m__G.m_bSaveFImage)
                 {
-                    if (m__G.m_bSaveFImage)
+                    imageSaveTask = Task.Run(() =>
                     {
-                        string sDate = DateTime.Now.ToString("yyMMddHHmmss");
-                        string fileName = m__G.m_RootDirectory + string.Format("\\Result\\RawData\\User\\{0}_Image{1}\\", sDate, saveFrameCount);
-
-                        if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
-
-                        DriveInfo drive = new DriveInfo(Path.GetPathRoot(fileName));
-
-                        if (drive.IsReady)
+                        if (m__G.m_bSaveFImage)
                         {
-                            if (drive.AvailableFreeSpace <= mlimit)
-                            {
-                                double freeGB = drive.AvailableFreeSpace / (double)GB;
+                            string sDate = DateTime.Now.ToString("yyMMddHHmmss");
+                            string fileName = m__G.m_RootDirectory + string.Format("\\Result\\RawData\\User\\{0}_Image{1}\\", sDate, saveFrameCount);
 
-                                MessageBox.Show($"남은 용량 : {freeGB:F1} GB\n불필요한 파일을 삭제해 주세요.",
-                                    "용량 부족",
-                                    MessageBoxButtons.OK,
-                                    MessageBoxIcon.Warning);
-                            }
-                            else
+                            if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
+
+                            DriveInfo drive = new DriveInfo(Path.GetPathRoot(fileName));
+
+                            if (drive.IsReady)
                             {
-                                for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
+                                if (drive.AvailableFreeSpace <= mlimit)
                                 {
-                                    string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                                    m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                    double freeGB = drive.AvailableFreeSpace / (double)GB;
+
+                                    MessageBox.Show($"남은 용량 : {freeGB:F1} GB\n불필요한 파일을 삭제해 주세요.",
+                                        "용량 부족",
+                                        MessageBoxButtons.OK,
+                                        MessageBoxIcon.Warning);
+                                }
+                                else
+                                {
+                                    for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
+                                    {
+                                        string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
+                                        m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                    }
                                 }
                             }
-                        }
 
-                        if (m__G.m_bSaveVideo)
-                        {
-                            string videoFile = fileName + "Result.mp4";
-                            string firstImageFile = fileName + "Ana0.bmp";
-
-                            if (File.Exists(firstImageFile))
+                            if (m__G.m_bSaveVideo)
                             {
-                                using (Mat firstImage = Cv2.ImRead(firstImageFile, ImreadModes.Color))
+                                string videoFile = fileName + "Result.mp4";
+                                string firstImageFile = fileName + "Ana0.bmp";
+
+                                if (File.Exists(firstImageFile))
                                 {
-                                    if (!firstImage.Empty())
+                                    using (Mat firstImage = Cv2.ImRead(firstImageFile, ImreadModes.Color))
                                     {
-                                        int width = firstImage.Width;
-                                        int height = firstImage.Height;
-                                        double fps = 60.0;
-
-                                        using (VideoWriter writer = new VideoWriter(videoFile, FourCC.FromString("mp4v"), fps, new OpenCvSharp.Size(width, height)))
+                                        if (!firstImage.Empty())
                                         {
-                                            if (!writer.IsOpened())
+                                            int width = firstImage.Width;
+                                            int height = firstImage.Height;
+                                            double fps = 60.0;
+
+                                            using (VideoWriter writer = new VideoWriter(videoFile, FourCC.FromString("mp4v"), fps, new OpenCvSharp.Size(width, height)))
                                             {
-                                                MessageBox.Show("VideoWriter Open Fail");
-                                            }
-                                            else
-                                            {
-                                                for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
+                                                if (!writer.IsOpened())
                                                 {
-                                                    string imageFile = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-
-                                                    if (!File.Exists(imageFile)) continue;
-
-                                                    using (Mat img = Cv2.ImRead(imageFile, ImreadModes.Color))
+                                                    MessageBox.Show("VideoWriter Open Fail");
+                                                }
+                                                else
+                                                {
+                                                    for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
                                                     {
-                                                        if (!img.Empty()) writer.Write(img);
+                                                        string imageFile = fileName + "Ana" + imgIndex.ToString() + ".bmp";
+
+                                                        if (!File.Exists(imageFile)) continue;
+
+                                                        using (Mat img = Cv2.ImRead(imageFile, ImreadModes.Color))
+                                                        {
+                                                            if (!img.Empty()) writer.Write(img);
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2244,133 +2212,134 @@ namespace CSH030Ex
                                 }
                             }
                         }
-                    }
 
-                    if (m__G.m_bSaveNgImage && saveFrameCount > 0)
-                    {
-                        if (saveFrameCount >= 500)
+                        if (m__G.m_bSaveNgImage && saveFrameCount > 0)
                         {
-                            // 검사 시작 시 설정값 고정.
-                            int startIndex = MyOwner.m_ngStartFrameIndex;
-                            int endIndex = Math.Min(MyOwner.m_ngEndFrameIndex, saveFrameCount - 1);
-                            double maxUm = MyOwner.m_ngMaxUm;
-                            double maxArcmin = MyOwner.m_ngMaxArcmin;
-
-                            double umScale = 5.5 / Global.LensMag;
-                            double arcminScale = 180.0 / Math.PI * 60.0;
-
-                            double[][] axisData =
+                            if (saveFrameCount >= 500)
                             {
-            m__G.oCam[0].mC_pX,
-            m__G.oCam[0].mC_pY,
-            m__G.oCam[0].mC_pZ,
-            m__G.oCam[0].mC_pTX,
-            m__G.oCam[0].mC_pTY,
-            m__G.oCam[0].mC_pTZ
-        };
+                                // 검사 시작 시 설정값 고정.
+                                int startIndex = MyOwner.m_ngStartFrameIndex;
+                                int endIndex = Math.Min(MyOwner.m_ngEndFrameIndex, saveFrameCount - 1);
+                                double maxUm = MyOwner.m_ngMaxUm;
+                                double maxArcmin = MyOwner.m_ngMaxArcmin;
 
-                            bool validSettings = startIndex >= 0 && startIndex <= endIndex
-                                && !double.IsNaN(maxUm) && !double.IsInfinity(maxUm) && maxUm > 0
-                                && !double.IsNaN(maxArcmin) && !double.IsInfinity(maxArcmin) && maxArcmin > 0
-                                && !double.IsNaN(umScale) && !double.IsInfinity(umScale) && umScale > 0;
+                                double umScale = 5.5 / Global.LensMag;
+                                double arcminScale = 180.0 / Math.PI * 60.0;
 
-                            bool validArrays = true;
-
-                            for (int axis = 0; axis < axisData.Length; axis++)
-                            {
-                                if (axisData[axis] == null || axisData[axis].Length < saveFrameCount)
+                                double[][] axisData =
                                 {
-                                    validArrays = false;
-                                    break;
-                                }
-                            }
+                                    m__G.oCam[0].mC_pX,
+                                    m__G.oCam[0].mC_pY,
+                                    m__G.oCam[0].mC_pZ,
+                                    m__G.oCam[0].mC_pTX,
+                                    m__G.oCam[0].mC_pTY,
+                                    m__G.oCam[0].mC_pTZ
+                                };
 
-                            if (validSettings && validArrays)
-                            {
-                                bool needToSaveImage = false;
+                                bool validSettings = startIndex >= 0 && startIndex <= endIndex
+                                    && !double.IsNaN(maxUm) && !double.IsInfinity(maxUm) && maxUm > 0
+                                    && !double.IsNaN(maxArcmin) && !double.IsInfinity(maxArcmin) && maxArcmin > 0
+                                    && !double.IsNaN(umScale) && !double.IsInfinity(umScale) && umScale > 0;
 
-                                for (int frame = startIndex; frame <= endIndex; frame++)
+                                bool validArrays = true;
+
+                                for (int axis = 0; axis < axisData.Length; axis++)
                                 {
-                                    for (int axis = 0; axis < 6; axis++)
+                                    if (axisData[axis] == null || axisData[axis].Length < saveFrameCount)
                                     {
-                                        int neighbor1 = frame == 0 ? 1 : frame - 1;
-                                        int neighbor2 = frame == 0 ? 2 : frame == saveFrameCount - 1 ? frame - 2 : frame + 1;
+                                        validArrays = false;
+                                        break;
+                                    }
+                                }
 
-                                        double current = axisData[axis][frame];
-                                        double value1 = axisData[axis][neighbor1];
-                                        double value2 = axisData[axis][neighbor2];
+                                if (validSettings && validArrays)
+                                {
+                                    bool needToSaveImage = false;
 
-                                        // 현재 Frame이 마크 검출 실패·누락이면 즉시 저장 대상.
-                                        if (!IsValidNgImageValue(current))
+                                    for (int frame = startIndex; frame <= endIndex; frame++)
+                                    {
+                                        for (int axis = 0; axis < 6; axis++)
                                         {
+                                            int neighbor1 = frame == 0 ? 1 : frame - 1;
+                                            int neighbor2 = frame == 0 ? 2 : frame == saveFrameCount - 1 ? frame - 2 : frame + 1;
+
+                                            double current = axisData[axis][frame];
+                                            double value1 = axisData[axis][neighbor1];
+                                            double value2 = axisData[axis][neighbor2];
+
+                                            // 현재 Frame이 마크 검출 실패·누락이면 즉시 저장 대상.
+                                            if (!IsValidNgImageValue(current))
+                                            {
+                                                needToSaveImage = true;
+                                                break;
+                                            }
+
+                                            // 위치: µm / 각도: arcmin으로 환산.
+                                            double scale = axis < 3 ? umScale : arcminScale;
+                                            current *= scale;
+                                            value1 *= scale;
+                                            value2 *= scale;
+
+                                            // 이웃 실패값은 변화량 계산에 사용하지 않음.
+                                            // 이웃 Frame 자체는 설정된 검사 범위에 포함되면 별도로 검출됨.
+                                            if (!IsValidNgImageValue(value1) || !IsValidNgImageValue(value2)) continue;
+
+                                            // 중간 Frame은 앞뒤 평균, 양 끝은 인접 두 점으로 예상값 계산.
+                                            double reference = frame == 0 || frame == saveFrameCount - 1
+                                                ? 2.0 * value1 - value2
+                                                : (value1 + value2) / 2.0;
+
+                                            double difference = current - reference;
+                                            double limit = axis < 3 ? maxUm : maxArcmin;
+
+                                            if (!IsFiniteNgImageValue(difference) || Math.Abs(difference) <= limit) continue;
+
                                             needToSaveImage = true;
                                             break;
                                         }
-                                        
-                                        // 위치: µm / 각도: arcmin으로 환산.
-                                        double scale = axis < 3 ? umScale : arcminScale;
-                                        current *= scale;
-                                        value1 *= scale;
-                                        value2 *= scale;
 
-                                        // 이웃 실패값은 변화량 계산에 사용하지 않음.
-                                        // 이웃 Frame 자체는 설정된 검사 범위에 포함되면 별도로 검출됨.
-                                        if (!IsValidNgImageValue(value1) || !IsValidNgImageValue(value2)) continue;
-
-                                        // 중간 Frame은 앞뒤 평균, 양 끝은 인접 두 점으로 예상값 계산.
-                                        double reference = frame == 0 || frame == saveFrameCount - 1
-                                            ? 2.0 * value1 - value2
-                                            : (value1 + value2) / 2.0;
-
-                                        double difference = current - reference;
-                                        double limit = axis < 3 ? maxUm : maxArcmin;
-
-                                        if (!IsFiniteNgImageValue(difference) || Math.Abs(difference) <= limit) continue;
-
-                                        needToSaveImage = true;
-                                        break;
+                                        // 한 Frame이라도 NG이면 추가 검사 없이 전체 이미지 저장.
+                                        if (needToSaveImage) break;
                                     }
 
-                                    // 한 Frame이라도 NG이면 추가 검사 없이 전체 이미지 저장.
-                                    if (needToSaveImage) break;
-                                }
-                                
-                                if (needToSaveImage)
-                                {
-                                    string sDate = DateTime.Now.ToString("yyMMddHHmmssfff");
-                                    string fileName = Path.Combine(m__G.m_RootDirectory, "Result", "RawData", "NG", sDate, "Image" + saveFrameCount.ToString());
-
-                                    DriveInfo drive = new DriveInfo(Path.GetPathRoot(fileName));
-
-                                    if (drive.IsReady)
+                                    if (needToSaveImage)
                                     {
-                                        if (drive.AvailableFreeSpace <= mlimit)
-                                        {
-                                            double freeGB = drive.AvailableFreeSpace / (double)GB;
+                                        string sDate = DateTime.Now.ToString("yyMMddHHmmssfff");
+                                        string fileName = Path.Combine(m__G.m_RootDirectory, "Result", "RawData", "NG", sDate, "Image" + saveFrameCount.ToString());
 
-                                            MessageBox.Show($"남은 용량 : {freeGB:F1} GB\n불필요한 파일을 삭제해 주세요.", "용량 부족", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                                        }
-                                        else
-                                        {
-                                            if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
+                                        DriveInfo drive = new DriveInfo(Path.GetPathRoot(fileName));
 
-                                            // NG 검출 시 전체 Frame 저장.
-                                            for (int imgIndex = 0; imgIndex < receivedTriggerCount; imgIndex++)
+                                        if (drive.IsReady)
+                                        {
+                                            if (drive.AvailableFreeSpace <= mlimit)
                                             {
-                                                string savefilename = Path.Combine(fileName, "Ana" + imgIndex.ToString() + ".bmp");
-                                                m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                                double freeGB = drive.AvailableFreeSpace / (double)GB;
+
+                                                MessageBox.Show($"남은 용량 : {freeGB:F1} GB\n불필요한 파일을 삭제해 주세요.", "용량 부족", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                            }
+                                            else
+                                            {
+                                                if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
+
+                                                // NG 검출 시 전체 Frame 저장.
+                                                for (int imgIndex = 0; imgIndex < receivedTriggerCount; imgIndex++)
+                                                {
+                                                    string savefilename = Path.Combine(fileName, "Ana" + imgIndex.ToString() + ".bmp");
+                                                    m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            else
-                            {
-                                AddViewLog("[NG Image] 검사 범위, 임계값, 배율 또는 배열 길이 오류로 저장 검사를 생략했습니다.\r\n");
+                                else
+                                {
+                                    AddViewLog("[NG Image] 검사 범위, 임계값, 배율 또는 배열 길이 오류로 저장 검사를 생략했습니다.\r\n");
+                                }
                             }
                         }
-                    }
-                });
+                    });
+                }
+
 
                 if (!m__G.m_bNoHostPC)
                 {
@@ -2385,6 +2354,19 @@ namespace CSH030Ex
                         m__G.oCam[0].SetTriggeredframeCount(m__G.oCam[0].mTargetTriggerCount);
 
                         if (!m__G.m_bHideAllGraph) AddViewLog("MakeSaveResult " + m__G.oCam[0].mTargetTriggerCount.ToString() + "\r\n");
+                        //  백그라운드 영상처리 완료 대기 ( 무한 대기 방지 : 30초 제한 )
+                        int waitStartTick = Environment.TickCount;
+                        while (!m__G.oCam[0].idleBackgroundResizeSourceImg)
+                        {
+                            if (Environment.TickCount - waitStartTick > 30000)
+                            {
+                                AddViewLog("[Warning] Background Vision Process Timeout (30sec) - processed " + m__G.oCam[0].numTriggeredImagePreprocessed.ToString() + "\r\n");
+                                break;
+                            }
+                            Thread.Sleep(10);
+                        }
+                        if (m__G.oCam[0].mBackgroundErrMsg.Length > 0)
+                            AddViewLog("[Error] Background Vision Process : " + m__G.oCam[0].mBackgroundErrMsg + "\r\n");
 
                         byte[] sDatabuffer = MyOwner.MakeSaveResult(triggergrabbedCnt);
                         int framCnt = m__G.oCam[0].mTargetTriggerCount;
@@ -2458,31 +2440,31 @@ namespace CSH030Ex
                 }
 
                 // Cal with Second Mark Set
-                for (int mi = 1; mi < m__G.mFAL.GetNumFMICandidate(); mi++)
-                {
-                    m__G.mFAL.mCandidateIndex = mi;
-                    m__G.mFAL.mFZM.mbCompY = m__G.mFAL.mCandidateIndex;
-                    m__G.fVision.ChangeFiducialMark(mi);
+                //for (int mi = 1; mi < m__G.mFAL.GetNumFMICandidate(); mi++)
+                //{
+                //    m__G.mFAL.mCandidateIndex = mi;
+                //    m__G.mFAL.mFZM.mbCompY = m__G.mFAL.mCandidateIndex;
+                //    m__G.fVision.ChangeFiducialMark(mi);
 
-                    lmaxThread = m__G.mMaxThread;
+                //    lmaxThread = m__G.mMaxThread;
 
-                    if (m__G.oCam[0].mTargetTriggerCount < 20) lmaxThread = 1;
+                //    if (m__G.oCam[0].mTargetTriggerCount < 20) lmaxThread = 1;
 
-                    if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount) m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread, setSubMarkRef: true);
-                    else m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread, setSubMarkRef: true);
+                //    if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount) m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread, setSubMarkRef: true);
+                //    else m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread, setSubMarkRef: true);
 
-                    lResultFile = MyOwner.WriteResultBin(m__G.mFAL.mCandidateIndex);
-                }
+                //    lResultFile = MyOwner.WriteResultBin(m__G.mFAL.mCandidateIndex);
+                //}
 
                 m__G.mFAL.mFZM.mbCompY = 0;
-                m__G.fVision.ChangeFiducialMark(0);
+                //m__G.fVision.ChangeFiducialMark(0);
 
                 if (m__G.mbSuddenStop[0]) AddViewLog("Stop Waiting Trigger. " + timeForTrigger.ToString("F3") + "sec Wait\r\n");
 
                 m__G.mFAL.mCandidateIndex = 0;
-                m__G.fVision.ChangeFiducialMark(0);
+                //m__G.fVision.ChangeFiducialMark(0);
 
-                m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+                //MILlib.mFAL.RecoverFromBackupFMI();
                 m__G.mbSuddenStop[0] = false;
 
                 if (InvokeRequired) BeginInvoke((MethodInvoker)delegate { btnStartTriggeredGrab.Enabled = true; });
@@ -2492,7 +2474,18 @@ namespace CSH030Ex
                 m__G.mIDLEcount = 0;
 
                 if (m__G.mbSuddenStop[0]) break;
+
+                //////////  다음은 검증용
+                ////////string lstr = "";
+                ////////for (int i = 0; i < m__G.oCam[0].dAFZM_FrameCount; i++)
+                ////////{
+                ////////    //m__G.oCam[0].mGrabAbsTiming[i] = (MILlib.mGrabTiming[i] - MILlib.mGrabTiming[0]) / (double)(lTimerFrequency);
+                ////////    //lstr += m__G.oCam[0].mGrabAbsTiming[i].ToString("F4") + "\r\n";
+                ////////}
+                ////////ClearViewLog();
+                ////////AddViewLog(lstr);
             }
+
 
             m__G.fGraph.Drive_LEDs(0, 0);
             mbStartTriggerTest = false;
@@ -2509,13 +2502,13 @@ namespace CSH030Ex
         public void InitializeEulerMatrix()
         {
             mbEulerSimpleApply = false;
-            m__G.oCam[0].mFAL.ValidateEulerRotation(mbEulerSimpleApply); //  측정시에는 Euler Anlge Rotation 적용하지 않은상태에서 RAw Data 추출.
+            MILlib.mFAL.ValidateEulerRotation(mbEulerSimpleApply); //  측정시에는 Euler Anlge Rotation 적용하지 않은상태에서 RAw Data 추출.
 
             m__G.fVision.mPhiThetaPsi[0] = 0;
             m__G.fVision.mPhiThetaPsi[1] = 0;
             m__G.fVision.mPhiThetaPsi[2] = 0;
 
-            m__G.oCam[0].mFAL.SetEulerAngle(m__G.fVision.mPhiThetaPsi);
+            MILlib.mFAL.SetEulerAngle(m__G.fVision.mPhiThetaPsi);
             string eulerFile = m__G.m_RootDirectory + "\\DoNotTouch\\EulerAngle" + m__G.fVision.camID0 + ".txt";
             StreamWriter wr = new StreamWriter(eulerFile);
             wr.WriteLine(m__G.fVision.mPhiThetaPsi[0].ToString("F8"));
@@ -2630,8 +2623,8 @@ namespace CSH030Ex
                     luw[i - Xstart].X = m__G.oCam[0].mC_pX[i];
                     luw[i - Xstart].Y = m__G.oCam[0].mC_pZ[i];
                 }
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(luv, Xend - Xstart, ref slopeV, ref offset);
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(luw, Xend - Xstart, ref slopeW, ref offset);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(luv, Xend - Xstart, ref slopeV, ref offset);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(luw, Xend - Xstart, ref slopeW, ref offset);
 
                 m__G.fVision.mPhiThetaPsi[0] = 0;
                 m__G.fVision.mPhiThetaPsi[1] = Math.Atan(slopeW);
@@ -2647,8 +2640,8 @@ namespace CSH030Ex
                     luw[i - Xstart].X = m__G.oCam[0].mC_pY[i];
                     luw[i - Xstart].Y = m__G.oCam[0].mC_pZ[i];
                 }
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(luv, Xend - Xstart, ref slopeV, ref offset);
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(luw, Xend - Xstart, ref slopeW, ref offset);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(luv, Xend - Xstart, ref slopeV, ref offset);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(luw, Xend - Xstart, ref slopeW, ref offset);
 
                 m__G.fVision.mPhiThetaPsi[0] = -Math.Atan(slopeW);
                 m__G.fVision.mPhiThetaPsi[1] = 0;
@@ -2663,14 +2656,14 @@ namespace CSH030Ex
                     luw[i - Xstart].X = m__G.oCam[0].mC_pZ[i];
                     luw[i - Xstart].Y = m__G.oCam[0].mC_pY[i];
                 }
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(luv, Xend - Xstart, ref slopeV, ref offset);
-                m__G.oCam[0].mFAL.mFZM.mcLMS1stPoly(luw, Xend - Xstart, ref slopeW, ref offset);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(luv, Xend - Xstart, ref slopeV, ref offset);
+                MILlib.mFAL.mFZM.mcLMS1stPoly(luw, Xend - Xstart, ref slopeW, ref offset);
 
                 m__G.fVision.mPhiThetaPsi[0] = Math.Atan(slopeW);
                 m__G.fVision.mPhiThetaPsi[1] = -Math.Atan(slopeV);
                 m__G.fVision.mPhiThetaPsi[2] = 0;
             }
-            m__G.oCam[0].mFAL.SetEulerAngle(m__G.fVision.mPhiThetaPsi);
+            MILlib.mFAL.SetEulerAngle(m__G.fVision.mPhiThetaPsi);
             string eulerFile = m__G.m_RootDirectory + "\\DoNotTouch\\EulerAngle" + m__G.fVision.camID0 + ".txt";
             StreamWriter wr = new StreamWriter(eulerFile);
             wr.WriteLine(m__G.fVision.mPhiThetaPsi[0].ToString("F8"));
@@ -2678,7 +2671,7 @@ namespace CSH030Ex
             wr.WriteLine(m__G.fVision.mPhiThetaPsi[2].ToString("F8"));
             wr.Close();
 
-            m__G.oCam[0].mFAL.mFZM.TransferByEulerMatrix(EffframeCount, ref m__G.oCam[0].mC_pX, ref m__G.oCam[0].mC_pY, ref m__G.oCam[0].mC_pZ);
+            MILlib.mFAL.mFZM.TransferByEulerMatrix(EffframeCount, ref m__G.oCam[0].mC_pX, ref m__G.oCam[0].mC_pY, ref m__G.oCam[0].mC_pZ);
             m__G.fVision.UpdateEulerAngle();
         }
         public void StartTriggerTest(int frmCnt = 0)
@@ -2711,11 +2704,11 @@ namespace CSH030Ex
             }
             waitTime = 0;
 
-            //m__G.oCam[0].mFAL.mFastMode = m__G.m_bEulerRotation;   //  FastMode 에서는 계단(튐)현상이 나타나므로 사용하지 않기로 함. 2023.2.23
+            //MILlib.mFAL.mFastMode = m__G.m_bEulerRotation;   //  FastMode 에서는 계단(튐)현상이 나타나므로 사용하지 않기로 함. 2023.2.23
             //m__G.fGraph.mDriverIC.AckSignal(0, false);
             while (true)
             {
-                if (m__G.oCam[0].mFAL.mFAutoLearnLoaded)
+                if (MILlib.mFAL.mFAutoLearnLoaded)
                     break;
                 Thread.Sleep(1);
                 if (waitTime++ > 80)
@@ -2736,7 +2729,7 @@ namespace CSH030Ex
             m__G.mDoingStatus = "Trigger Testing";
             //m__G.fVision.SetOrgExposure(0);
             //m__G.mDoingStatus = "Triggered Measure";
-            m__G.oCam[0].mFAL.BackupFMI();
+            MILlib.mFAL.BackupFMI();
 
             if (frmCnt > 0)
                 m__G.oCam[0].mTargetTriggerCount = frmCnt;
@@ -2814,7 +2807,7 @@ namespace CSH030Ex
                 //m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL, true);
                 m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
 
-                //m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+                //MILlib.mFAL.RecoverFromBackupFMI();
                 //////////////////////////////////////////////////////////////////////////
                 //////////////////////////////////////////////////////////////////////////
                 //mViewLog1.Text += "Call ProcessVisionData\r\n";
@@ -2902,7 +2895,7 @@ namespace CSH030Ex
                         SupremeTimer.QueryPerformanceCounter(ref modeChangeTo);
                         while (lgrabbedFrame < m__G.oCam[0].mTargetTriggerCount)
                         {
-                            m__G.oCam[0].GrabB(lgrabbedFrame, true);  //  milCommonImageGrab 가 아니라 다른데에 Grab 해야 한다. 수정 필요
+                            m__G.oCam[0].GrabB(lgrabbedFrame % MILlib.MAX_TRGGRAB_COUNT, true);  //  milCommonImageGrab 가 아니라 다른데에 Grab 해야 한다. 수정 필요
                             lgrabbedFrame++;
                         }
                         m__G.fVision.CameraReset(2, false);
@@ -2939,9 +2932,9 @@ namespace CSH030Ex
                 //}
                 //if (loopCnt == MaxLoopCnt - 1)    //    임시코드
                 //AddViewLog("Processing .. \t");
-                m__G.oCam[0].mFAL.mGotoLoopCount = 0;
-                m__G.oCam[0].mFAL.mAccuShiftX = 0;
-                m__G.oCam[0].mFAL.mAccuShiftY = 0;
+                MILlib.mFAL.mGotoLoopCount = 0;
+                MILlib.mFAL.mAccuShiftX = 0;
+                MILlib.mFAL.mAccuShiftY = 0;
                 //lgrabbedFrame--;
                 //m__G.fGraph.mDriverIC.AckSignal(0, true);
                 if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("Vision Process Start\r\n"));
@@ -2955,9 +2948,9 @@ namespace CSH030Ex
                 SupremeTimer.QueryPerformanceCounter(ref endTime);
                 resTime = (endTime - startTime) / (double)(lTimerFrequency);
 
-                int gotoCount = m__G.oCam[0].mFAL.mGotoLoopCount;
-                int accShiftX = m__G.oCam[0].mFAL.mAccuShiftX;
-                int accShiftY = m__G.oCam[0].mFAL.mAccuShiftY;
+                int gotoCount = MILlib.mFAL.mGotoLoopCount;
+                int accShiftX = MILlib.mFAL.mAccuShiftX;
+                int accShiftY = MILlib.mFAL.mAccuShiftY;
                 //AddViewLog(lgrabbedFrame.ToString() + " frames with " + lmaxThread.ToString() + " threads" + " took " + resTime.ToString("F3") + " sec." + "GotoLoop Called " + gotoCount.ToString() + " accXS=" + accShiftX.ToString() + " accYS=" + accShiftY.ToString() +  "\r\n");
                 //AddViewLog(lgrabbedFrame.ToString() + " frames with " + lmaxThread.ToString() + " threads" + " took " + resTime.ToString("F3") + " sec.\r\n");
                 string strRes = "\t" + m__G.oCam[0].mTargetTriggerCount.ToString() + "\t>>\t" + triggergrabbedCnt.ToString() + "\t" + lgrabbedFrame.ToString() + " " + HasAutoLastFrame.ToString() + "\t" + resTime.ToString("F3") + " sec.\r\n";
@@ -3155,7 +3148,7 @@ namespace CSH030Ex
             m__G.fVision.ChangeFiducialMark(0);
 
             m__G.fGraph.Drive_LEDs(0, 0);
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mbSuddenStop[0] = false;
             if (InvokeRequired)
             {
@@ -3172,6 +3165,20 @@ namespace CSH030Ex
             mbStartTriggerTest = false;
         }
 
+        public void ClearViewLog()
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    mViewLog1.Text = "";
+                });
+            }
+            else
+            {
+                mViewLog1.Text = "";
+            }
+        }
         public void AddViewLog(string lstr)
         {
             if (InvokeRequired)
@@ -3281,10 +3288,10 @@ namespace CSH030Ex
             int orgmTargetTriggerCount = m__G.oCam[0].mTargetTriggerCount;
             m__G.oCam[0].SetTriggeredframeCount(frmCnt);
 
-            m__G.oCam[0].mFAL.LoadFMICandidate();
+            MILlib.mFAL.LoadFMICandidate();
             m__G.oCam[0].PrepareFineCOG();
-            m__G.oCam[0].mFAL.BackupFMI();
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.BackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.oCam[0].ForceTriggerTime();
 
             m__G.fVision.ProcessVisionData(frmCnt, maxThread, setSubMarkRef: true);
@@ -3358,7 +3365,7 @@ namespace CSH030Ex
             }
             m__G.mDoingStatus = "IDLE";
             m__G.mIDLEcount = 0;
-            m__G.oCam[0].mFAL.RecoverFromBackupFMI();
+            MILlib.mFAL.RecoverFromBackupFMI();
             m__G.mbSuddenStop[0] = false;
 
             if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("StartContinuousTest end : {0} ms\r\n", sw.ElapsedMilliseconds));
