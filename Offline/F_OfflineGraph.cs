@@ -28,6 +28,7 @@ namespace CSH030Ex
         static int sCount;
         static string[] sFiles;
         static F_OfflineGraph sOpen;
+        static string[] sCsv;           //  ActroRawData 형식 CSV ( SetLast 시점 스냅샷 )
 
         //  차트별 데이터 ( chart.Tag )
         class ChartInfo
@@ -50,6 +51,7 @@ namespace CSH030Ex
             sValues = values;
             sCount = count;
             sFiles = files;
+            sCsv = BuildActroRawData(count);
             if (sOpen != null && !sOpen.IsDisposed)
                 sOpen.Close();                              //  이전 결과 창은 닫음
         }
@@ -98,13 +100,61 @@ namespace CSH030Ex
             Panel top = new Panel { Dock = DockStyle.Top, Height = 32 };
             Button btnReset = new Button { Text = "전체 원복", Width = 100, Dock = DockStyle.Left };
             btnReset.Click += (o, e) => mCharts.ForEach(ResetZoom);
+            Button btnCsv = new Button { Text = "ActroRawData 저장", Width = 140, Dock = DockStyle.Left };
+            btnCsv.Click += (o, e) => SaveActroRawData(count);
             Label help = new Label { Text = "  휠 : X 확대/축소    Ctrl+휠 : Y 확대/축소    더블클릭 : 해당 그래프 원복    점에 마우스 : #인덱스 / 파일명 / 값    회색 띠 : 검출 실패",
                                      Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
             top.Controls.Add(help);
+            top.Controls.Add(btnCsv);       //  Dock Left : 나중에 추가한 것이 왼쪽 → [전체 원복] [ActroRawData 저장] 순
             top.Controls.Add(btnReset);
 
             Controls.Add(tlp);
             Controls.Add(top);
+        }
+
+        //  F_Main.MakeSaveResult 의 ActroRawData CSV 와 동일 형식
+        //  ( OIS 옵션별 열 순서 / F2 / 0 → 99999 / COMP 는 0 유지 / OmmZ 부호 반전 없음 )
+        static string[] BuildActroRawData(int count)
+        {
+            Global g = Global.GetInstance();
+            S2System.Vision.MILlib cam = g.oCam[0];
+            double umscale = 5.5 / Global.LensMag;
+            double minscale = 180 / Math.PI * 60;
+            Func<double, double> nz = v => v == 0 ? 99999 : v;
+            Func<double, double, double, string> f3 = (a, b, c) => string.Format("{0:0.00},{1:0.00},{2:0.00}", a, b, c);
+
+            List<string> lines = new List<string>();
+            string head = g.m_bOISOption ? "X,Y,Z,COMP_TX,COMP_TY,COMP_TZ,TX,TY,TZ" : "X,Y,Z,TX,TY,TZ,COMP_TX,COMP_TY,COMP_TZ";
+            if (g.m_bPseudoOMM) head += ",OmmX,OmmY,OmmZ,OmmTZ,OmmrX,OmmrY,OmmrZ,OmmrTZ";
+            lines.Add(head);
+
+            for (int i = 0; i < count; i++)
+            {
+                string xyz = f3(nz(cam.mC_pX[i] * umscale), nz(cam.mC_pY[i] * umscale), nz(cam.mC_pZ[i] * umscale));
+                string t   = f3(nz(cam.mC_pTX[i] * minscale), nz(cam.mC_pTY[i] * minscale), nz(cam.mC_pTZ[i] * minscale));
+                string c   = f3(cam.mPrism_pTX[i] * minscale, cam.mPrism_pTY[i] * minscale, cam.mPrism_pTZ[i] * minscale);
+                string line = g.m_bOISOption ? xyz + "," + c + "," + t : xyz + "," + t + "," + c;
+                if (g.m_bPseudoOMM)
+                    line += "," + f3(nz(cam.mPOMM_X[i] * umscale), nz(cam.mPOMM_Y[i] * umscale), nz(cam.mPOMM_Z[i] * umscale))
+                          + string.Format(",{0:0.00},", nz(cam.mPOMM_TZ[i] * minscale))
+                          + f3(nz(cam.mPOMM_rX[i]), nz(cam.mPOMM_rY[i]), nz(cam.mPOMM_rZ[i]))
+                          + string.Format(",{0:0.00}", nz(cam.mPOMM_rTZ[i] * minscale));
+                lines.Add(line);
+            }
+            return lines.ToArray();
+        }
+
+        void SaveActroRawData(int count)
+        {
+            using (SaveFileDialog dlg = new SaveFileDialog())
+            {
+                dlg.Filter = "CSV(*.csv)|*.csv";
+                dlg.FileName = string.Format("ActroRawData_{0}_{1}.csv", count, DateTime.Now.ToString("HHmmss"));
+                if (mFiles != null && mFiles.Length > 0)
+                    dlg.InitialDirectory = Path.GetDirectoryName(mFiles[0]);
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                File.WriteAllLines(dlg.FileName, sCsv);
+            }
         }
 
         Chart MakeChart(string name, double[] v, bool[] fail, int count)

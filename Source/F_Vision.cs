@@ -4167,6 +4167,21 @@ namespace CSH030Ex
                         Cv2.Line(lOverlayedImg, x, y - 10, x, y + 10, Scalar.OrangeRed, 1, LineTypes.Link4);
                     }
                 }
+#if OFFLINE
+                //  OFFLINE + PseudoOMM : 검출 위치 마킹 (Side=[0], Top=[3])
+                if (m__G.m_bPseudoOMM && m__G.oCam[0].mPseudoPtsOrg != null)
+                {
+                    foreach (int pi in new int[] { 0, 3 })
+                    {
+                        OpenCvSharp.Point2d p = m__G.oCam[0].mPseudoPtsOrg[pi];
+                        if (p.X == 0 && p.Y == 0) continue;
+                        int x = (int)Math.Round(p.X);
+                        int y = (int)Math.Round(p.Y);
+                        Cv2.Line(lOverlayedImg, x - 10, y, x + 10, y, Scalar.Yellow, 1, LineTypes.Link4);
+                        Cv2.Line(lOverlayedImg, x, y - 10, x, y + 10, Scalar.Yellow, 1, LineTypes.Link4);
+                    }
+                }
+#endif
                 if (withID)
                 {
                     // ID Mark Position

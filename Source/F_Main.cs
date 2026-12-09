@@ -2449,19 +2449,22 @@ namespace CSH030Ex
             {
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmX[i] == 0) sResult.pOmmX[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmX[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
                 }
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmY[i] == 0) sResult.pOmmY[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmY[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
                 }
                 for (i = 0; i < framCnt; i++)
                 {
-                    double ommZToSend = i >= validFrameCount ? MissingFrameValue : -sResult.pOmmZ[i];
+                    if (sResult.pOmmZ[i] == 0) sResult.pOmmZ[i] = 99999;
+                    double ommZToSend = i >= validFrameCount ? MissingFrameValue : (sResult.pOmmZ[i] == 99999 ? 99999 : -sResult.pOmmZ[i]);  //  검출 실패값은 부호 반전하지 않음
                     data = BitConverter.GetBytes(ommZToSend);
                     //data = BitConverter.GetBytes(-sResult.pOmmZ[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
@@ -2469,30 +2472,35 @@ namespace CSH030Ex
                 }
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmTZ[i] == 0) sResult.pOmmTZ[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmTZ[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
                 }
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmrX[i] == 0) sResult.pOmmrX[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmrX[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
                 }
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmrY[i] == 0) sResult.pOmmrY[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmrY[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
                 }
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmrZ[i] == 0) sResult.pOmmrZ[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmrZ[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
                 }
                 for (i = 0; i < framCnt; i++)
                 {
+                    if (sResult.pOmmrTZ[i] == 0) sResult.pOmmrTZ[i] = 99999;
                     data = BitConverter.GetBytes(sResult.pOmmrTZ[i]);
                     Array.Copy(data, 0, dataBuf, curCount, data.Length);
                     curCount += data.Length;
