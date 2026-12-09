@@ -396,13 +396,21 @@ namespace S2System.Vision
         //    mMScalePitch[1] = Ry;
         //}
 
-        private static byte[][] staticImgBuf = new byte[15000][];
+        //  Grab 원본 임시 버퍼 : 받은 즉시 Crop 하고 다시 읽지 않으므로 프레임별로 보관할 필요 없음
+        //  ( 기존 staticImgBuf[15000] = 1800 x 342 x 15000 = 약 9.2GB 상시 점유 ) → 스레드별 1 개 ( Hook 이 여러 스레드에서 동시 호출되므로 )
+        [ThreadStatic] private static byte[] tRawImgBuf;
+        private static byte[] GetRawImgBuf()
+        {
+            int len = nSizeX * nSizeY;
+            if (tRawImgBuf == null || tRawImgBuf.Length != len)
+                tRawImgBuf = new byte[len];
+            return tRawImgBuf;
+        }
 
         public void ImageProcManager()
         {
             for (int k = 0; k < 15000; k++)
             {
-                staticImgBuf[k] = new byte[1800 * 342];
                 mFAL.mSourceImg[k] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1);
                 mFAL.mSourceImg2[k] = new Mat(420, 550, MatType.CV_8UC1);
                 mFAL.mOMMSImg[k] = new Mat(190, 550, MatType.CV_8UC1);
@@ -420,9 +428,10 @@ namespace S2System.Vision
         }
         static void AddImageToQueue(int imageIndex)
         {
-            MIL.MbufGet2d(milCommonImageGrab[imageIndex% MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[imageIndex]);
+            byte[] raw = GetRawImgBuf();
+            MIL.MbufGet2d(milCommonImageGrab[imageIndex% MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, raw);
 
-            StaticCropImage(imageIndex, imageIndex);
+            StaticCropImage(raw, imageIndex);
 
             //queues[k].Enqueue(imageIndex);
 
@@ -1311,7 +1320,7 @@ namespace S2System.Vision
         {
             MIL.MdigGrab(milDigitizer, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
             MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
-            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);
+            //MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             MIL.MbufCopy(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], milImageDisp);
             Mat cropImg = MbufToCropMat(index);
 
@@ -1495,11 +1504,9 @@ namespace S2System.Vision
             //        MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, buf);
             //}
 
-            if (bPseudoOMM)
-            {
-                mFAL.mOMMSImg[nbuf] = new Mat();
-                mFAL.mOMMTImg[nbuf] = new Mat();
-            }
+            //  PseudoOMM 영상은 지역 Mat 으로 완성한 뒤 배열에 넣는다. ( StaticCropImage 와 동일한 이유 )
+            Mat ommS = null;
+            Mat ommT = null;
             mFAL.mSourceImg[nbuf].SetTo(new Scalar(0));
             mFAL.mSourceImg2[nbuf].SetTo(new Scalar(0));
 
@@ -1517,11 +1524,16 @@ namespace S2System.Vision
                     if (bPseudoOMM)
                     {
                         if (i == 0)
-                            srcRoi.CopyTo(mFAL.mOMMSImg[nbuf]);
+                            ommS = srcRoi.Clone();
                         else if (i == 2)
-                            srcRoi.CopyTo(mFAL.mOMMTImg[nbuf]);
+                            ommT = srcRoi.Clone();
                     }
                 }
+            }
+            if (bPseudoOMM)
+            {
+                mFAL.mOMMSImg[nbuf] = ommS;
+                mFAL.mOMMTImg[nbuf] = ommT;
             }
             Rect eastUp = mSrcCropRect[0];  //  mSrcCropRect[0] : Crop in Side View (Center)
             int SideToEastX = mSrcCropRect[0].X + mSrcCropRect[0].Width / 2 - (mSrcCropRect[1].X + mSrcCropRect[1].Width / 2);
@@ -1540,24 +1552,27 @@ namespace S2System.Vision
                 sideLo.Y -= delta;
             }
 
-            Mat srcRoi2 = src.SubMat(eastUp);
-            Mat resultRoi2 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Up);
-            srcRoi2.CopyTo(resultRoi2);
+            using (Mat srcRoi2 = src.SubMat(eastUp))
+            using (Mat resultRoi2 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Up))
+                srcRoi2.CopyTo(resultRoi2);
 
-            Mat srcRoi3 = src.SubMat(sideLo);
-            Mat resultRoi3 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Lo);
-            srcRoi3.CopyTo(resultRoi3);
+            using (Mat srcRoi3 = src.SubMat(sideLo))
+            using (Mat resultRoi3 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Lo))
+                srcRoi3.CopyTo(resultRoi3);
 
         }
 
-        private static void StaticCropImage(int index, int nbuf)
+        private static void StaticCropImage(byte[] raw, int nbuf)
         {
-            Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, staticImgBuf[index]);    //  buf 로 Mat 생성
-            if (bPseudoOMM)
-            {
-                mFAL.mOMMSImg[nbuf] = new Mat();
-                mFAL.mOMMTImg[nbuf] = new Mat();
-            }
+            using (Mat src = new Mat(nSizeY, nSizeX, MatType.CV_8UC1, raw))    //  buf 로 Mat 생성 ( using : 버퍼 고정(pin) 즉시 해제 )
+                StaticCropImageCore(src, nbuf);
+        }
+        private static void StaticCropImageCore(Mat src, int nbuf)
+        {
+            //  PseudoOMM 영상은 지역 Mat 으로 완성한 뒤 배열에 넣는다.
+            //  ( 공유 배열의 빈 Mat 에 직접 CopyTo 하면 다른 스레드가 같은 Mat 을 읽는 중에 재할당되어 AccessViolation 발생 )
+            Mat ommS = null;
+            Mat ommT = null;
             //mFAL.mSourceImg[nbuf].SetTo(new Scalar(0));
             //mFAL.mSourceImg2[nbuf].SetTo(new Scalar(0));
 
@@ -1576,11 +1591,16 @@ namespace S2System.Vision
                     if (bPseudoOMM)
                     {
                         if (i == 0)
-                            srcRoi.CopyTo(mFAL.mOMMSImg[nbuf]);
+                            ommS = srcRoi.Clone();
                         else if (i == 2)
-                            srcRoi.CopyTo(mFAL.mOMMTImg[nbuf]);
+                            ommT = srcRoi.Clone();
                     }
                 }
+            }
+            if (bPseudoOMM)
+            {
+                mFAL.mOMMSImg[nbuf] = ommS;
+                mFAL.mOMMTImg[nbuf] = ommT;
             }
             Rect eastUp = mSrcCropRect[0];  //  mSrcCropRect[0] : Crop in Side View (Center)
             int SideToEastX = mSrcCropRect[0].X + mSrcCropRect[0].Width / 2 - (mSrcCropRect[1].X + mSrcCropRect[1].Width / 2);
@@ -1599,13 +1619,13 @@ namespace S2System.Vision
                 sideLo.Y -= delta;
             }
 
-            Mat srcRoi2 = src.SubMat(eastUp);
-            Mat resultRoi2 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Up);
-            srcRoi2.CopyTo(resultRoi2);
+            using (Mat srcRoi2 = src.SubMat(eastUp))
+            using (Mat resultRoi2 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Up))
+                srcRoi2.CopyTo(resultRoi2);
 
-            Mat srcRoi3 = src.SubMat(sideLo);
-            Mat resultRoi3 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Lo);
-            srcRoi3.CopyTo(resultRoi3);
+            using (Mat srcRoi3 = src.SubMat(sideLo))
+            using (Mat resultRoi3 = mFAL.mSourceImg2[nbuf].SubMat(SourceImg2Lo))
+                srcRoi3.CopyTo(resultRoi3);
 
         }
         //public Mat CropImageWide(Mat src)
@@ -1834,7 +1854,7 @@ namespace S2System.Vision
         public void DispCommonImage(int i=0)
         {
             MIL.MbufCopy(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milImageDisp);
-            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            //MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             AddImageToQueue(i);
         }
 
@@ -1899,7 +1919,7 @@ namespace S2System.Vision
 
             //MIL.MbufClear(milImageDisp, 0);  //
             MIL.MdigGrab(milDigitizer, milCommonImageGrab[i % MAX_TRGGRAB_COUNT]);    //
-            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            //MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             AddImageToQueue(i);
 
             OnGrab = false;
@@ -1923,7 +1943,7 @@ namespace S2System.Vision
             MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END); //   카메라 없을 경우 에러남. 에러 처리 필요. 
             //MIL.MimResize(milCommonImageGrab[i], milCommonImageResize[i], mModelScale, mModelScale, MIL.M_DEFAULT);
             MIL.MbufCopy(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], milImageDisp);
-            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            //MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             AddImageToQueue(i);
 
             OnGrab = false;
@@ -1945,7 +1965,7 @@ namespace S2System.Vision
 
             //MIL.MbufClear(milImageDisp, 0);  //
             MIL.MdigGrab(milDigitizer, milCommonImageGrab[i % MAX_TRGGRAB_COUNT]);    //
-            MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);
+            //MIL.MbufGet2d(milCommonImageGrab[i % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[i]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             AddImageToQueue(i);
 
             OnGrab = false;
@@ -1993,14 +2013,14 @@ namespace S2System.Vision
         {
             MIL.MdigGrab(milDigitizer, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
             MIL.MdigGrabWait(milDigitizer, MIL.M_GRAB_FRAME_END);
-            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);
+            //MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             AddImageToQueue(index);
             SupremeTimer.QueryPerformanceCounter(ref GrabT1[index]);
         }
         public void GrabB_User(int index)
         {
             MIL.MdigGrab(milDigitizer, milCommonImageGrab[index % MAX_TRGGRAB_COUNT]);
-            MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);
+            //MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, staticImgBuf[index]);   //  AddImageToQueue/MbufToCropMat 에서 다시 읽으므로 불필요 (staticImgBuf 제거)
             AddImageToQueue(index);
         }
         //------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3220,98 +3240,69 @@ namespace S2System.Vision
             }
         }
 
+        public volatile bool mCancelBackground = false;   //  이전 측정의 백그라운드 처리가 남아있을 때 중단용
+
+        private void ProcessTriggeredFrame(int nth)
+        {
+            if (mGrabTiming[nth] == 0)
+                CropImage(nth, nth);
+
+            mFAL.ResizeSourceImg(nth, nth);
+            mFAL.ResizeSourceImg2(nth, nth);
+            StaticFineCOG(false, nth, nth, false, true, false, false);    // 마크찾기
+        }
+
         private void BackgroundResizeSourceImgCore(int numTasks)
         {
-            int i = 0;
-
             //  PseudoOMM 축소 여부는 측정마다 현재 설정으로 갱신 ( 첫 묶음 ResizeSourceImg 전에 설정되어야 함 )
             mFAL.m_bPseudoResize = bPseudoOMM;
 
             numTriggeredImagePreprocessed = 0;
-            while (mTriggeredFrameCount < 50)
-            {
-                Thread.Sleep(30);
-                if (mTargetTriggerCount-1 <= mTriggeredFrameCount)
-                    break;
-            }
-
-            List<int> taskIndices = new List<int>();
-            List<int> lastImgIndex = new List<int>();
             numTasks = 20;
-            for (i = 0; i < numTasks; i++)
+            int target = mTargetTriggerCount;
+            //  Hook(Grab/Crop) 이 CPU 를 받을 수 있도록 코어 일부는 남겨둔다
+            int maxParallel = Math.Max(1, Math.Min(numTasks, Environment.ProcessorCount - 2));
+
+            //  mTriggeredFrameCount 는 ProcessingFunction 에서 Crop 이 끝난 뒤 증가하므로,
+            //  항상 mTriggeredFrameCount 미만의 프레임만 처리한다. ( 아직 Grab/Crop 중인 버퍼를 동시에 건드리지 않음 )
+            //  첫 묶음은 50 프레임 ( 요청 프레임이 더 적으면 요청 프레임 전부 ) 이 들어온 뒤 시작
+            //  기존 : 1 프레임 요청 시 (target-1 <= 0) 조건으로 첫 프레임이 들어오기 전에 빠져나가 결과가 전부 0 → 99999 전송
+            int firstBatch = Math.Min(50, target);
+            while (mTriggeredFrameCount < firstBatch && !mCancelBackground)
+                Thread.Sleep(1);
+
+            int processed = 0;
+            while (!mCancelBackground)
             {
-                taskIndices.Add(i);
-            }
+                int arrived = mTriggeredFrameCount;
+                bool allArrived = arrived >= target;    //  Trigger 부족 시 F_Manage 가 SetTriggeredframeCount(target) 로 종료시킴
+                int avail = Math.Min(arrived, target);
 
-            int k = 0;
-            int kNext = 0;
-            while (k < mTriggeredFrameCount)
-            {
-                //mFAL.ResizeSourceImg(i, i);
-                Parallel.ForEach(taskIndices, taskIndex =>
+                //  수신 중에는 numTasks 단위로, 모두 들어온 뒤에는 나머지 전부
+                int end = allArrived ? avail : processed + ((avail - processed) / numTasks) * numTasks;
+                if (end > processed)
                 {
-                    int nth = taskIndex + k;
-                    if (mGrabTiming[nth] == 0)
-                        CropImage(nth, nth);
-
-                    mFAL.ResizeSourceImg(nth, nth);
-                    mFAL.ResizeSourceImg2(nth, nth);
-                    StaticFineCOG(false, nth, nth, false, true, false, false);    // 마크찾기
-                });
-                kNext = k + numTasks;
-                k += numTasks;
-                numTriggeredImagePreprocessed += numTasks;
-
-                while (k > mTriggeredFrameCount - numTasks)
-                {
-                    //   이건 뭐지? 518개 들어와야되는 상황에서 mTriggeredFrameCount 는 523 이 될수도 있지
-                    //   mTriggeredFrameCount - numTasks 는 505 가 된다. 그런데 이미 k 가 506 이면 영상이 더 들어오기를 기다린다.
-                    //   영상을 취득하는 중간에는 다음 영상이 충분히 들어올때까지 기다려야 하지만,
-                    //   마지막 시점에서는 더이상 들어오는 영상이 없으므로 강제로 탈출해야 한다.
-                    if (mTriggeredFrameCount >= mTargetTriggerCount)
-                        break;
-                    Thread.Sleep(1);
+                    Parallel.For(processed, end, new ParallelOptions { MaxDegreeOfParallelism = maxParallel }, nth => ProcessTriggeredFrame(nth));
+                    processed = end;
+                    numTriggeredImagePreprocessed = processed;
+                    continue;
                 }
-                if (mTriggeredFrameCount >= mTargetTriggerCount)
+                if (allArrived)
                     break;
-
+                Thread.Sleep(1);
             }
-            //  나머지Frame 동시연산
-            taskIndices = new List<int>();
-            lastImgIndex = new List<int>();
-            numTasks = mTriggeredFrameCount - kNext;
-            for (i = 0; i < numTasks; i++)
-            {
-                taskIndices.Add(i);
-            }
+            if (mCancelBackground)
+                return;
 
-            Parallel.ForEach(taskIndices, taskIndex =>
-            {
-                int nth = taskIndex + kNext;
-                if (mGrabTiming[nth] == 0)
-                    CropImage(nth, nth);
-
-                mFAL.ResizeSourceImg(nth, nth);
-                mFAL.ResizeSourceImg2(nth, nth);
-                StaticFineCOG(false, nth, nth, false, true, false, false);    // 마크찾기
-            });
-
-            for (i=0; i< mTriggeredFrameCount; i++ )
+            for (int i = 0; i < processed; i++)
             {
                 //  이상데이터인 경우 영상을 제대로 퍼오지 못했으므로 다시 진행
-                if ( mC_pX[i] > 9999 || mC_pX[i] < -9999 )
+                if (mC_pX[i] > 9999 || mC_pX[i] < -9999)
                 {
                     CropImage(i, i);
                     mFAL.ResizeSourceImg(i, i);
                     mFAL.ResizeSourceImg2(i, i);
                     StaticFineCOG(false, i, i, false, true, false, false);    // 마크찾기
-
-                    ////  아래 해봤는데 영상 하나도 저장안됨.
-                    //if (mC_pX[i] > 9999)
-                    //{
-                    //    string fstring = "C:\\CSHTest\\Result\\RawData\\Image\\ErrImg" + i.ToString() + ".bmp";
-                    //    mFAL.mSourceImg[i].SaveImage(fstring);
-                    //}
                 }
             }
             //  완료 표시(idleBackgroundResizeSourceImg = true)는 BackgroundResizeSourceImg 의 finally 에서 처리
@@ -3715,87 +3706,27 @@ namespace S2System.Vision
                     mPOMM_TY[index] = mC_pTY[index] - mPOMM_rTY[index];    //  Radian
                     mPOMM_TZ[index] = mC_pTZ[index] - mPOMM_rTZ[index];    //  Radian
 
-                    // OMM Result Image 생성
-                    Mat resImg = new Mat();
+                    //  OMM 결과 영상 : 측정 중에는 영상에 찍힐 값만 보관하고, 영상은 R_V 저장 시 RenderOMMResultImage 로 생성
+                    //  ( 기존 : 프레임마다 780x460 컬러 영상을 Clone 해서 보관 → 15000 프레임에 약 16GB, 페이지 파일 사용으로 멈춤 )
+                    OMMDrawInfo di = new OMMDrawInfo();
+                    di.sX = mPOMM_sX[index]; di.sY = mPOMM_sY[index];
+                    di.tX = mPOMM_tX[index]; di.tY = mPOMM_tY[index];
+                    di.fX = (sMR[0].pos.X + sMR[1].pos.X) / 2;
+                    di.fY = (sMR[0].pos.Y + sMR[1].pos.Y) / 2;
+                    di.rX = mPOMM_rX[index]; di.rY = mPOMM_rY[index]; di.rZ = mPOMM_rZ[index];
+                    di.cX = mC_pX[index]; di.cY = mC_pY[index]; di.cZ = mC_pZ[index];
+                    di.pX = mPOMM_X[index]; di.pY = mPOMM_Y[index]; di.pZ = mPOMM_Z[index];
+                    di.Valid = true;
+                    mOMMDraw[index] = di;
 
-                    Cv2.CvtColor(
-                        mFAL.mSourceImg[iBuf],
-                        resImg,
-                        ColorConversionCodes.GRAY2BGR);
-
-                    int sx = (int)Math.Round(mPOMM_sX[index]);
-                    int sy = (int)Math.Round(mPOMM_sY[index]);
-
-                    Cv2.Line(resImg, new Point(sx - 3, sy), new Point(sx + 3, sy), Scalar.White, 1);
-                    Cv2.Line(resImg, new Point(sx, sy - 3), new Point(sx, sy + 3), Scalar.White, 1);
-
-                    int tx = (int)Math.Round(mPOMM_tX[index]);
-                    int ty = (int)Math.Round(mPOMM_tY[index]);
-
-                    Cv2.Line(resImg, new Point(tx - 3, ty), new Point(tx + 3, ty), Scalar.White, 1);
-                    Cv2.Line(resImg, new Point(tx, ty - 3), new Point(tx, ty + 3), Scalar.White, 1);
-
-                    double cfx = (sMR[0].pos.X + sMR[1].pos.X) / 2;
-                    double cfy = (sMR[0].pos.Y + sMR[1].pos.Y) / 2;
-
-                    int fx = (int)Math.Round(cfx);
-                    int fy = (int)Math.Round(cfy);
-
-                    Cv2.Line(resImg, new Point(fx - 3, fy), new Point(fx + 3, fy), Scalar.White, 1);
-                    Cv2.Line(resImg, new Point(fx, fy - 3), new Point(fx, fy + 3), Scalar.White, 1);
-
-                    string text = string.Format(
-                        "(X,Y)_side : ( {0:F3} , {1:F3} )px",
-                        mPOMM_sX[index],
-                        mPOMM_sY[index]);
-
-                    string text2 = string.Format(
-                        "(X,Y)_top : ( {0:F3} , {1:F3} )px",
-                        mPOMM_tX[index],
-                        mPOMM_tY[index]);
-
-                    string text3 = string.Format(
-                        "(X,Y)_fid : ( {0:F3} , {1:F3} )px",
-                        cfx,
-                        cfy);
-
-                    string text4 = string.Format(
-                        "(X,Y,Z)_AbsRef : ( {0:F3} , {1:F3} , {2:F3} )um",
-                        mPOMM_rX[index],
-                        mPOMM_rY[index],
-                        mPOMM_rZ[index]);
-
-                    string text5 = string.Format(
-                        "(X,Y,Z)_fid : ( {0:F3} , {1:F3} , {2:F3} )um",
-                        mC_pX[index]*18.3333,
-                        mC_pY[index]*18.3333,
-                        mC_pZ[index]*18.3333);
-
-                    string text6 = string.Format(
-                        "(X,Y,Z)_fid_Ref : ( {0:F3} , {1:F3} , {2:F3} )um",
-                        mPOMM_X[index] * 18.3333,
-                        mPOMM_Y[index] * 18.3333,
-                        mPOMM_Z[index] * 18.3333);
-
-                    Cv2.PutText(resImg, text, new Point(5, 16), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
-                    Cv2.PutText(resImg, text2, new Point(5, 32), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
-                    Cv2.PutText(resImg, text3, new Point(5, 48), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
-                    Cv2.PutText(resImg, text4, new Point(5, 64), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
-                    Cv2.PutText(resImg, text5, new Point(5, 80), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
-                    Cv2.PutText(resImg, text6, new Point(5, 96), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
-
-                    //Cv2.CvtColor(resImg, resImg, ColorConversionCodes.BGR2GRAY);
-
-                    // 기존 Frame 영상이 있으면 제거
                     if (mOMMResultImg[index] != null)
                     {
                         mOMMResultImg[index].Dispose();
                         mOMMResultImg[index] = null;
                     }
-
-                    // 파일 저장하지 않고 메모리에 보관
-                    mOMMResultImg[index] = resImg.Clone();
-                    resImg.Dispose();
+                    //  0 번 프레임은 저장 시점에 mSourceImg[0] 이 다른 용도( MbufToCropMat 등 )로 덮어써질 수 있으므로 지금 생성해서 보관
+                    if (index == 0)
+                        mOMMResultImg[0] = RenderOMMResultImage(0);
                     mPseudoPtsOrg = lPseudoPts;   //  단일 프레임 표시(OFFLINE 마킹)용
                 }
                 catch (Exception)
@@ -3820,6 +3751,7 @@ namespace S2System.Vision
                     mPOMM_TX[index] = 0;
                     mPOMM_TY[index] = 0;
                     mPOMM_TZ[index] = 0;
+                    mOMMDraw[index].Valid = false;
 
                     if (mOMMResultImg[index] != null)
                     {
@@ -3843,6 +3775,111 @@ namespace S2System.Vision
                 }
             }
         }
+        //  R_S 실시간 처리용 OMM 결과 영상 정보 ( 측정 시점 값 보관 → R_V 저장 시 동일한 영상 생성 )
+        public struct OMMDrawInfo
+        {
+            public bool Valid;
+            public double sX, sY, tX, tY;       //  OMM 좌표 Side / Top ( pixel )
+            public double fX, fY;               //  Fiducial 중심 ( pixel )
+            public double rX, rY, rZ;           //  OMM 절대좌표 ( um )
+            public double cX, cY, cZ;           //  Fiducial 좌표 ( pixel )
+            public double pX, pY, pZ;           //  OMM 기준 Fiducial 상대좌표 ( pixel )
+        }
+        public OMMDrawInfo[] mOMMDraw = new OMMDrawInfo[15000];
+
+        //  새 측정 시작 시 이전 측정의 OMM 결과 영상/정보 제거 ( 메모리 반환, PseudoOMM 을 끈 측정에서 이전 영상이 저장되는 것 방지 )
+        public void ResetOMMResults()
+        {
+            ClearOMMResultImages();
+            Array.Clear(mOMMDraw, 0, mOMMDraw.Length);
+        }
+
+        //  Crop 된 영상(mSourceImg[index]) 에서 Crop 영역만 복사한 영상 ( Crop 영역 밖은 0 ) : CropImage 결과와 동일
+        private Mat GetCroppedSourceImage(int index)
+        {
+            Mat src = mFAL.mSourceImg[index];
+            Mat dst = new Mat(src.Rows, src.Cols, src.Type(), Scalar.All(0));
+            for (int i = 0; i < 4; i++)
+            {
+                using (Mat s0 = src.SubMat(resultRoiRect[i]))
+                using (Mat d0 = dst.SubMat(resultRoiRect[i]))
+                    s0.CopyTo(d0);
+            }
+            return dst;
+        }
+
+        //  OMM 결과 영상 생성 ( 기존 StaticFineCOG 에서 만들던 영상과 동일 ). 정보가 없으면 null
+        public Mat RenderOMMResultImage(int index)
+        {
+            if (index < 0 || index >= mOMMDraw.Length || !mOMMDraw[index].Valid || mFAL.mSourceImg[index] == null)
+                return null;
+
+            OMMDrawInfo d = mOMMDraw[index];
+            Mat resImg = new Mat();
+            using (Mat gray = GetCroppedSourceImage(index))
+                Cv2.CvtColor(gray, resImg, ColorConversionCodes.GRAY2BGR);
+
+            int sx = (int)Math.Round(d.sX);
+            int sy = (int)Math.Round(d.sY);
+            Cv2.Line(resImg, new Point(sx - 3, sy), new Point(sx + 3, sy), Scalar.White, 1);
+            Cv2.Line(resImg, new Point(sx, sy - 3), new Point(sx, sy + 3), Scalar.White, 1);
+
+            int tx = (int)Math.Round(d.tX);
+            int ty = (int)Math.Round(d.tY);
+            Cv2.Line(resImg, new Point(tx - 3, ty), new Point(tx + 3, ty), Scalar.White, 1);
+            Cv2.Line(resImg, new Point(tx, ty - 3), new Point(tx, ty + 3), Scalar.White, 1);
+
+            int fx = (int)Math.Round(d.fX);
+            int fy = (int)Math.Round(d.fY);
+            Cv2.Line(resImg, new Point(fx - 3, fy), new Point(fx + 3, fy), Scalar.White, 1);
+            Cv2.Line(resImg, new Point(fx, fy - 3), new Point(fx, fy + 3), Scalar.White, 1);
+
+            string text = string.Format("(X,Y)_side : ( {0:F3} , {1:F3} )px", d.sX, d.sY);
+            string text2 = string.Format("(X,Y)_top : ( {0:F3} , {1:F3} )px", d.tX, d.tY);
+            string text3 = string.Format("(X,Y)_fid : ( {0:F3} , {1:F3} )px", d.fX, d.fY);
+            string text4 = string.Format("(X,Y,Z)_AbsRef : ( {0:F3} , {1:F3} , {2:F3} )um", d.rX, d.rY, d.rZ);
+            string text5 = string.Format("(X,Y,Z)_fid : ( {0:F3} , {1:F3} , {2:F3} )um", d.cX * 18.3333, d.cY * 18.3333, d.cZ * 18.3333);
+            string text6 = string.Format("(X,Y,Z)_fid_Ref : ( {0:F3} , {1:F3} , {2:F3} )um", d.pX * 18.3333, d.pY * 18.3333, d.pZ * 18.3333);
+
+            Cv2.PutText(resImg, text, new Point(5, 16), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+            Cv2.PutText(resImg, text2, new Point(5, 32), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+            Cv2.PutText(resImg, text3, new Point(5, 48), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+            Cv2.PutText(resImg, text4, new Point(5, 64), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+            Cv2.PutText(resImg, text5, new Point(5, 80), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+            Cv2.PutText(resImg, text6, new Point(5, 96), HersheyFonts.HersheySimplex, 0.4, Scalar.Red, 1, LineTypes.AntiAlias);
+            return resImg;
+        }
+
+        //  R_S 측정 영상 저장 : Grab 시 이미 Crop 해 둔 mSourceImg[index] / mSourceImg2[index] 를 사용
+        //  ( SaveGrabbedImage 는 milCommonImageGrab[index % 10000] 을 다시 읽어서 10000 프레임 초과 시 다른 프레임이 저장되고,
+        //    작업용으로 mSourceImg[0] 을 덮어쓴다. 저장 결과 영상 형식은 SaveGrabbedImage 와 동일 )
+        public void SaveTriggeredImage(int index, string FullbmpName)
+        {
+            if (index < 0 || index >= mFAL.mSourceImg.Length || mFAL.mSourceImg[index] == null || mFAL.mSourceImg2[index] == null)
+            {
+                SaveGrabbedImage(index, FullbmpName);
+                return;
+            }
+            Mat src1 = mFAL.mSourceImg[index];
+            Mat src2 = mFAL.mSourceImg2[index];
+            using (Mat ImgSum = new Mat(src1.Height, src1.Width + src2.Width, src1.Type(), Scalar.Black))
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    using (Mat s0 = src1.SubMat(resultRoiRect[i]))
+                    using (Mat d0 = ImgSum.SubMat(resultRoiRect[i]))
+                        s0.CopyTo(d0);
+                }
+                foreach (Rect r in new Rect[] { SourceImg2Up, SourceImg2Lo })
+                {
+                    using (Mat s0 = src2.SubMat(r))
+                    using (Mat d0 = ImgSum.SubMat(new Rect(src1.Width + r.X, r.Y, r.Width, r.Height)))
+                        s0.CopyTo(d0);
+                }
+                ImgSum.SaveImage(FullbmpName);
+            }
+        }
+
         public FAutoLearn.FZMath.Point2D[][] mMarkPosRes = new FAutoLearn.FZMath.Point2D[5][];
 
         bool bSaveLostMarkFrame = false;
@@ -4264,14 +4301,35 @@ namespace S2System.Vision
             //MIL_ID mbId = ModifiedBufferId;
             //Task.Run(() => MIL.MimResize(mbId, milCommonImageResize[fCnt % 10000], mModelScale, mModelScale, MIL.M_DEFAULT));
 
-            SupremeTimer.QueryPerformanceCounter(ref mLastGrabTiming);
-            mGrabTiming[mTriggeredFrameCount % 15000] = mLastGrabTiming;
+            //  M_MODIFIED_BUFFER_HOOK_MODE = M_MULTI_THREAD 이므로 이 Hook 은 여러 스레드에서 동시에 호출될 수 있다.
+            //  1) 프레임 번호는 Interlocked 로 원자적으로 확보 → 두 Hook 이 같은 프레임 버퍼를 동시에 Crop 하지 않음
+            //     ( 기존 : 같은 번호를 동시에 Crop → PseudoOMM 사용 시 AccessViolation / Heap 손상 )
+            //  2) MIL 호출(MbufGet2d) 은 lock 밖에서 수행 → lock 을 잡은 채 MIL 을 호출하면 MdigProcess(M_STOP) 과 교착 가능
+            //  3) mTriggeredFrameCount 는 "앞에서부터 연속으로 Crop 완료된 프레임 수" 로 유지
+            //     ( BackgroundResizeSourceImg 는 이 값 미만 프레임만 처리 )
+            int idx = Interlocked.Increment(ref mClaimedFrameCount) - 1;
+            if (idx >= mStaticRequestedFrameCount)
+                return 0;
 
-            AddImageToQueue(mTriggeredFrameCount);
-            mTriggeredFrameCount++;
+            long grabTime = 0;
+            SupremeTimer.QueryPerformanceCounter(ref grabTime);
+            mGrabTiming[idx % 15000] = grabTime;
+            mLastGrabTiming = grabTime;
+
+            AddImageToQueue(idx);
+
+            lock (mProcessingLock)
+            {
+                mFrameCropDone[idx % 15000] = true;
+                while (mTriggeredFrameCount < mStaticRequestedFrameCount && mFrameCropDone[mTriggeredFrameCount % 15000])
+                    mTriggeredFrameCount++;
+            }
 
             return 0;
         }
+        private static readonly object mProcessingLock = new object();
+        private static int mClaimedFrameCount = 0;                      //  Hook 이 확보한 프레임 번호 ( 다음 번호 )
+        private static bool[] mFrameCropDone = new bool[15000];         //  프레임별 Crop 완료 여부
 
         public DateTime GetLastTriggerTime()
         {
@@ -4392,7 +4450,23 @@ namespace S2System.Vision
                 Thread.Sleep(10);
             }
 
-            mTriggeredFrameCount = 0;
+            //  이전 측정의 백그라운드 영상처리가 남아 있으면 중단시킨 후 시작 ( 새 Grab 버퍼와 동시 접근 방지 )
+            if (!idleBackgroundResizeSourceImg)
+            {
+                mCancelBackground = true;
+                int waitStart = Environment.TickCount;
+                while (!idleBackgroundResizeSourceImg && Environment.TickCount - waitStart < 5000)
+                    Thread.Sleep(1);
+            }
+            mCancelBackground = false;
+            ResetOMMResults();  //  이전 측정의 OMM 결과 영상/정보 제거
+
+            lock (mProcessingLock)
+            {
+                Array.Clear(mFrameCropDone, 0, mFrameCropDone.Length);
+                mClaimedFrameCount = 0;
+                mTriggeredFrameCount = 0;
+            }
             MIL_INT ProcessFrameCount = 0;
             double ProcessFrameRate = 0;
 
@@ -4406,6 +4480,10 @@ namespace S2System.Vision
             //    mTriggeredFrameCount = 0;
 
             //StandbyTrigger();
+            //  Grab 중에는 Blocking Gen2 GC 를 피해서 Hook 이 오래 멈추지 않도록 한다.
+            System.Runtime.GCLatencyMode oldGcMode = System.Runtime.GCSettings.LatencyMode;
+            System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+            idleBackgroundResizeSourceImg = false;  //  Task 가 시작되기 전에 F_Manage 가 완료로 오인하지 않도록 미리 설정
             Task.Run(() => BackgroundResizeSourceImg());
             MilGrabBufferListSize = MAX_TRGGRAB_COUNT;
             MIL.MdigProcess(milDigitizer, milCommonImageGrab, MAX_TRGGRAB_COUNT, MIL.M_START, MIL.M_DEFAULT, ProcessingFunctionPtr, GCHandle.ToIntPtr(hUserData));
@@ -4473,22 +4551,24 @@ namespace S2System.Vision
             //if (mRequestedTriggerCount > mTriggeredFrameCount)
             {
                 StreamWriter wr = new StreamWriter(resDirectory + "F_GrabTiming_" + mRequestedTriggerCount.ToString() + dt.ToString("_hhmmss") + ".csv");
-                string gstr = "";
+                //  StringBuilder : 기존 string += 는 15000 프레임에서 약 5~6 초 소요 ( A_R 지연 )
+                StringBuilder gstr = new StringBuilder(dAFZM_FrameCount * 32);
                 for (int i = 0; i < dAFZM_FrameCount; i++)
                 {
                     mGrabAbsTiming[i] = (mGrabTiming[i] - mGrabTiming[0]) / (double)(lTimerFrequency);
                     if(i > 0)
                     {
-                        gstr += $"{i},{mGrabAbsTiming[i]:F4},{mGrabAbsTiming[i] - mGrabAbsTiming[i - 1]:F4}\r\n";
+                        gstr.Append($"{i},{mGrabAbsTiming[i]:F4},{mGrabAbsTiming[i] - mGrabAbsTiming[i - 1]:F4}\r\n");
                     }
                     else
-                        gstr += i.ToString("F4") + "," + mGrabAbsTiming[i].ToString("F4") + "\r\n";
+                        gstr.Append(i.ToString("F4") + "," + mGrabAbsTiming[i].ToString("F4") + "\r\n");
                 }
-                wr.Write(gstr);
+                wr.Write(gstr.ToString());
                 wr.Close();
             }
 
 
+            System.Runtime.GCSettings.LatencyMode = oldGcMode;
             mBeforeTime = mGrabTiming[0];
             //frameCount = (int)ProcessFrameCount;
             frameCount = mTriggeredFrameCount;
@@ -4574,12 +4654,15 @@ namespace S2System.Vision
             int skipCount = 0;
 
             int skipTimeOut = 100;
-            if (mTargetTriggerCount > 5) skipTimeOut = 6;
+            //  기존 6 (약 60~90 msec) : 실시간 영상처리(특히 PseudoOMM) 중 GC/부하로 Hook 이 잠깐 멈추면
+            //  트리거가 계속 들어오는데도 Trigger 종료로 오판 → 중간에 M_STOP ( 10000 프레임 중 8560 에서 종료, 이후 STOP 멈춤 )
+            if (mTargetTriggerCount > 5) skipTimeOut = 50;   //  약 0.5 sec 이상 새 프레임이 없을 때만 종료
             while (true)
             {
                 Thread.Sleep(10);
 
-                if (oldTriggeredFrameCount == mTriggeredFrameCount && mLastGrabTiming > 0)
+                //  진행 여부는 Hook 이 받은 프레임 수(mClaimedFrameCount) 로 판단 ( Crop 완료 수는 처리 지연으로 멈춰 보일 수 있음 )
+                if (oldTriggeredFrameCount == mClaimedFrameCount && mLastGrabTiming > 0)
                 {
                     if (skipCount++ > skipTimeOut)
                     {
@@ -4589,6 +4672,8 @@ namespace S2System.Vision
                         break;
                     }
                 }
+                else
+                    skipCount = 0;  //  새 프레임이 들어오면 다시 카운트 ( 기존 : 리셋 없이 누적 → 긴 측정에서 잠깐씩 정체된 횟수가 쌓여 조기 종료 )
 
                 if (mTriggeredFrameCount >= maxGrab)
                 {
@@ -4605,7 +4690,7 @@ namespace S2System.Vision
                         break;
                     }
                 }
-                oldTriggeredFrameCount = mTriggeredFrameCount;
+                oldTriggeredFrameCount = mClaimedFrameCount;
                 SupremeTimer.QueryPerformanceCounter(ref curTime);
 
                 waitingTime = (curTime - mStartWaitingTriggerTiming) / (double)(lTimerFrequency);

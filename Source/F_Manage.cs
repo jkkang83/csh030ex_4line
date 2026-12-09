@@ -149,7 +149,10 @@ namespace CSH030Ex
             for (int i = 0; i < 12; i++)
                 mPosAzimuth[i] = new OpenCvSharp.Point2d[15000];
 
+#if !OFFLINE
+            //  OFFLINE : 장비 프로그램과 같은 포트를 열면 충돌하거나 핸들러 접속을 가로채므로 서버 시작 안함
             Network.StartServer(int.Parse(ServerPort.Text));
+#endif
             Network.RecieveEvened += Network_RecieveEvened;
             Network.LogEvened += Network_LogEvened;
 
@@ -748,7 +751,7 @@ namespace CSH030Ex
                         imgIndex.ToString() +
                         ".bmp";
                     if (barcode != "File")
-                        m__G.oCam[0].SaveGrabbedImage(
+                        m__G.oCam[0].SaveTriggeredImage(
                             imgIndex,
                             sweepFileName);
 
@@ -757,20 +760,30 @@ namespace CSH030Ex
                     // OMM Result Image
                     // =====================================================
 
+                    string ommFileName =
+                        ommDir +
+                        "Omm" +
+                        imgIndex.ToString() +
+                        ".bmp";
+
                     if (m__G.oCam[0].mOMMResultImg != null &&
                         imgIndex < m__G.oCam[0].mOMMResultImg.Length &&
                         m__G.oCam[0].mOMMResultImg[imgIndex] != null &&
                         !m__G.oCam[0].mOMMResultImg[imgIndex].Empty())
                     {
-                        string ommFileName =
-                            ommDir +
-                            "Omm" +
-                            imgIndex.ToString() +
-                            ".bmp";
-
+                        //  미리 만들어진 영상 ( 0 번 프레임, Offline/수동 분석 경로 )
                         Cv2.ImWrite(
                             ommFileName,
                             m__G.oCam[0].mOMMResultImg[imgIndex]);
+                    }
+                    else
+                    {
+                        //  R_S 실시간 처리 : 측정 시점에 보관한 값으로 지금 생성 ( 검출 실패 프레임은 null → 저장 안함 )
+                        using (Mat ommImg = m__G.oCam[0].RenderOMMResultImage(imgIndex))
+                        {
+                            if (ommImg != null)
+                                Cv2.ImWrite(ommFileName, ommImg);
+                        }
                     }
                 }
 
@@ -2070,7 +2083,7 @@ namespace CSH030Ex
                             for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
                             {
                                 string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                                m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
                             }
                         }
                     }
@@ -2083,7 +2096,7 @@ namespace CSH030Ex
                     for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
                     {
                         string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                        m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                        m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
                     }
                 }
                 m__G.fGraph.Drive_LEDs(0, 0);
@@ -2166,7 +2179,7 @@ namespace CSH030Ex
                                     for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
                                     {
                                         string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                                        m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                        m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
                                     }
                                 }
                             }
@@ -2325,7 +2338,7 @@ namespace CSH030Ex
                                                 for (int imgIndex = 0; imgIndex < receivedTriggerCount; imgIndex++)
                                                 {
                                                     string savefilename = Path.Combine(fileName, "Ana" + imgIndex.ToString() + ".bmp");
-                                                    m__G.oCam[0].SaveGrabbedImage(imgIndex, savefilename);
+                                                    m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
                                                 }
                                             }
                                         }

@@ -431,7 +431,10 @@ namespace CSH030Ex
         {
             try
             {
+#if !OFFLINE
+                //  OFFLINE : 장비 프로그램과 동시 실행 시 공용 파일( CBstates.txt ) 덮어쓰기 방지
                 WriteCurrentCBstates();
+#endif
                 //SaveProductMaker();
                 //m__G.fGraph.mDriverIC.CheckDACExists(0);
 
@@ -457,7 +460,12 @@ namespace CSH030Ex
 
                 bool isExit = false;
 
+#if OFFLINE
+                //  OFFLINE : 장비 프로그램이 사용하는 Motion 프로세스를 종료하지 않음
+                if (false)
+#else
                 if (MachineType == (int)CSH030Ex.MachineType.Normal)
+#endif
                 {
                     Process[] procList = Process.GetProcessesByName("Motion");
                     if (procList.Length > 0)

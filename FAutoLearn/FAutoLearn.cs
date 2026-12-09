@@ -2273,17 +2273,23 @@ namespace FAutoLearn
         public bool m_bPseudoResize = false;
         public void ResizeSourceImg(int srcBuf, int resizeBuf)
         {
-            Mat ImgDest = new Mat();
+            using (Mat ImgDest = new Mat())   //  using : 네이티브 메모리 즉시 해제 ( 프레임마다 생성되어 GC 전까지 누적되던 것 방지 )
+                ResizeSourceImgCore(srcBuf, resizeBuf, ImgDest);
+        }
+        private void ResizeSourceImgCore(int srcBuf, int resizeBuf, Mat ImgDest)
+        {
             Cv2.Resize(mSourceImg[srcBuf], ImgDest, new OpenCvSharp.Size(mSourceImg[srcBuf].Width / mModelScale, mSourceImg[srcBuf].Height / mModelScale), 1.0 / mModelScale, 1.0 / mModelScale, InterpolationFlags.Area);  //  1/mModelScale 축소
             ImgDest.GetArray(out q_Value[resizeBuf]);   //  ImgDest : 1/mModelScale Compressed Image
 
             if (m_bPseudoResize)
             {
-                mOMMSImg[srcBuf].GetArray(out qOMMS1X_Value[resizeBuf]);   //  OMM 용 Side 세로 1/2 축소
+                //  qOMMS1X_Value / qOMMT1X_Value ( 원본 크기 사본 ) 는 FineOMM1X 에서만 쓰는데 FineOMM1X 는 호출되지 않음
+                //  → 프레임마다 만들 필요 없음 ( 15000 프레임 기준 약 2.6GB 절감 ). FineOMM1X 를 다시 쓰려면 아래 두 줄 복원
+                //mOMMSImg[srcBuf].GetArray(out qOMMS1X_Value[resizeBuf]);
                 Cv2.Resize(mOMMSImg[srcBuf], ImgDest, new OpenCvSharp.Size(mOMMSImg[srcBuf].Width, mOMMSImg[srcBuf].Height / 2.0), 1.0, 1.0 / 2.0, InterpolationFlags.Area);  //  1/mModelScale 축소
                 ImgDest.GetArray(out qOMMS_Value[resizeBuf]);   //  OMM 용 Side 세로 1/2 축소
 
-                mOMMTImg[srcBuf].GetArray(out qOMMT1X_Value[resizeBuf]);   //  OMM 용 Top 세로 1/3 축소
+                //mOMMTImg[srcBuf].GetArray(out qOMMT1X_Value[resizeBuf]);
                 Cv2.Resize(mOMMTImg[srcBuf], ImgDest, new OpenCvSharp.Size(mOMMTImg[srcBuf].Width, mOMMTImg[srcBuf].Height / 2.0), 1.0, 1.0 / 2.0, InterpolationFlags.Area);  //  1/mModelScale 축소
                 ImgDest.GetArray(out qOMMT_Value[resizeBuf]);   //  OMM 용 Side 세로 1/3 축소
             }
@@ -2297,9 +2303,11 @@ namespace FAutoLearn
 
         public void ResizeSourceImg2(int srcBuf, int resizeBuf)
         {
-            Mat ImgDest = new Mat();
-            Cv2.Resize(mSourceImg2[srcBuf], ImgDest, new OpenCvSharp.Size(mSourceImg2[srcBuf].Width / mModelScale, mSourceImg2[srcBuf].Height / mModelScale), 1.0 / mModelScale, 1.0 / mModelScale, InterpolationFlags.Area);  //  1/mModelScale 축소
-            ImgDest.GetArray(out q_Value2[resizeBuf]);   //  ImgDest : 1/mModelScale Compressed Image
+            using (Mat ImgDest = new Mat())
+            {
+                Cv2.Resize(mSourceImg2[srcBuf], ImgDest, new OpenCvSharp.Size(mSourceImg2[srcBuf].Width / mModelScale, mSourceImg2[srcBuf].Height / mModelScale), 1.0 / mModelScale, 1.0 / mModelScale, InterpolationFlags.Area);  //  1/mModelScale 축소
+                ImgDest.GetArray(out q_Value2[resizeBuf]);   //  ImgDest : 1/mModelScale Compressed Image
+            }
         }
 
         bool[] mDoneBuf = new bool[19 * 19];

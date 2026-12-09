@@ -18,7 +18,12 @@ namespace CSH030Ex
         {
             bool isNew;
 
+#if OFFLINE
+            //  OFFLINE : 장비 프로그램( "FZ_Test" )과 동시 실행 가능하도록 별도 Mutex, Offline 끼리는 1 개만
+            Mutex mutex = new Mutex(true, "FZ_Test_Offline", out isNew);
+#else
             Mutex mutex = new Mutex(true, "FZ_Test", out isNew);
+#endif
             //if ( isNew)
             //{
 
