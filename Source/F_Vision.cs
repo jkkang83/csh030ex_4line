@@ -4369,10 +4369,22 @@ namespace CSH030Ex
                 SupremeTimer.QueryPerformanceFrequency(ref m__G.TimerFrequency);
                 int i = 0;
                 m__G.oCam[0].mTrgBufLength = openFile.FileNames.Length;
-                foreach (string filename in openFile.FileNames)
+                //  파일 디코딩만 병렬 처리, 버퍼 저장은 기존처럼 파일 순서대로 순차 처리
+                string[] files = openFile.FileNames;
+                DecodedBMP[] decoded = new DecodedBMP[files.Length];
+                try
                 {
-                    //m__G.oCam[0].LoadBMPtoBufN(filename, i++);
-                    MILlib.mFAL.LoadBMPtoBufN(filename, i++);
+                    Parallel.For(0, files.Length, k => decoded[k] = DecodeBMP(files[k]));
+                }
+                catch (AggregateException ae)
+                {
+                    MessageBox.Show(ae.InnerExceptions[0].Message);
+                    return;
+                }
+                for (int k = 0; k < decoded.Length; k++)
+                {
+                    MILlib.mFAL.StoreBMPtoBufN(decoded[k], i++);
+                    decoded[k] = default(DecodedBMP);
                 }
                 m__G.oCam[0].DrawCSHCross(Brushes.OrangeRed);
 

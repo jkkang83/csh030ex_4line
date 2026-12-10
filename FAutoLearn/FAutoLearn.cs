@@ -6757,39 +6757,69 @@ namespace FAutoLearn
             mCommonImgFile2.Clear();
         }
 
-        public void LoadBMPtoBufN(string filename, int N)
+        //  Load BMP 전용 디코딩 결과 ( Sub == null : 780 폭 이하 영상 )
+        public struct DecodedBMP
         {
-            Mat tmp = new Mat(filename);
-            Mat tmpByte = new Mat();
-            Cv2.CvtColor(tmp, tmpByte, ColorConversionCodes.RGB2GRAY);
-            byte[] buf = null;
+            public byte[] Main;
+            public byte[] Sub;
+        }
 
-            if (tmpByte.Width < 781)
+        //  Load BMP 전용 : 파일 디코딩만 수행 ( 공유 상태 미사용 → 병렬 호출 가능 )
+        //  장비 저장 영상은 8bit 그레이이므로 Grayscale 로 바로 읽어도 기존( Color 로드 → RGB2GRAY ) 과 결과 동일
+        public static DecodedBMP DecodeBMP(string filename)
+        {
+            DecodedBMP d = new DecodedBMP();
+            using (Mat tmpByte = Cv2.ImRead(filename, ImreadModes.Grayscale))
             {
-                if (tmpByte.Height == 450)
-                {
-                    Mat buf780x460 = Mat.Zeros(460, 780, tmpByte.Type());
-                    Mat topRoi = new Mat(buf780x460, new Rect(0, 0, tmpByte.Width, tmpByte.Height));
+                if (tmpByte.Empty())
+                    throw new System.IO.IOException("BMP 로드 실패 : " + filename);
 
-                    tmpByte.CopyTo(topRoi);
-                    buf780x460.GetArray(out buf);
+                if (tmpByte.Width < 781)
+                {
+                    if (tmpByte.Height == 450)
+                    {
+                        using (Mat buf780x460 = Mat.Zeros(460, 780, tmpByte.Type()))
+                        using (Mat topRoi = new Mat(buf780x460, new Rect(0, 0, tmpByte.Width, tmpByte.Height)))
+                        {
+                            tmpByte.CopyTo(topRoi);
+                            buf780x460.GetArray(out d.Main);
+                        }
+                    }
+                    else
+                    {
+                        tmpByte.GetArray(out d.Main);
+                    }
                 }
                 else
                 {
-                    tmpByte.GetArray(out buf);
+                    //  using : 임시 Mat 네이티브 메모리 즉시 해제
+                    using (Mat roiL = new Mat(tmpByte, new Rect(0, 0, 780, 460)))
+                    using (Mat matL = roiL.Clone())
+                    using (Mat roiR = new Mat(tmpByte, new Rect(780, 0, 550, 420)))
+                    using (Mat matR = roiR.Clone())
+                    {
+                        matL.GetArray(out d.Main);
+                        matR.GetArray(out d.Sub);
+                    }
                 }
-                mCommonImgFile.Add(buf);
             }
-            else
+            return d;
+        }
+
+        public void LoadBMPtoBufN(string filename, int N)
+        {
+            StoreBMPtoBufN(DecodeBMP(filename), N);
+        }
+
+        //  기존 LoadBMPtoBufN 의 저장/버퍼 처리 부분 ( 파일 순서대로 순차 호출 )
+        public void StoreBMPtoBufN(DecodedBMP d, int N)
+        {
+            byte[] buf = d.Main;
+            mCommonImgFile.Add(buf);
+
+            if (d.Sub != null)
             {
-                Mat matL = new Mat(tmpByte, new Rect(0, 0, 780, 460)).Clone();
-                Mat matR = new Mat(tmpByte, new Rect(780, 0, 550, 420)).Clone();
-
-                matL.GetArray(out buf);
-                mCommonImgFile.Add(buf);
-
-                byte[] buf2 = null;
-                matR.GetArray(out buf2);
+                byte[] buf2 = d.Sub;
                 mCommonImgFile2.Add(buf2);
 
                 //  OFFLINE 은 시작 시 버퍼를 미리 할당하지 않으므로( ImageProcManager 미호출 ) 없으면 만든다.

@@ -1890,19 +1890,8 @@ namespace CSH030Ex
                 ////double tz0 = m__G.oCam[0].mC_pTZ[0];
 
 
-                for (i = 0; i < 5; i++)
-                {
-                    sResult.X[0] += m__G.oCam[0].mC_pX[i] * umscale / 5;  //  um
-                    sResult.Y[0] += m__G.oCam[0].mC_pY[i] * umscale / 5;  //  um
-                    sResult.Z[0] += m__G.oCam[0].mC_pZ[i] * umscale / 5;  //  um
-                    //preZ = m__G.oCam[0].mC_pZ[i] * umscale;
-                    //sResult.Z[i] += m__G.oCam[0].mC_pZ[i] * umscale / 5;
-                    sResult.TX[0] += m__G.oCam[0].mC_pTX[i] * minscale / 5; //  min
-                    sResult.TY[0] += m__G.oCam[0].mC_pTY[i] * minscale / 5; //  min
-                    sResult.TZ[0] += m__G.oCam[0].mC_pTZ[i] * minscale / 5; //  min
-                }
-
-                for (i = 1; i < framCnt; i++)
+                //  첫 결과도 각 프레임 값 그대로 저장 ( 기존 : 0~4 프레임 평균 → 삭제 )
+                for (i = 0; i < framCnt; i++)
                 {
                     sResult.X[i] = m__G.oCam[0].mC_pX[i] * umscale;  //  um
                     sResult.Y[i] = m__G.oCam[0].mC_pY[i] * umscale;  //  um
@@ -1963,20 +1952,8 @@ namespace CSH030Ex
                 sResult.ledRight = m__G.fVision.mLEDcurrent[1];
                 sResult.testTime = m__G.fVision.GetHowLongItTook();
 
-                for (i = 0; i < 5; i++)
-                {
-
-                    sResult.X[0] += m__G.oCam[0].mC_pX[i] * umscale / 5;  //  um
-                    sResult.Y[0] += m__G.oCam[0].mC_pY[i] * umscale / 5;  //  um
-                    sResult.Z[0] += m__G.oCam[0].mC_pZ[i] * umscale / 5;  //  um
-                    //preZ = m__G.oCam[0].mC_pZ[i] * umscale;
-                    //sResult.Z[i] += m__G.oCam[0].mC_pZ[i] * umscale / 5;
-                    sResult.TX[0] += m__G.oCam[0].mC_pTX[i] * minscale / 5; //  min
-                    sResult.TY[0] += m__G.oCam[0].mC_pTY[i] * minscale / 5; //  min
-                    sResult.TZ[0] += m__G.oCam[0].mC_pTZ[i] * minscale / 5; //  min
-                }
-
-                for (i = 1; i < framCnt; i++)
+                //  첫 결과도 각 프레임 값 그대로 저장 ( 기존 : 0~4 프레임 평균 → 삭제 )
+                for (i = 0; i < framCnt; i++)
                 {
                     sResult.X[i] = m__G.oCam[0].mC_pX[i] * umscale;  //  um
                     sResult.Y[i] = m__G.oCam[0].mC_pY[i] * umscale;  //  um
@@ -2037,34 +2014,7 @@ namespace CSH030Ex
                 sResult.ledRight = m__G.fVision.mLEDcurrent[1];
                 sResult.testTime = m__G.fVision.GetHowLongItTook();
 
-                if (framCnt > 1000)
-                {
-                    for (i = 0; i < 5; i++)
-                    {
-
-                        sResult.X[0] += m__G.oCam[0].mC_pX[i] * umscale / 5;  //  um
-                        sResult.Y[0] += m__G.oCam[0].mC_pY[i] * umscale / 5;  //  um
-                        sResult.Z[0] += m__G.oCam[0].mC_pZ[i] * umscale / 5;  //  um
-                                                                              //preZ = m__G.oCam[0].mC_pZ[i] * umscale;
-                                                                              //sResult.Z[i] += m__G.oCam[0].mC_pZ[i] * umscale / 5;
-                        sResult.TX[0] += m__G.oCam[0].mC_pTX[i] * minscale / 5; //  min
-                        sResult.TY[0] += m__G.oCam[0].mC_pTY[i] * minscale / 5; //  min
-                        sResult.TZ[0] += m__G.oCam[0].mC_pTZ[i] * minscale / 5; //  min
-                    }
-
-                    for (i = 1; i < framCnt; i++)
-                    {
-                        sResult.X[i] = m__G.oCam[0].mC_pX[i] * umscale;  //  um
-                        sResult.Y[i] = m__G.oCam[0].mC_pY[i] * umscale;  //  um
-                        sResult.Z[i] = m__G.oCam[0].mC_pZ[i] * umscale;  //  um     //  zlut 적용 검토
-                                                                         //preZ = m__G.oCam[0].mC_pZ[i] * umscale;
-                                                                         //sResult.Z[i] = m__G.fVision.ApplyZLUT(preZ);
-                        sResult.TX[i] = m__G.oCam[0].mC_pTX[i] * minscale; //  min
-                        sResult.TY[i] = m__G.oCam[0].mC_pTY[i] * minscale; //  min
-                        sResult.TZ[i] = m__G.oCam[0].mC_pTZ[i] * minscale; //  min
-                    }
-                }
-                else
+                //  첫 결과도 각 프레임 값 그대로 저장 ( 기존 : 1000 프레임 초과 시 0~4 프레임 평균 → 삭제 )
                 {
                     for (i = 0; i < framCnt; i++)
                     {
@@ -2212,70 +2162,7 @@ namespace CSH030Ex
             }
             if (!isManual)
             {
-                if (framCnt > 1000)
-                {
-                    for (i = 0; i < 5; i++)
-                    {
-                        sResult.X[0] += m__G.oCam[0].mC_pX[i] * umscale / 5;  //  um
-                        sResult.Y[0] += m__G.oCam[0].mC_pY[i] * umscale / 5;  //  um
-                        sResult.Z[0] += m__G.oCam[0].mC_pZ[i] * umscale / 5;  //  um
-                                                                              //preZ = m__G.oCam[0].mC_pZ[i] * umscale;
-                                                                              //sResult.Z[i] += m__G.oCam[0].mC_pZ[i] * umscale / 5;
-                        sResult.TX[0] += m__G.oCam[0].mC_pTX[i] * minscale / 5; //  min
-                        sResult.TY[0] += m__G.oCam[0].mC_pTY[i] * minscale / 5; //  min
-                        sResult.TZ[0] += m__G.oCam[0].mC_pTZ[i] * minscale / 5; //  min
-
-                        sResult.CoX[0] += m__G.oCam[0].mPrism_pTX[i] * minscale / 5; //  min
-                        sResult.CoY[0] += m__G.oCam[0].mPrism_pTY[i] * minscale / 5; //  min
-                        sResult.CoZ[0] += m__G.oCam[0].mPrism_pTZ[i] * minscale / 5; //  min
-
-                        if (m__G.m_bPseudoOMM)
-                        {
-                            sResult.pOmmX[0] += m__G.oCam[0].mPOMM_X[i] * umscale / 5;  //  um
-                            sResult.pOmmY[0] += m__G.oCam[0].mPOMM_Y[i] * umscale / 5;  //  um
-                            sResult.pOmmZ[0] += m__G.oCam[0].mPOMM_Z[i] * umscale / 5;  //  um
-                            //sResult.pOmmTX[0] += m__G.oCam[0].mPOMM_TX[i] * minscale / 5; //  min
-                            //sResult.pOmmTY[0] += m__G.oCam[0].mPOMM_TY[i] * minscale / 5; //  min
-                            sResult.pOmmTZ[0] += m__G.oCam[0].mPOMM_TZ[i] * minscale / 5; //  min
-                            //==
-                            sResult.pOmmrX[0] += m__G.oCam[0].mPOMM_rX[i] / 5;// * umscale / 5; //  min
-                            sResult.pOmmrY[0] += m__G.oCam[0].mPOMM_rY[i] / 5;// * umscale / 5; //  min
-                            sResult.pOmmrZ[0] += m__G.oCam[0].mPOMM_rZ[i] / 5;// * umscale / 5; //  min
-                            sResult.pOmmrTZ[0] += m__G.oCam[0].mPOMM_rTZ[i] * minscale / 5; //  min
-                        }
-                    }
-
-                    for (i = 1; i < framCnt; i++)
-                    {
-                        sResult.X[i] = m__G.oCam[0].mC_pX[i] * umscale;  //  um
-                        sResult.Y[i] = m__G.oCam[0].mC_pY[i] * umscale;  //  um
-                        sResult.Z[i] = m__G.oCam[0].mC_pZ[i] * umscale;  //  um     //  zlut 적용 검토
-                                                                         //preZ = m__G.oCam[0].mC_pZ[i] * umscale;
-                                                                         //sResult.Z[i] = m__G.fVision.ApplyZLUT(preZ);
-                        sResult.TX[i] = m__G.oCam[0].mC_pTX[i] * minscale; //  min
-                        sResult.TY[i] = m__G.oCam[0].mC_pTY[i] * minscale; //  min
-                        sResult.TZ[i] = m__G.oCam[0].mC_pTZ[i] * minscale; //  min
-
-                        sResult.CoX[i] = m__G.oCam[0].mPrism_pTX[i] * minscale; //  min
-                        sResult.CoY[i] = m__G.oCam[0].mPrism_pTY[i] * minscale; //  min
-                        sResult.CoZ[i] = m__G.oCam[0].mPrism_pTZ[i] * minscale; //  min
-                        if (m__G.m_bPseudoOMM)
-                        {
-                            sResult.pOmmX[i] = m__G.oCam[0].mPOMM_X[i] * umscale;  //  um
-                            sResult.pOmmY[i] = m__G.oCam[0].mPOMM_Y[i] * umscale;  //  um
-                            sResult.pOmmZ[i] = m__G.oCam[0].mPOMM_Z[i] * umscale;  //  um
-                            //sResult.pOmmTX[i] = m__G.oCam[0].mPOMM_TX[i] * minscale ; //  min
-                            //sResult.pOmmTY[i] = m__G.oCam[0].mPOMM_TY[i] * minscale ; //  min
-                            sResult.pOmmTZ[i] = m__G.oCam[0].mPOMM_TZ[i] * minscale; //  min
-                            //==
-                            sResult.pOmmrX[i] = m__G.oCam[0].mPOMM_rX[i];// umscale; //  min
-                            sResult.pOmmrY[i] = m__G.oCam[0].mPOMM_rY[i];// * umscale; //  min
-                            sResult.pOmmrZ[i] = m__G.oCam[0].mPOMM_rZ[i];// * umscale; //  min
-                            sResult.pOmmrTZ[i] = m__G.oCam[0].mPOMM_rTZ[i] * minscale; //  min
-                        }
-                    }
-                }
-                else
+                //  첫 결과도 각 프레임 값 그대로 저장 ( 기존 : 1000 프레임 초과 시 0~4 프레임 평균 → 삭제 )
                 {
                     for (i = 0; i < framCnt; i++)
                     {
