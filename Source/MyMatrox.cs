@@ -2948,17 +2948,17 @@ namespace S2System.Vision
                 //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
                 
                 // 자화에서 수거되지 않은 해드 전용 코드
-                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
-                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
+                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
 
                 // 자화에서 12월초 수거한 해드에 적용되어야할 코드
-                //if (index == 0 && mbGrabInitial)
-                //{
-                //    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
-                //    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
-                //}
-                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
-                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
+                if (index == 0 && mbGrabInitial)
+                {
+                    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
+                    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                }
+                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
+                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
 
                 if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
                 {
@@ -3271,7 +3271,19 @@ namespace S2System.Vision
             while (mTriggeredFrameCount < firstBatch && !mCancelBackground)
                 Thread.Sleep(1);
 
+            //  첫 장으로 보조마크 기준값을 먼저 확정한 뒤 나머지 프레임을 병렬 처리 ( ProcessVisionData 의 setSubMarkRef 와 동일 )
             int processed = 0;
+            if (!mCancelBackground && target > 0)
+            {
+                mInitialNewTX = 0;
+                mInitialNewTY = 0;
+                mbGrabInitial = true;
+                ProcessTriggeredFrame(0);
+                mbGrabInitial = false;
+                processed = 1;
+                numTriggeredImagePreprocessed = processed;
+            }
+
             while (!mCancelBackground)
             {
                 int arrived = mTriggeredFrameCount;
@@ -3554,17 +3566,17 @@ namespace S2System.Vision
                 //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
 
                 // 자화에서 수거되지 않은 해드 전용 코드
-                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
-                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
+                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
 
                 // 자화에서 12월초 수거한 해드에 적용되어야할 코드
-                //if (index == 0 && mbGrabInitial)
-                //{
-                //    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
-                //    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
-                //}
-                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
-                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
+                if (index == 0 && mbGrabInitial)
+                {
+                    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
+                    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                }
+                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
+                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
 
                 if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
                 {
