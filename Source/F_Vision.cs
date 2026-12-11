@@ -4339,12 +4339,14 @@ namespace CSH030Ex
                     ChangeFiducialMark(ci);
 
                     MILlib.mFAL.mbGetHistogram = true;
+                    MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;
                     m__G.oCam[0].mInitialNewTX = 0;             //  첫 장 기준 ( 한 장이면 자기 자신 )
                     m__G.oCam[0].mInitialNewTY = 0;
                     m__G.oCam[0].mbGrabInitial = true;
                     m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, true);
                     m__G.oCam[0].mbGrabInitial = false;
                     MILlib.mFAL.mbGetHistogram = false;
+                    MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
 
                     string strtmp = openFile.FileNames[0] + ">> \r\n";
 
@@ -4357,7 +4359,8 @@ namespace CSH030Ex
                     for (int i = 0; i < 5; i++)
                         strtmp += MILlib.mFAL.mEffectiveContrast[i].ToString() + "\t";
 
-                    strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
+                    strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2")
+                        + "\tFidScore = " + MILlib.mFAL.mFiducialSuitabilityRecord.ToString("F3");
                     tbVsnLog.Text += strtmp + "\r\n";
                 }
                 // ScaleNOpticalRotation();
