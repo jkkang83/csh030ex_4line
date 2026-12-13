@@ -1845,8 +1845,15 @@ namespace CSH030Ex
             if (sLotName != "")
                 sLotDir = sLotDir + sLotName;
 
-            if (!Directory.Exists(sLotDir))
-                Directory.CreateDirectory(sLotDir);
+            try
+            {
+                if (!Directory.Exists(sLotDir))
+                    Directory.CreateDirectory(sLotDir);
+            }
+            catch (Exception ex)
+            {
+                m__G.fManage.AddSaveErrorLog("Result Bin Folder", sLotDir, ex);
+            }
 
             DateTime dtNow = DateTime.Now;   // 현재 날짜, 시간 얻기
             int framCnt = m__G.fVision.GetTriggerGrabbedFrame();
@@ -1922,10 +1929,19 @@ namespace CSH030Ex
 
                 if (m__G.m_bSaveRawData)
                 {
-                    BinaryWriter wr = new BinaryWriter(File.OpenWrite(sFilePath));
-                    wr.Write(m__G.fManage.sDataBuff);
-                    wr.Flush();
-                    wr.Close();
+                    //  저장 실패( 디스크 용량 부족 등 )는 로그로만 남기고 진행 ( 아래 FreeHGlobal 이 건너뛰어지지 않도록 )
+                    try
+                    {
+                        using (BinaryWriter wr = new BinaryWriter(File.OpenWrite(sFilePath)))
+                        {
+                            wr.Write(m__G.fManage.sDataBuff);
+                            wr.Flush();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        m__G.fManage.AddSaveErrorLog("Result Bin", sFilePath, ex);
+                    }
                 }
 
                 Marshal.FreeHGlobal(wPtr);
@@ -1984,10 +2000,19 @@ namespace CSH030Ex
 
                 if (m__G.m_bSaveRawData)
                 {
-                    BinaryWriter wr = new BinaryWriter(File.OpenWrite(sFilePath));
-                    wr.Write(m__G.fManage.sDataBuff);
-                    wr.Flush();
-                    wr.Close();
+                    //  저장 실패( 디스크 용량 부족 등 )는 로그로만 남기고 진행 ( 아래 FreeHGlobal 이 건너뛰어지지 않도록 )
+                    try
+                    {
+                        using (BinaryWriter wr = new BinaryWriter(File.OpenWrite(sFilePath)))
+                        {
+                            wr.Write(m__G.fManage.sDataBuff);
+                            wr.Flush();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        m__G.fManage.AddSaveErrorLog("Result Bin", sFilePath, ex);
+                    }
                 }
 
                 Marshal.FreeHGlobal(wPtr);
@@ -2049,10 +2074,19 @@ namespace CSH030Ex
 
                 if (m__G.m_bSaveRawData)
                 {
-                    BinaryWriter wr = new BinaryWriter(File.OpenWrite(sFilePath));
-                    wr.Write(m__G.fManage.sDataBuff);
-                    wr.Flush();
-                    wr.Close();
+                    //  저장 실패( 디스크 용량 부족 등 )는 로그로만 남기고 진행 ( 아래 FreeHGlobal 이 건너뛰어지지 않도록 )
+                    try
+                    {
+                        using (BinaryWriter wr = new BinaryWriter(File.OpenWrite(sFilePath)))
+                        {
+                            wr.Write(m__G.fManage.sDataBuff);
+                            wr.Flush();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        m__G.fManage.AddSaveErrorLog("Result Bin", sFilePath, ex);
+                    }
                 }
 
                 Marshal.FreeHGlobal(wPtr);
@@ -2258,8 +2292,15 @@ namespace CSH030Ex
 
             DateTime dt = DateTime.Now;
             string sLotDir = "C:\\CSHTest\\Data\\" + dt.Year + "\\" + dt.Month + "\\" + dt.Day + "\\" + "A_RData\\";
-            if (!Directory.Exists(sLotDir))
-                Directory.CreateDirectory(sLotDir);
+            try
+            {
+                if (!Directory.Exists(sLotDir))
+                    Directory.CreateDirectory(sLotDir);
+            }
+            catch (Exception ex)
+            {
+                m__G.fManage.AddSaveErrorLog("A_R Raw Data Folder", sLotDir, ex);
+            }
 
             sLotDir += string.Format("ActroRawData_{0}_{1}.csv", framCnt, DateTime.Now.ToString("HHmmss"));
 
@@ -2436,6 +2477,9 @@ namespace CSH030Ex
             StreamWriter wr = null;
             if (m__G.m_bSaveRawData)
             {
+                //  저장 실패( 디스크 용량 부족 등 )해도 A_R 데이터(dataBuf)는 반환되도록 예외는 로그로만 남긴다.
+                try
+                {
                 wr = new StreamWriter(sLotDir);
                 if (m__G.m_bOISOption)
                 {
@@ -2494,6 +2538,15 @@ namespace CSH030Ex
                 }
 
                 wr.Close();
+                }
+                catch (Exception ex)
+                {
+                    m__G.fManage.AddSaveErrorLog("A_R Raw Data", sLotDir, ex);
+                    if (wr != null)
+                    {
+                        try { wr.Dispose(); } catch { }
+                    }
+                }
             }
 
             return dataBuf;

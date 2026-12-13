@@ -255,6 +255,7 @@ namespace CSH030Ex
                 case "R_S": //Request Inspection
                             //Thread.Sleep(10);
                     m__G.mDoingStatus = "Triggered Measure";
+                    mTrgLogRSTime = DateTime.Now;   //  트리거 수신 요약 로그용
                     lfrmCnt = int.Parse(arry[1]);
                     if (!m__G.m_bHideAllGraph)
                         AddViewLog(string.Format("[{0}] - R_S Recieve, trg :{1}\r\n", RunNum++, lfrmCnt));
@@ -1913,9 +1914,37 @@ namespace CSH030Ex
 
         }
 
+        //  트리거 수신 요약 로그용 시각 ( R_S 수신 / A_S 전송 )
+        DateTime mTrgLogRSTime = DateTime.MinValue;
+        DateTime mTrgLogASTime = DateTime.MinValue;
+
+        //  매 검사 1줄 : 요청 / 수신 트리거, 종료 이유, 트리거 간격, MIL 통계, R_S / A_S / A_R 시각
+        //  Hide All Graph 와 무관하게 화면 로그 + 날짜별 파일( Data\년\월\일\TriggerLog.txt )에 남김 ( 고객사 검증 근거 자료 )
+        void WriteTriggerLog(string arResult)
+        {
+            string line = "[Trigger] " + m__G.oCam[0].mTriggerSummary
+                + "\tR_S " + (mTrgLogRSTime == DateTime.MinValue ? "-" : mTrgLogRSTime.ToString("HH:mm:ss.fff"))
+                + "\tA_S " + (mTrgLogASTime == DateTime.MinValue ? "-" : mTrgLogASTime.ToString("HH:mm:ss.fff"))
+                + "\t" + arResult;
+            AddViewLog(line + "\r\n");
+
+            string fileName = CheckResultFolder() + "TriggerLog.txt";
+            try
+            {
+                File.AppendAllText(fileName, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "\t" + line + "\r\n");
+            }
+            catch (Exception ex)
+            {
+                AddSaveErrorLog("Trigger Log", fileName, ex);
+            }
+            mTrgLogRSTime = DateTime.MinValue;
+            mTrgLogASTime = DateTime.MinValue;
+        }
+
         public void SendAStoHost()
         {
             Network.SendData(mA_S_GrabBegin);
+            mTrgLogASTime = DateTime.Now;
             if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("A_S Send, Trigger Waiting Start\r\n"));
         }
 
@@ -2016,6 +2045,8 @@ namespace CSH030Ex
                 SupremeTimer.QueryPerformanceCounter(ref startTime);
 
                 m__G.oCam[0].ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
+                if (m__G.oCam[0].mGrabTimingSaveErrMsg != "")
+                    AddViewLog("[Error] GrabTiming save failed : " + m__G.oCam[0].mGrabTimingSaveErrMsg + "\r\n");
                 if (m__G.oCam[0].mAbort)
                 {
                     m__G.mDoingStatus = "IDLE";
@@ -2079,11 +2110,18 @@ namespace CSH030Ex
                         if (m__G.oCam[0].mTargetTriggerCount > 50 && m__G.m_bSaveLostTestSet)
                         {
                             string fileName = m__G.m_RootDirectory + "\\Result\\RawData\\ImgAna\\" + m__G.oCam[0].mTargetTriggerCount.ToString() + "\\";
-                            if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
-                            for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
+                            try     //  저장 실패( 디스크 용량 부족 등 )해도 검사 / A_R 전송은 계속
                             {
-                                string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                                m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
+                                if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
+                                for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
+                                {
+                                    string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
+                                    m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                AddSaveErrorLog("Lost Test Image", fileName, ex);
                             }
                         }
                     }
@@ -2092,11 +2130,18 @@ namespace CSH030Ex
                 if (m__G.m_bSaveImage && m__G.oCam[0].mTargetTriggerCount == m__G.m_SaveImageCount)
                 {
                     string fileName = m__G.m_RootDirectory + "\\Result\\RawData\\TestIamge\\";
-                    if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
-                    for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
+                    try     //  저장 실패( 디스크 용량 부족 등 )해도 검사 / A_R 전송은 계속
                     {
-                        string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                        m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
+                        if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
+                        for (int imgIndex = 0; imgIndex < m__G.oCam[0].mTargetTriggerCount; imgIndex++)
+                        {
+                            string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
+                            m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        AddSaveErrorLog("Test Image", fileName, ex);
                     }
                 }
                 m__G.fGraph.Drive_LEDs(0, 0);
@@ -2169,18 +2214,12 @@ namespace CSH030Ex
                                 {
                                     double freeGB = drive.AvailableFreeSpace / (double)GB;
 
-                                    MessageBox.Show($"남은 용량 : {freeGB:F1} GB\n불필요한 파일을 삭제해 주세요.",
-                                        "용량 부족",
-                                        MessageBoxButtons.OK,
-                                        MessageBoxIcon.Warning);
+                                    //  경고창( MessageBox )은 확인 전까지 저장 Task 가 끝나지 않아 검사 흐름( imageSaveTask.Wait )이 멈추므로 로그로 대체
+                                    AddViewLog($"[Warning] Low disk space - User Image save skipped ( Free : {freeGB:F1} GB, please delete unnecessary files )\r\n");
                                 }
                                 else
                                 {
-                                    for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
-                                    {
-                                        string savefilename = fileName + "Ana" + imgIndex.ToString() + ".bmp";
-                                        m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
-                                    }
+                                    m__G.oCam[0].SaveTriggeredImages(saveFrameCount, imgIndex => fileName + "Ana" + imgIndex.ToString() + ".bmp");
                                 }
                             }
 
@@ -2209,6 +2248,23 @@ namespace CSH030Ex
                                                 {
                                                     for (int imgIndex = 0; imgIndex < saveFrameCount; imgIndex++)
                                                     {
+                                                        //  메모리 영상으로 바로 인코딩 ( 저장한 BMP 를 다시 읽지 않음 ). Gray → BGR 은 ImRead( Color ) 결과와 같음
+                                                        using (Mat composed = m__G.oCam[0].ComposeTriggeredImage(imgIndex))
+                                                        {
+                                                            if (composed != null && composed.Width == width && composed.Height == height)
+                                                            {
+                                                                if (composed.Channels() == 1)
+                                                                {
+                                                                    using (Mat img = composed.CvtColor(ColorConversionCodes.GRAY2BGR))
+                                                                        writer.Write(img);
+                                                                }
+                                                                else
+                                                                    writer.Write(composed);
+                                                                continue;
+                                                            }
+                                                        }
+
+                                                        //  크롭 영상이 없는 Frame 은 기존처럼 저장된 파일에서 읽음
                                                         string imageFile = fileName + "Ana" + imgIndex.ToString() + ".bmp";
 
                                                         if (!File.Exists(imageFile)) continue;
@@ -2328,18 +2384,15 @@ namespace CSH030Ex
                                             {
                                                 double freeGB = drive.AvailableFreeSpace / (double)GB;
 
-                                                MessageBox.Show($"남은 용량 : {freeGB:F1} GB\n불필요한 파일을 삭제해 주세요.", "용량 부족", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                                //  경고창( MessageBox )은 확인 전까지 저장 Task 가 끝나지 않아 검사 흐름( imageSaveTask.Wait )이 멈추므로 로그로 대체
+                                                AddViewLog($"[Warning] Low disk space - NG Image save skipped ( Free : {freeGB:F1} GB, please delete unnecessary files )\r\n");
                                             }
                                             else
                                             {
                                                 if (!Directory.Exists(fileName)) Directory.CreateDirectory(fileName);
 
                                                 // NG 검출 시 전체 Frame 저장.
-                                                for (int imgIndex = 0; imgIndex < receivedTriggerCount; imgIndex++)
-                                                {
-                                                    string savefilename = Path.Combine(fileName, "Ana" + imgIndex.ToString() + ".bmp");
-                                                    m__G.oCam[0].SaveTriggeredImage(imgIndex, savefilename);
-                                                }
+                                                m__G.oCam[0].SaveTriggeredImages(receivedTriggerCount, imgIndex => Path.Combine(fileName, "Ana" + imgIndex.ToString() + ".bmp"));
                                             }
                                         }
                                     }
@@ -2356,6 +2409,7 @@ namespace CSH030Ex
 
                 if (!m__G.m_bNoHostPC)
                 {
+                    string arResult = "A_R failed";   //  트리거 수신 요약 로그용
                     try
                     {
                         if (mbEulerMeasureApply)
@@ -2395,13 +2449,15 @@ namespace CSH030Ex
                         Array.Copy(sRnBuf, 0, sendBuf, sCmdBuf.Length + sDatabuffer.Length, sRnBuf.Length);
 
                         Network.SendData(sendBuf);
+                        arResult = "A_R " + DateTime.Now.ToString("HH:mm:ss.fff");
 
                         if (!m__G.m_bHideAllGraph) AddViewLog("A_R Send\r\n");
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        AddViewLog("Network Error while sending A_F\r\n");
+                        AddViewLog("[Error] A_R Send failed : " + ex.Message + "\r\n");
                     }
+                    WriteTriggerLog(arResult);
                 }
 
                 m_LastSampleNumber--;
@@ -2863,6 +2919,8 @@ namespace CSH030Ex
                 if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("Trigger Capture Start Start\r\n"));
 
                 m__G.oCam[0].ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
+                if (m__G.oCam[0].mGrabTimingSaveErrMsg != "")
+                    AddViewLog("[Error] GrabTiming save failed : " + m__G.oCam[0].mGrabTimingSaveErrMsg + "\r\n");
 
                 if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("Trigger Capture Start End\r\n"));
                 if (!m__G.m_bHideAllGraph) AddViewLog("MatroxMsg " + m__G.oCam[0].mMatroxMsg);
@@ -3191,6 +3249,11 @@ namespace CSH030Ex
             {
                 mViewLog1.Text = "";
             }
+        }
+        //  파일 저장 실패( 디스크 용량 부족 등 )는 검사 / 결과 전송을 막지 않고 로그로만 남긴다. ( Hide All Graph 와 무관하게 항상 표시 )
+        public void AddSaveErrorLog(string what, string path, Exception ex)
+        {
+            AddViewLog("[Error] " + what + " save failed : " + ex.Message + " (" + path + ")\r\n");
         }
         public void AddViewLog(string lstr)
         {
@@ -3594,18 +3657,26 @@ namespace CSH030Ex
 
                 string sScreenCapturePath = m__G.m_RootDirectory + "\\Result\\ScreenCapture\\" + pngname;
                 string sDir = m__G.m_RootDirectory + "\\Result\\ScreenCapture";
-                Bitmap memoryImage;
-                memoryImage = new Bitmap(1906, 1080);
-                Size s = new Size(memoryImage.Width, memoryImage.Height);
-                Graphics memoryGraphics = Graphics.FromImage(memoryImage);
+                //  저장 실패( 디스크 용량 부족 등 )해도 검사 흐름은 계속, Bitmap / Graphics 는 매번 해제
+                try
+                {
+                    using (Bitmap memoryImage = new Bitmap(1906, 1080))
+                    using (Graphics memoryGraphics = Graphics.FromImage(memoryImage))
+                    {
+                        Size s = new Size(memoryImage.Width, memoryImage.Height);
 
+                        if (!Directory.Exists(sDir))
+                            Directory.CreateDirectory(sDir);
 
-                if (!Directory.Exists(sDir))
-                    Directory.CreateDirectory(sDir);
-
-                Thread.Sleep(300);
-                memoryGraphics.CopyFromScreen(7, 31, 0, 0, s);
-                memoryImage.Save(sScreenCapturePath);
+                        Thread.Sleep(300);
+                        memoryGraphics.CopyFromScreen(7, 31, 0, 0, s);
+                        memoryImage.Save(sScreenCapturePath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AddSaveErrorLog("Screen Capture", sScreenCapturePath, ex);
+                }
             }
 
             if (F_Main.MachineType == (int)MachineType.Slave)
@@ -5163,9 +5234,16 @@ namespace CSH030Ex
                         {
                             string strPath = m__G.m_RootDirectory + "\\Result\\";
                             string fn = strPath + "Log_" + ch.ToString() + ".txt";
-                            StreamWriter wr = new StreamWriter(fn);
-                            wr.Write(mViewLog[ch].Text);
-                            wr.Close(); //190709
+                            //  저장 실패( 디스크 용량 부족 등 ) 시 바깥 catch 의 MessageBox 로 검사 흐름이 멈추지 않도록 여기서 처리
+                            try
+                            {
+                                using (StreamWriter wr = new StreamWriter(fn))
+                                    wr.Write(mViewLog[ch].Text);
+                            }
+                            catch (Exception ex)
+                            {
+                                AddSaveErrorLog("Operator Log", fn, ex);
+                            }
                         }
 
                         mViewLog[ch].Text = mViewLog[ch].Text.Substring(19500);
@@ -5805,6 +5883,9 @@ namespace CSH030Ex
             string newDir = m__G.fManage.CheckResultFolder();
 
             newDir = newDir + "Log Data\\";
+            //  저장 실패( 디스크 용량 부족 등 )해도 검사 흐름은 계속
+            try
+            {
             if (!Directory.Exists(newDir))
                 Directory.CreateDirectory(newDir);
 
@@ -5833,6 +5914,11 @@ namespace CSH030Ex
                 //    MessageBox.Show(saveStr.Substring(0, 1000);
 
                 //mViewLog[ch].Text = "";
+            }
+            }
+            catch (Exception ex)
+            {
+                AddSaveErrorLog("Operator Log", newDir, ex);
             }
         }
         public void ClearLog(int ch = -1)
@@ -6953,8 +7039,15 @@ namespace CSH030Ex
         {
             DateTime dt = DateTime.Now;
             string resDirectory = "C:\\CSHTest\\Data\\" + dt.Year + "\\" + dt.Month + "\\" + dt.Day + "\\";
-            if (!Directory.Exists(resDirectory))
-                Directory.CreateDirectory(resDirectory);
+            try
+            {
+                if (!Directory.Exists(resDirectory))
+                    Directory.CreateDirectory(resDirectory);
+            }
+            catch (Exception ex)
+            {
+                AddSaveErrorLog("Result Folder", resDirectory, ex);
+            }
             return resDirectory;
         }
 

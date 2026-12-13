@@ -497,6 +497,21 @@ namespace CSH030Ex
                     Cv2.Line(mainImg, x - 10, y, x + 10, y, Scalar.Yellow, 1);
                     Cv2.Line(mainImg, x, y - 10, x, y + 10, Scalar.Yellow, 1);
                 }
+                //  PseudoOMM 검출 위치 ( Side / Top ) : 분석 시 프레임별로 저장된 값 ( 검출 실패 시 0 → 표시 안 함 )
+                if (m__G.m_bPseudoOMM)
+                {
+                    OpenCvSharp.Point2d[] ommPts = {
+                        new OpenCvSharp.Point2d(m__G.oCam[0].mPOMM_sX[frame], m__G.oCam[0].mPOMM_sY[frame]),     //  Side
+                        new OpenCvSharp.Point2d(m__G.oCam[0].mPOMM_tX[frame], m__G.oCam[0].mPOMM_tY[frame]) };   //  Top
+                    foreach (OpenCvSharp.Point2d p in ommPts)
+                    {
+                        if (p.X == 0 && p.Y == 0) continue;
+                        int x = (int)Math.Round(p.X);
+                        int y = (int)Math.Round(p.Y);
+                        Cv2.Line(mainImg, x - 10, y, x + 10, y, Scalar.Magenta, 1);
+                        Cv2.Line(mainImg, x, y - 10, x, y + 10, Scalar.Magenta, 1);
+                    }
+                }
                 Cv2.PutText(mainImg, "Frame " + frame.ToString(), new OpenCvSharp.Point(5, 15), HersheyFonts.HersheySimplex, 0.5, Scalar.Yellow, 1, LineTypes.AntiAlias);
                 pictureBox2.Image = BitmapConverter.ToBitmap(mainImg);
                 mainImg.Dispose();
@@ -3680,7 +3695,7 @@ namespace CSH030Ex
                 //if (IsShowResult)
                 //        strtmp[ci] += lCalibrationData[16].ToString("F1") + "\t" + lCalibrationData[17].ToString("F1") + "\t" + lCalibrationData[18].ToString("F1") + "\t" + (3437.7 * lCalibrationData[19]).ToString("F1") + "\t"
                 //            + (3437.7 * lCalibrationData[20]).ToString("F1") + "\t" + (3437.7 * lCalibrationData[21]).ToString("F1");
-                double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
+                double FiducialSuitabilityRecord = mFidScoreFrame0;
 
                 strtmp[ci] += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
                 if (MILlib.mFAL.mFZM.mFiducialSuitabilityCheck)
@@ -4327,6 +4342,12 @@ namespace CSH030Ex
             for (int mi = 0; mi < 5; mi++)
                 m__G.oCam[0].mMarkPosRes[mi] = new FAutoLearn.FZMath.Point2D[15000];
 
+            //  프레임별 PseudoOMM 검출 위치 초기화 ( OMM 끈 상태로 불러온 경우 이전 분석값이 ShowFrameView 에 표시되지 않도록 )
+            Array.Clear(m__G.oCam[0].mPOMM_sX, 0, m__G.oCam[0].mPOMM_sX.Length);
+            Array.Clear(m__G.oCam[0].mPOMM_sY, 0, m__G.oCam[0].mPOMM_sY.Length);
+            Array.Clear(m__G.oCam[0].mPOMM_tX, 0, m__G.oCam[0].mPOMM_tX.Length);
+            Array.Clear(m__G.oCam[0].mPOMM_tY, 0, m__G.oCam[0].mPOMM_tY.Length);
+
             if (openFile.FileNames.Length == 1)
             {
                 MILlib.mFAL.LoadBMPtoBufN(openFile.FileNames[0], 0);
@@ -4394,6 +4415,9 @@ namespace CSH030Ex
                 int numFile = i;
 
                 SupremeTimer.QueryPerformanceCounter(ref startTime);
+                //  결과 로그는 StringBuilder 에 모은다 ( string += 누적은 프레임 수가 많으면 매번 전체 복사되어 느림 )
+                //  strtmp 는 한 프레임 줄만 담는다.
+                StringBuilder sbLog = new StringBuilder();
                 string strtmp = "";
 
                 int maxThread = m__G.mMaxThread;
@@ -4401,6 +4425,11 @@ namespace CSH030Ex
                     maxThread = 1;
                 //else if (numFile < 26)
                 //    maxThread = numFile/2;
+
+                //  보조마크 영상이 일부 파일에만 있으면 FineCOG 의 mIsFile 값이 프레임마다 달라지므로 기존처럼 1 스레드
+                int numSubImg = MILlib.mFAL.mCommonImgFile2.Count;
+                if (numSubImg != 0 && numSubImg != numFile)
+                    maxThread = 1;
 
                 int numFMIcandidate = m__G.mFAL.GetNumFMICandidate();
                 strtmp = "";
@@ -4423,8 +4452,9 @@ namespace CSH030Ex
 
 
 
-                    m__G.fVision.ProcessVisionData(numFile, 1, true, setSubMarkRef: true);   // Multi 인 경우 안된다 왜?
-                    //m__G.fVision.ProcessVisionData(numFile, maxThread, true);
+                    //  기존 : 1 스레드 고정 ( 병렬 시 FineCOG 의 mIsFile 공유 변수 경합으로 보조마크 분석이 건너뛰어졌음 → FineCOG 에서 수정 )
+                    //m__G.fVision.ProcessVisionData(numFile, 1, true, setSubMarkRef: true);
+                    m__G.fVision.ProcessVisionData(numFile, maxThread, true, setSubMarkRef: true);
 
                     m__G.mbSuddenStop[0] = false;
                     m__G.oCam[0].mTargetTriggerCount = orgmTargetTriggerCount;
@@ -4436,7 +4466,7 @@ namespace CSH030Ex
                     {
                         for (int fileCnt = 0; fileCnt < numFile; fileCnt++)
                         {
-                            strtmp += fileCnt.ToString() + "\t" +
+                            strtmp = fileCnt.ToString() + "\t" +
                                 (umscale * m__G.oCam[0].mC_pX[fileCnt]).ToString("F2") + "\t" +
                                 (umscale * m__G.oCam[0].mC_pY[fileCnt]).ToString("F2") + "\t" +
                                 (umscale * m__G.oCam[0].mC_pZ[fileCnt]).ToString("F2") + "\t" +
@@ -4463,7 +4493,7 @@ namespace CSH030Ex
                                          + "\t";
 
                             }
-                            strtmp += "\r\n";
+                            sbLog.Append(strtmp).Append("\r\n");
                         }
                     }
                     else
@@ -4480,7 +4510,7 @@ namespace CSH030Ex
                             lPrismTXTYTZ[1] = lPrismTXTYTZ[1] - compPTYforT45 - compPTYforPTX;
 
 
-                            strtmp += fileCnt.ToString() + "\t" +
+                            strtmp = fileCnt.ToString() + "\t" +
                                 (umscale * m__G.oCam[0].mC_pX[fileCnt]).ToString("F2") + "\t" +
                                 (umscale * m__G.oCam[0].mC_pY[fileCnt]).ToString("F2") + "\t" +
                                 (umscale * m__G.oCam[0].mC_pZ[fileCnt]).ToString("F2") + "\t" +
@@ -4507,11 +4537,11 @@ namespace CSH030Ex
                                          + "\t";
 
                             }
-                            strtmp += "\r\n";
+                            sbLog.Append(strtmp).Append("\r\n");
                         }
                     }
 
-                    strtmp += "\r\n";
+                    sbLog.Append("\r\n");
                     //////////////////////////////////////////////////////////////
                     //////////////////////////////////////////////////////////////
 
@@ -4539,8 +4569,8 @@ namespace CSH030Ex
 
                 SupremeTimer.QueryPerformanceCounter(ref endTime);
                 double ellapse = 1000 * (endTime - startTime) / (double)(m__G.TimerFrequency);
-                tbVsnLog.Text += strtmp;
-                tbVsnLog.Text += "\r\nEllapsed Time : " + ellapse.ToString("F3") + " msec for processing " + numFile.ToString() + " Frames, LED : " + mLEDcurrent[0].ToString("F2") + " " + mLEDcurrent[1].ToString("F2") + "\r\n";
+                //  TextBox 갱신은 한 번만 ( 출력 내용은 기존과 동일 )
+                tbVsnLog.Text += sbLog.ToString() + "\r\nEllapsed Time : " + ellapse.ToString("F3") + " msec for processing " + numFile.ToString() + " Frames, LED : " + mLEDcurrent[0].ToString("F2") + " " + mLEDcurrent[1].ToString("F2") + "\r\n";
 
                 mTriggerGrabbedFrame = numFile;
                 MyOwner.WriteResultBin();
@@ -6299,6 +6329,7 @@ namespace CSH030Ex
 
         bool[] mb_FinishCalcVision = new bool[30];
         public int[] mDebugCalcVisionCount = new int[30];
+        public double mFidScoreFrame0 = 0;
         public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false, bool setSubMarkRef = false)
         {
             if (m__G.mbSuddenStop[0])   //  연산 시작도 안함.
@@ -6333,6 +6364,7 @@ namespace CSH030Ex
                 mFAL.ResizeSourceImg2(0, 0);
                 m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
             }
+            mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;   //  0번 프레임 FidScore ( 이후 병렬 처리에서 공용 변수가 덮어써지므로 여기서 보관 )
             m__G.oCam[0].mbGrabInitial = false;
             if(!m__G.m_bHideAllGraph) m__G.fManage.AddViewLog(string.Format("FineCOG 0\r\n"));
             if (count < HowManyThread)
@@ -8736,7 +8768,10 @@ namespace CSH030Ex
                 MILlib.mFAL.mbGetHistogram = true;
 
                 m__G.oCam[0].mbGrabInitial = true;
+                MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;      //  Find Grab Marks 0번 프레임과 같은 조건으로 FidScore 계산
                 NthMeasure(0);
+                MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
+                double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
 
                 m__G.oCam[0].mbGrabInitial = false;
 
@@ -8780,6 +8815,7 @@ namespace CSH030Ex
 
                 }
                 strtmp += "Mean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
+                strtmp += "\tFidScore : " + FiducialSuitabilityRecord.ToString("F3");
                 strtmp += "\t";
                 //strtmp += "\tSharpness\t" + m__G.oCam[0].m_sMR[0].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[1].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[2].mMTF.ToString("F0") + " "
                 //            + m__G.oCam[0].m_sMR[3].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[4].mMTF.ToString("F0");
@@ -8802,8 +8838,7 @@ namespace CSH030Ex
                     strtmp += "\tP45\t" + lPrismTXTYTZ[0].ToString("F5") + "\t" + lPrismTXTYTZ[1].ToString("F5") + "\t" + lPrismTXTYTZ[2].ToString("F5") + "\t";
                 }
             }
-            double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
-            strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2") + "\tFidScore : " + FiducialSuitabilityRecord.ToString("F3");
+            strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
                 ;
             m__G.oCam[0].SaveGrabbedImage(0, fileName);
 

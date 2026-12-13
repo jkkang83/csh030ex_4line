@@ -2670,7 +2670,9 @@ namespace S2System.Vision
             if (mFAL.mFidMarkSide[0] == null)
                 return false;
 
-            mFAL.mIsFile = IsFile;
+            //  mIsFile 은 공유 변수 : 파일 분석이면서 보조마크 영상이 없을 때만 true ( 기존 : true 로 설정 후 보조마크 로딩 시 false )
+            //  처음부터 최종값으로 한 번만 설정해야 병렬 처리 시 다른 스레드의 보조마크 분석이 건너뛰어지지 않는다.
+            mFAL.mIsFile = IsFile && index >= mFAL.mCommonImgFile2.Count;
             int lModelScale = mFAL.mFidMarkSide[0].MScale;
             FAutoLearn.FAutoLearn.sMarkResult[] sMR = new FAutoLearn.FAutoLearn.sMarkResult[12];
             FAutoLearn.FAutoLearn.sMarkResult[] sMR_T = new FAutoLearn.FAutoLearn.sMarkResult[12];
@@ -3033,17 +3035,17 @@ namespace S2System.Vision
             {
                 try
                 {
-                    mPseudoPtsOrg = mFAL.FineLeftOMM(index, iBuf);
+                    OpenCvSharp.Point2d[] lPseudoPts = mFAL.FineLeftOMM(index, iBuf);   //  병렬(파일 분석 멀티스레드) 경합 방지 : 지역 변수로 계산
 
                     //  FineLeftOMM 조기 리턴 (0,0) = OMM 경계 미검출
-                    if (mPseudoPtsOrg[0].X == 0 && mPseudoPtsOrg[3].X == 0)
+                    if (lPseudoPts[0].X == 0 && lPseudoPts[3].X == 0)
                         throw new InvalidOperationException("PseudoOMM edge not found");
 
                     //   Pixel 좌표 -> 여기서 절대좌표(um)를 추출해야 한다.
-                    mPOMM_sX[index] = mPseudoPtsOrg[0].X;
-                    mPOMM_sY[index] = mPseudoPtsOrg[0].Y;
-                    mPOMM_tX[index] = mPseudoPtsOrg[3].X;
-                    mPOMM_tY[index] = mPseudoPtsOrg[3].Y;
+                    mPOMM_sX[index] = lPseudoPts[0].X;
+                    mPOMM_sY[index] = lPseudoPts[0].Y;
+                    mPOMM_tX[index] = lPseudoPts[3].X;
+                    mPOMM_tY[index] = lPseudoPts[3].Y;
 
                     //  Fiducial 마크 정보 형태로 가공한 다음 Extract6Dmotion 으로 돌려서 값을 얻도록 한다.
                     //  단 너무 동떨어져있으므로, 초기치를 Fiducial 마크 중심쪽으로 Delta  이동시킨 후 계산했다가 다시 Delta 만큼 거꾸로 이동시킨다.
@@ -3063,7 +3065,7 @@ namespace S2System.Vision
                     double[] lxyzTxTyTz = mFAL.RelativeToPheudoOMM(
                     index,
                         allPts, //  N/S Mark on Side View and Tip View Pixel 좌표
-                        mPseudoPtsOrg,
+                        lPseudoPts,
                         mC_pY[index],
                         mC_pZ[index]);
 
@@ -3072,7 +3074,7 @@ namespace S2System.Vision
                     
                     mPOMM_rX[index] += POMM_rX0 ;
                    //  
-                   double[] rlxyzTxTyTz = mFAL.ABSPheudoOMM(index, mPseudoPtsOrg);
+                   double[] rlxyzTxTyTz = mFAL.ABSPheudoOMM(index, lPseudoPts);
 
                     lptsSide0[0] = new FAutoLearn.FZMath.Point2D(390 - rlxyzTxTyTz[0] + 118.3639, mPOMM_sY[index]);   //  118.3639 = 2170um
                     lptsSide0[2] = new FAutoLearn.FZMath.Point2D(390 - rlxyzTxTyTz[0] - 118.3639, mPOMM_sY[index]);
@@ -3181,6 +3183,7 @@ namespace S2System.Vision
                     // 파일 저장하지 않고 메모리에 보관
                     mOMMResultImg[index] = resImg.Clone();
                     resImg.Dispose();
+                    mPseudoPtsOrg = lPseudoPts;   //  단일 프레임 표시(OFFLINE 마킹)용
                 }
                 catch (Exception)
                 {
@@ -3865,31 +3868,63 @@ namespace S2System.Vision
         //  R_S 측정 영상 저장 : Grab 시 이미 Crop 해 둔 mSourceImg[index] / mSourceImg2[index] 를 사용
         //  ( SaveGrabbedImage 는 milCommonImageGrab[index % 10000] 을 다시 읽어서 10000 프레임 초과 시 다른 프레임이 저장되고,
         //    작업용으로 mSourceImg[0] 을 덮어쓴다. 저장 결과 영상 형식은 SaveGrabbedImage 와 동일 )
-        public void SaveTriggeredImage(int index, string FullbmpName)
+        //  저장용 합성 영상 ( 메인 + 보조마크 ). 크롭 영상이 없는 Frame 은 null ( SaveGrabbedImage 로 처리 )
+        //  mSourceImg 를 읽기만 하므로 여러 스레드에서 동시에 호출 가능
+        public Mat ComposeTriggeredImage(int index)
         {
             if (index < 0 || index >= mFAL.mSourceImg.Length || mFAL.mSourceImg[index] == null || mFAL.mSourceImg2[index] == null)
-            {
-                SaveGrabbedImage(index, FullbmpName);
-                return;
-            }
+                return null;
+
             Mat src1 = mFAL.mSourceImg[index];
             Mat src2 = mFAL.mSourceImg2[index];
-            using (Mat ImgSum = new Mat(src1.Height, src1.Width + src2.Width, src1.Type(), Scalar.Black))
+            Mat ImgSum = new Mat(src1.Height, src1.Width + src2.Width, src1.Type(), Scalar.Black);
+            for (int i = 0; i < 4; i++)
             {
-                for (int i = 0; i < 4; i++)
+                using (Mat s0 = src1.SubMat(resultRoiRect[i]))
+                using (Mat d0 = ImgSum.SubMat(resultRoiRect[i]))
+                    s0.CopyTo(d0);
+            }
+            foreach (Rect r in new Rect[] { SourceImg2Up, SourceImg2Lo })
+            {
+                using (Mat s0 = src2.SubMat(r))
+                using (Mat d0 = ImgSum.SubMat(new Rect(src1.Width + r.X, r.Y, r.Width, r.Height)))
+                    s0.CopyTo(d0);
+            }
+            return ImgSum;
+        }
+
+        public void SaveTriggeredImage(int index, string FullbmpName)
+        {
+            using (Mat ImgSum = ComposeTriggeredImage(index))
+            {
+                if (ImgSum == null)
                 {
-                    using (Mat s0 = src1.SubMat(resultRoiRect[i]))
-                    using (Mat d0 = ImgSum.SubMat(resultRoiRect[i]))
-                        s0.CopyTo(d0);
-                }
-                foreach (Rect r in new Rect[] { SourceImg2Up, SourceImg2Lo })
-                {
-                    using (Mat s0 = src2.SubMat(r))
-                    using (Mat d0 = ImgSum.SubMat(new Rect(src1.Width + r.X, r.Y, r.Width, r.Height)))
-                        s0.CopyTo(d0);
+                    SaveGrabbedImage(index, FullbmpName);
+                    return;
                 }
                 ImgSum.SaveImage(FullbmpName);
             }
+        }
+
+        //  여러 Frame 저장 : 크롭 영상이 있는 Frame 은 4개 스레드로 동시 저장 ( SSD 기준 약 40% 단축 )
+        //  크롭 영상이 없는 Frame 은 SaveGrabbedImage 가 공유 버퍼( mSourceImg[0] )를 쓰므로 동시 저장이 끝난 뒤 한 장씩 저장
+        public void SaveTriggeredImages(int count, Func<int, string> fileNameOf)
+        {
+            var grabbedOnly = new System.Collections.Concurrent.ConcurrentBag<int>();
+
+            Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, index =>
+            {
+                using (Mat ImgSum = ComposeTriggeredImage(index))
+                {
+                    if (ImgSum == null)
+                        grabbedOnly.Add(index);
+                    else
+                        ImgSum.SaveImage(fileNameOf(index));
+                }
+            });
+
+            foreach (int index in grabbedOnly.OrderBy(i => i))
+                SaveGrabbedImage(index, fileNameOf(index));
         }
 
         public FAutoLearn.FZMath.Point2D[][] mMarkPosRes = new FAutoLearn.FZMath.Point2D[5][];
@@ -4260,6 +4295,9 @@ namespace S2System.Vision
         public static DateTime mTriggerDateTime = new DateTime();
         public double[] mGrabAbsTiming = new double[15000];
         public static long mLastGrabTiming = 0;
+        public static double[] mGrabHwTime = new double[15000];     //  프레임별 보드 Time Stamp ( sec, MIL M_TIME_STAMP ). 미지원 / 조회 실패 시 0
+        static long mTriggerDateQpc = 0;                            //  mTriggerDateTime 과 같은 시점의 QPC ( PC 타이머 → 시각 변환용 )
+        public string mTriggerSummary = "";                         //  트리거 수신 요약 한 줄 ( F_Manage 에서 로그 / 파일로 남김 )
         public static int mTriggeredFrameCount = 0;
         public static int mStaticRequestedFrameCount = 0;
 
@@ -4328,6 +4366,12 @@ namespace S2System.Vision
             mGrabTiming[idx % 15000] = grabTime;
             mLastGrabTiming = grabTime;
 
+            //  보드가 기록한 Grab 시각 ( PC 부하 / Hook 호출 지연의 영향 없음 ). 미지원 시 0 유지 ( MIL 오류 출력은 M_PRINT_DISABLE )
+            double hwTime = 0;
+            try { MIL.MdigGetHookInfo(HookId, MIL.M_TIME_STAMP, ref hwTime); }
+            catch { hwTime = 0; }
+            mGrabHwTime[idx % 15000] = hwTime;
+
             AddImageToQueue(idx);
 
             lock (mProcessingLock)
@@ -4350,6 +4394,7 @@ namespace S2System.Vision
 
         public bool mExternalTriggerOrg = false;
         public bool mTriggerGrabFinish = false;
+        public string mGrabTimingSaveErrMsg = "";   //  GrabTiming 파일 저장 실패 메시지 ( 없으면 "" )
         //HookDataStruct UserHookData;
         //GCHandle hUserData;
         //MIL_DIG_HOOK_FUNCTION_PTR ProcessingFunctionPtr;
@@ -4401,6 +4446,8 @@ namespace S2System.Vision
             //mMatroxMsg = "Target Frame Count to Grab = " + mTargetTriggerCount.ToString() + "\r\n";
 
             mGrabTiming = new long[15000];
+            Array.Clear(mGrabHwTime, 0, mGrabHwTime.Length);
+            mTriggerSummary = "";
 
 
             mExternalTriggerOrg = true;
@@ -4441,6 +4488,7 @@ namespace S2System.Vision
             //  800 ~ frame 은 12msec
 
             mTriggerDateTime = DateTime.Now;
+            SupremeTimer.QueryPerformanceCounter(ref mTriggerDateQpc);
 
             mTriggerGrabFinish = false;
 
@@ -4556,14 +4604,27 @@ namespace S2System.Vision
             //    dAFZM_FrameCount = MAX_TRGGRAB_COUNT;
 
             fperSec = ProcessFrameRate;
+
+            //  트리거 수신 요약 ( 고객사 검증용 : 요청 / 수신 개수, 종료 이유, 트리거 간격, MIL 누락 프레임 수 )
+            MIL_INT ProcessFrameMissed = -1;
+            MIL_INT ProcessFrameCorrupted = -1;
+            try
+            {
+                MIL.MdigInquire(milDigitizer, MIL.M_PROCESS_FRAME_MISSED, ref ProcessFrameMissed);
+                MIL.MdigInquire(milDigitizer, MIL.M_PROCESS_FRAME_CORRUPTED, ref ProcessFrameCorrupted);
+            }
+            catch { }
+            mTriggerSummary = MakeTriggerSummary((long)ProcessFrameCount, (long)ProcessFrameMissed, (long)ProcessFrameCorrupted);
+
             DateTime dt = DateTime.Now;
             string resDirectory = "C:\\CSHTest\\Data\\" + dt.Year + "\\" + dt.Month + "\\" + dt.Day + "\\" + "GrabTiming\\";
-            if (!Directory.Exists(resDirectory))
-                Directory.CreateDirectory(resDirectory);
+            //  저장 실패( 디스크 용량 부족 등 ) 시 예외가 나가면 아래 상태 복구( mRequestedTriggerCount = 0 등 )가 건너뛰어져
+            //  A_R 미전송 + 다음 R_S 대기 무한 루프가 되므로 로그 메시지만 남기고 진행 ( F_Manage 에서 출력 )
+            mGrabTimingSaveErrMsg = "";
             //if (mRequestedTriggerCount > mTriggeredFrameCount)
             {
-                StreamWriter wr = new StreamWriter(resDirectory + "F_GrabTiming_" + mRequestedTriggerCount.ToString() + dt.ToString("_hhmmss") + ".csv");
                 //  StringBuilder : 기존 string += 는 15000 프레임에서 약 5~6 초 소요 ( A_R 지연 )
+                //  mGrabAbsTiming 은 파일 저장 성공 여부와 무관하게 항상 계산
                 StringBuilder gstr = new StringBuilder(dAFZM_FrameCount * 32);
                 for (int i = 0; i < dAFZM_FrameCount; i++)
                 {
@@ -4575,8 +4636,17 @@ namespace S2System.Vision
                     else
                         gstr.Append(i.ToString("F4") + "," + mGrabAbsTiming[i].ToString("F4") + "\r\n");
                 }
-                wr.Write(gstr.ToString());
-                wr.Close();
+                try
+                {
+                    if (!Directory.Exists(resDirectory))
+                        Directory.CreateDirectory(resDirectory);
+                    using (StreamWriter wr = new StreamWriter(resDirectory + "F_GrabTiming_" + mRequestedTriggerCount.ToString() + dt.ToString("_HHmmss") + ".csv"))   //  24시간제 ( 기존 hh : 오전 / 오후 구분 안 됨 )
+                        wr.Write(gstr.ToString());
+                }
+                catch (Exception ex)
+                {
+                    mGrabTimingSaveErrMsg = ex.Message + " (" + resDirectory + ")";
+                }
             }
 
 
@@ -4589,6 +4659,72 @@ namespace S2System.Vision
             return mCurTime;
         }
         //  언제 수정된거냐
+
+        //  트리거 수신 요약 한 줄 : 요청 / 수신 개수, 종료 이유, 첫 / 마지막 트리거 시각, 트리거 간격 ( 평균 / 최소 / 최대와 위치 ), MIL 통계
+        //  간격은 보드 Time Stamp(HW) 우선, 모든 프레임에 없으면 PC 타이머(SW, Hook 호출 시점이라 PC 부하에 따라 오차 있음)
+        //  Hook 이 멀티스레드라 프레임 번호 순서와 수신 순서가 다를 수 있으므로 시각을 정렬한 뒤 간격을 계산 ( 위치 = 수신 순서 )
+        string MakeTriggerSummary(long milCount, long milMissed, long milCorrupted)
+        {
+            int recv = Math.Min(Math.Min(mClaimedFrameCount, mStaticRequestedFrameCount), mGrabTiming.Length);
+
+            string end = "Unknown";
+            if (mMatroxMsg.Contains("Final Frame Count")) end = "Complete";
+            else if (mMatroxMsg.Contains("skipCount")) end = "Stopped(no new trigger)";
+            else if (mMatroxMsg.Contains("Timeout 5")) end = "Timeout 5";
+            else if (mMatroxMsg.Contains("Timeout 4")) end = "Timeout 4";
+            else if (mMatroxMsg.Contains("Aborted")) end = "Aborted";
+
+            StringBuilder sb = new StringBuilder(256);
+            sb.Append("R_S ").Append(mStaticRequestedFrameCount).Append("\tRecv ").Append(mTriggeredFrameCount);
+            if (recv != mTriggeredFrameCount) sb.Append(" (Hook ").Append(recv).Append(")");
+            sb.Append("\tEnd ").Append(end);
+
+            if (recv > 0)
+            {
+                long[] swTime = new long[recv];
+                Array.Copy(mGrabTiming, swTime, recv);
+                Array.Sort(swTime);
+                sb.Append("\tTrg ").Append(QpcToTimeString(swTime[0])).Append("~").Append(QpcToTimeString(swTime[recv - 1]));
+
+                double[] t = new double[recv];
+                Array.Copy(mGrabHwTime, t, recv);
+                string src = "HW";
+                bool useHw = true;
+                for (int i = 0; i < recv; i++) if (t[i] <= 0) { useHw = false; break; }
+                if (useHw)
+                    Array.Sort(t);
+                else
+                {
+                    src = "SW";
+                    for (int i = 0; i < recv; i++) t[i] = swTime[i] / (double)lTimerFrequency;
+                }
+
+                if (recv > 1)
+                {
+                    double min = double.MaxValue, max = 0, sum = 0;
+                    int minAt = 0, maxAt = 0;
+                    for (int i = 1; i < recv; i++)
+                    {
+                        double d = (t[i] - t[i - 1]) * 1000.0;
+                        sum += d;
+                        if (d < min) { min = d; minAt = i; }
+                        if (d > max) { max = d; maxAt = i; }
+                    }
+                    sb.Append("\tInterval(").Append(src).Append(") Avg ").Append((sum / (recv - 1)).ToString("F3"))
+                      .Append(" Min ").Append(min.ToString("F3")).Append("@").Append(minAt)
+                      .Append(" Max ").Append(max.ToString("F3")).Append("@").Append(maxAt).Append(" ms");
+                }
+            }
+
+            sb.Append("\tMIL Count ").Append(milCount)
+              .Append(" Missed ").Append(milMissed < 0 ? "N/A" : milMissed.ToString())
+              .Append(" Corrupted ").Append(milCorrupted < 0 ? "N/A" : milCorrupted.ToString());
+            return sb.ToString();
+        }
+        string QpcToTimeString(long qpc)
+        {
+            return mTriggerDateTime.AddSeconds((qpc - mTriggerDateQpc) / (double)lTimerFrequency).ToString("HH:mm:ss.fff");
+        }
 
         public bool mAbort = false;
         public bool mFinishVisionData = false;
