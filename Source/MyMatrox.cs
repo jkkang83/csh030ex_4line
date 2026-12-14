@@ -2647,6 +2647,7 @@ namespace S2System.Vision
         public FAutoLearn.FAutoLearn.sMarkResult[] m_sMR = new FAutoLearn.FAutoLearn.sMarkResult[12];
         public FAutoLearn.FAutoLearn.sMarkResult[] m_sMRinstant = new FAutoLearn.FAutoLearn.sMarkResult[12];
         Mat[] scaledImg = new Mat[30];
+        public bool mUseSubMarkOffset = false;   //  ScaleNTheta 에 pTX 보정값이 있으면 true ( 재보정 헤드 )
         public double mInitialNewTX = 0;
         public double mInitialNewTY = 0;
         public bool mbGrabInitial = false;
@@ -2949,18 +2950,24 @@ namespace S2System.Vision
                 mMarkPosRes[4][index] = ptsTop[1];
                 //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
                 
-                // 자화에서 수거되지 않은 해드 전용 코드
-                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
-                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
-
-                // 자화에서 12월초 수거한 해드에 적용되어야할 코드
-                if (index == 0 && mbGrabInitial)
+                //  ScaleNTheta 의 pTX 보정값 유무로 자동 선택 ( LoadScaleNTheta 에서 mUseSubMarkOffset 설정 )
+                if (mUseSubMarkOffset)
                 {
-                    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
-                    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                    // 자화에서 12월초 수거한 해드에 적용되어야할 코드 ( 재보정 헤드 )
+                    if (index == 0 && mbGrabInitial)
+                    {
+                        mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
+                        mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                    }
+                    newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
+                    newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
                 }
-                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
-                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
+                else
+                {
+                    // 자화에서 수거되지 않은 해드 전용 코드 ( 재보정 전 헤드 )
+                    newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
+                    newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+                }
 
                 if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
                 {
@@ -3568,18 +3575,24 @@ namespace S2System.Vision
                 mMarkPosRes[4][index] = ptsTop[1];
                 //double newTX = sMR_B[0].pos.Y - sMR_T[0].pos.Y + sMR_B[1].pos.Y - sMR_T[1].pos.Y + sMR_B[2].pos.Y - sMR_T[2].pos.Y;
 
-                // 자화에서 수거되지 않은 해드 전용 코드
-                //newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
-                //newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
-
-                // 자화에서 12월초 수거한 해드에 적용되어야할 코드
-                if (index == 0 && mbGrabInitial)
+                //  ScaleNTheta 의 pTX 보정값 유무로 자동 선택 ( LoadScaleNTheta 에서 mUseSubMarkOffset 설정 )
+                if (mUseSubMarkOffset)
                 {
-                    mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
-                    mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                    // 자화에서 12월초 수거한 해드에 적용되어야할 코드 ( 재보정 헤드 )
+                    if (index == 0 && mbGrabInitial)
+                    {
+                        mInitialNewTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - (sMR[2].pos.Y - (sMR[0].pos.Y + sMR[1].pos.Y) / 2);
+                        mInitialNewTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - (sMR[0].pos.Y - sMR[1].pos.Y);
+                    }
+                    newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
+                    newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
                 }
-                newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2) - mInitialNewTX;
-                newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y) - mInitialNewTY;
+                else
+                {
+                    // 자화에서 수거되지 않은 해드 전용 코드 ( 재보정 전 헤드 )
+                    newTX = (sMR_T[2].pos.Y - (sMR_T[0].pos.Y + sMR_T[1].pos.Y) / 2);
+                    newTY = (sMR_T[0].pos.Y - sMR_T[1].pos.Y);   //  sMR_T[0] : N(right) Mark on East View, //  sMR_T[1] : S(Left) Mark on East View
+                }
 
                 if (sMR_T[0].pos.X == 0 && sMR_T[0].pos.Y == 0)
                 {

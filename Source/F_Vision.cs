@@ -7436,6 +7436,7 @@ namespace CSH030Ex
                     return false;
                 string[] eachData = new string[eachLine.Length];
                 double[][] dScales = new double[33][];
+                bool bRecalibratedHead = false;     //  pTX 줄이 없으면 재보정 전 헤드
                 if (eachLine.Length < 35)
                 {
                     //  When there is no Y1Y2Y3LUT in ScaleNTheta
@@ -7624,11 +7625,16 @@ namespace CSH030Ex
                                 ms_pTX[1] = double.Parse(strdata[1]);
                                 ms_pTX[2] = double.Parse(strdata[2]);
                                 ms_pTX[3] = double.Parse(strdata[3]);
+                                //  pTX 가 기본값( 0 0 0 1 )이 아니면 재보정 헤드
+                                bRecalibratedHead = !(ms_pTX[0] == 0 && ms_pTX[1] == 0 && ms_pTX[2] == 0 && ms_pTX[3] == 1);
                             }
                         }
                     }
                 }
                 MILlib.mFAL.SetPrismCalfactors(ms_p45, ms_pTX);
+                //  재보정 헤드( pTX 보정값 있음 )만 보조마크 기준 보정 적용 ( 하나의 프로그램으로 두 헤드 모두 사용 )
+                m__G.oCam[0].mUseSubMarkOffset = bRecalibratedHead;
+                m__G.fManage.AddViewLog("Head type : " + (bRecalibratedHead ? "Recalibrated" : "Not Recalibrated") + "\r\n");
                 MILlib.mFAL.mFZM.SetScales(ms_scaleX, ms_scaleY, ms_scaleZ, ms_scaleTX, ms_scaleTY, ms_scaleTZ, ms_EastViewYPscale,
                                                  ms_XtoYst, ms_XtoZst, ms_XtoTXst, ms_XtoTYst, ms_XtoTZst,
                                                  ms_YtoXst, ms_YtoZst, ms_YtoTXst, ms_YtoTYst, ms_YtoTZst,
