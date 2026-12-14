@@ -1185,6 +1185,20 @@ namespace CSH030Ex
             BaslerCam[0].Parameters[PLCamera.Gamma].SetValue(lGamma);
             BaslerCam[0].Parameters[PLCamera.GammaEnable].SetValue(true);
         }
+        public void SetReverseCamera(bool bReverse)
+        {
+            if (BaslerCam[0] == null) return;
+            try
+            {
+                //  InitBaslerCam 과 동일한 조합
+                BaslerCam[0].Parameters[PLCamera.ReverseX].SetValue(!bReverse);
+                BaslerCam[0].Parameters[PLCamera.ReverseY].SetValue(bReverse);
+            }
+            catch (Exception ex)
+            {
+                m__G.fManage.AddViewLog("Reverse Camera 설정 실패 : " + ex.Message + "\r\n");
+            }
+        }
         public void EnableBtns(bool bEnable)
         {
             if (bEnable)

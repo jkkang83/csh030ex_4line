@@ -5109,6 +5109,7 @@ namespace CSH030Ex
             //SaveProductMaker();
             SaveModel();
             WriteCurrentCBstates();
+            m__G.fVision.SetReverseCamera(m__G.m_bReverseCamera);   //  Reverse Camera 즉시 적용
             if (MILlib.mFAL != null)
                 if (MILlib.mFAL.mFZM != null)
                 {
