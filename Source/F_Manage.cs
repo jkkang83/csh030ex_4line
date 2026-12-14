@@ -936,9 +936,9 @@ namespace CSH030Ex
         {
             if (!m__G.m_bSaveNgImage) return;
 
-            if (rows == null || rows.Count < 500)
+            if (rows == null || rows.Count < 3)     //  앞뒤 이웃 2 Frame 비교에 필요한 최소 Frame 수
             {
-                MessageBox.Show(this, "500 Frame 미만이므로 NG 이미지 검사를 생략합니다.",
+                MessageBox.Show(this, "3 Frame 미만이므로 NG 이미지 검사를 생략합니다.",
                     "NG Image Simulation", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -2195,7 +2195,7 @@ namespace CSH030Ex
 
                 int saveFrameCount = m__G.oCam[0].mTargetTriggerCount;
                 int receivedTriggerCount = Math.Max(0, Math.Min(triggergrabbedCnt, saveFrameCount));
-                if (m__G.m_bSaveFImage)
+                if (m__G.m_bSaveFImage || m__G.m_bSaveNgImage)     //  Save NG Image 는 Save User Image 와 별개로 동작
                 {
                     imageSaveTask = Task.Run(() =>
                     {
@@ -2284,7 +2284,7 @@ namespace CSH030Ex
 
                         if (m__G.m_bSaveNgImage && saveFrameCount > 0)
                         {
-                            if (saveFrameCount >= 500)
+                            if (saveFrameCount >= 3)        //  앞뒤 이웃 2 Frame 비교에 필요한 최소 Frame 수
                             {
                                 // 검사 시작 시 설정값 고정.
                                 int startIndex = MyOwner.m_ngStartFrameIndex;
