@@ -4312,6 +4312,33 @@ namespace CSH030Ex
                 return;
 
             MILlib.mFAL.ClearCommonImgFile();
+#if OFFLINE
+            //  재로드 시 이전 영상( 15000장 기준 약 9GB )이 GC 전까지 남아 있는 상태에서 새 영상을 디코딩하면
+            //  메모리 부족 → 페이지 파일 사용으로 매우 느려진다. 디코딩 전에 이전 영상을 확실히 해제한다.
+            //  프레임별 버퍼( 15000장 기준 약 12GB )도 프로그램 시작 직후와 같은 상태( null )로 되돌린다.
+            //  0 ~ 29 는 분석 스레드 작업 버퍼이므로 유지, 30 이상은 StoreBMPtoBufN 이 null 이면 새로 만든다.
+            {
+                FAutoLearn.FAutoLearn fal = MILlib.mFAL;
+                for (int n = 30; n < fal.mSourceImg.Length; n++)
+                {
+                    fal.mSourceImg[n]?.Dispose();   fal.mSourceImg[n] = null;
+                    fal.mSourceImg2[n]?.Dispose();  fal.mSourceImg2[n] = null;
+                    fal.mOMMSImg[n]?.Dispose();     fal.mOMMSImg[n] = null;
+                    fal.mOMMTImg[n]?.Dispose();     fal.mOMMTImg[n] = null;
+                }
+                for (int n = 30; n < fal.q_Value.Length; n++)
+                {
+                    fal.q_Value[n] = null;
+                    fal.q_Value2[n] = null;
+                    fal.qOMMS_Value[n] = null;
+                    fal.qOMMT_Value[n] = null;
+                }
+            }
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+#endif
             //  영상들의 처리에 앞서서 반드시 들어가야 한다.
             //  Mark 가 업데이트 되면 반드시 수행, 영상크기가 확정되어야 한다.
             int findex = 0;
@@ -4407,6 +4434,15 @@ namespace CSH030Ex
                 }
                 for (int k = 0; k < decoded.Length; k++)
                 {
+#if OFFLINE
+                    //  StoreBMPtoBufN 이 mOMMSImg/mOMMTImg[k] 를 새 Clone 으로 덮어쓰므로( 보조마크 영상이 있는 경우 )
+                    //  이전 Mat 의 네이티브 메모리를 먼저 해제한다. ( 덮어쓰지 않는 버퍼는 그대로 둔다 )
+                    if (decoded[k].Sub != null)
+                    {
+                        MILlib.mFAL.mOMMSImg[k]?.Dispose();
+                        MILlib.mFAL.mOMMTImg[k]?.Dispose();
+                    }
+#endif
                     MILlib.mFAL.StoreBMPtoBufN(decoded[k], i++);
                     decoded[k] = default(DecodedBMP);
                 }
