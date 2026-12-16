@@ -3281,19 +3281,7 @@ namespace S2System.Vision
             while (mTriggeredFrameCount < firstBatch && !mCancelBackground)
                 Thread.Sleep(1);
 
-            //  첫 장으로 보조마크 기준값을 먼저 확정한 뒤 나머지 프레임을 병렬 처리 ( ProcessVisionData 의 setSubMarkRef 와 동일 )
             int processed = 0;
-            if (!mCancelBackground && target > 0)
-            {
-                mInitialNewTX = 0;
-                mInitialNewTY = 0;
-                mbGrabInitial = true;
-                ProcessTriggeredFrame(0);
-                mbGrabInitial = false;
-                processed = 1;
-                numTriggeredImagePreprocessed = processed;
-            }
-
             while (!mCancelBackground)
             {
                 int arrived = mTriggeredFrameCount;

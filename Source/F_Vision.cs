@@ -990,6 +990,7 @@ namespace CSH030Ex
             SetExposure(0, m__G.sRecipe.iExposure);
             LoadBackbroundNoise();
             LoadScaleNTheta();
+            LoadAuxTXTY();
             //LoadTXTYZeroOffset();
             SetDefaultMarkConfig();
             //string ZLUTfile = m__G.m_RootDirectory + "\\DoNotTouch\\ZLUT_" + camID0 + ".txt";
@@ -3534,7 +3535,7 @@ namespace CSH030Ex
                 strtmp[ci] = "";
                 m__G.mFAL.mCandidateIndex = ci;
                 ChangeFiducialMark(ci);
-                ProcessVisionData(mavNum + 1, 2, setSubMarkRef: true);
+                ProcessVisionData(mavNum + 1, 2);
 
                 if (ci != 0)
                     m__G.mFAL.mFZM.mbCompY = ci;
@@ -4402,11 +4403,7 @@ namespace CSH030Ex
 
                     MILlib.mFAL.mbGetHistogram = true;
                     MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;
-                    m__G.oCam[0].mInitialNewTX = 0;             //  첫 장 기준 ( 한 장이면 자기 자신 )
-                    m__G.oCam[0].mInitialNewTY = 0;
-                    m__G.oCam[0].mbGrabInitial = true;
                     m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, true);
-                    m__G.oCam[0].mbGrabInitial = false;
                     MILlib.mFAL.mbGetHistogram = false;
                     MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
 
@@ -4503,8 +4500,8 @@ namespace CSH030Ex
 
 
                     //  기존 : 1 스레드 고정 ( 병렬 시 FineCOG 의 mIsFile 공유 변수 경합으로 보조마크 분석이 건너뛰어졌음 → FineCOG 에서 수정 )
-                    //m__G.fVision.ProcessVisionData(numFile, 1, true, setSubMarkRef: true);
-                    m__G.fVision.ProcessVisionData(numFile, maxThread, true, setSubMarkRef: true);
+                    //m__G.fVision.ProcessVisionData(numFile, 1, true);
+                    m__G.fVision.ProcessVisionData(numFile, maxThread, true);
 
                     m__G.mbSuddenStop[0] = false;
                     m__G.oCam[0].mTargetTriggerCount = orgmTargetTriggerCount;
@@ -6380,7 +6377,7 @@ namespace CSH030Ex
         bool[] mb_FinishCalcVision = new bool[30];
         public int[] mDebugCalcVisionCount = new int[30];
         public double mFidScoreFrame0 = 0;
-        public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false, bool setSubMarkRef = false)
+        public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false)
         {
             if (m__G.mbSuddenStop[0])   //  연산 시작도 안함.
             {
@@ -6398,14 +6395,6 @@ namespace CSH030Ex
             m__G.oCam[0].PrepareFineCOG();
             m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
 
-            //  첫 장으로 보조마크 기준값(δ)을 잡는다 ( R_S / R_C / Find Marks / 이미지 불러오기 ), 추가 촬영/계산 없음
-            //  첫 장 검출 실패 시 이전 측정의 기준이 남지 않도록 먼저 0 으로 초기화
-            if (setSubMarkRef)
-            {
-                m__G.oCam[0].mInitialNewTX = 0;
-                m__G.oCam[0].mInitialNewTY = 0;
-                m__G.oCam[0].mbGrabInitial = true;
-            }
             if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
                 m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
             else
@@ -6415,7 +6404,6 @@ namespace CSH030Ex
                 m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
             }
             mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;   //  0번 프레임 FidScore ( 이후 병렬 처리에서 공용 변수가 덮어써지므로 여기서 보관 )
-            m__G.oCam[0].mbGrabInitial = false;
             if(!m__G.m_bHideAllGraph) m__G.fManage.AddViewLog(string.Format("FineCOG 0\r\n"));
             if (count < HowManyThread)
             {
@@ -8730,7 +8718,58 @@ namespace CSH030Ex
                 }
             }
         }
-        public void GrabInitalMark()
+        //  보조마크 옵셋 파일 ( 1줄 : TX, 2줄 : TY, 단위 pixel ), 재보정 헤드에서만 사용
+        string AuxTXTYFile { get { return m__G.m_RootDirectory + "\\DoNotTouch\\AUXTXTY_" + camID0 + ".txt"; } }
+
+        //  파일이 없거나 읽을 수 없으면 Default( 0, 0 )
+        public void LoadAuxTXTY()
+        {
+            m__G.oCam[0].mInitialNewTX = 0;
+            m__G.oCam[0].mInitialNewTY = 0;
+            if (!File.Exists(AuxTXTYFile)) return;
+            try
+            {
+                string[] lines = File.ReadAllLines(AuxTXTYFile);
+                double tx = double.Parse(lines[0]);
+                double ty = double.Parse(lines[1]);
+                m__G.oCam[0].mInitialNewTX = tx;
+                m__G.oCam[0].mInitialNewTY = ty;
+            }
+            catch (Exception ex)
+            {
+                m__G.fManage.AddViewLog("AUXTXTY load failed : " + ex.Message + "\r\n");
+            }
+        }
+
+        //  메인마크 5개, 보조마크 3개가 모두 정상 검출됐을 때만 저장
+        bool SaveAuxTXTY()
+        {
+            bool ok = true;
+            foreach (int az in new int[] { 0, 4, 6, 8, 10 })
+                ok &= m__G.oCam[0].mAzimuthPts[0][az].X > 0 && m__G.oCam[0].mAzimuthPts[0][az].Y > 0;
+            foreach (Point2d pt in m__G.oCam[0].mSubMarkPts[0])
+                ok &= pt.X > 0 && pt.Y > 0;
+
+            if (!ok)
+            {
+                m__G.fManage.AddViewLog("AUXTXTY not saved : mark detection NG\r\n");
+                return false;
+            }
+            try
+            {
+                File.WriteAllLines(AuxTXTYFile, new string[] { m__G.oCam[0].mInitialNewTX.ToString("R"), m__G.oCam[0].mInitialNewTY.ToString("R") });
+                m__G.fManage.AddViewLog("AUXTXTY saved\r\n");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                m__G.fManage.AddViewLog("AUXTXTY save failed : " + ex.Message + "\r\n");
+                return false;
+            }
+        }
+
+        //  createAuxTXTY : Grab Initial Mark 버튼에서만 true ( AUXTXTY 파일이 없으면 생성 )
+        public void GrabInitalMark(bool createAuxTXTY = false)
         {
             if (!bHaltLive)
                 GrabHalt();
@@ -8738,6 +8777,7 @@ namespace CSH030Ex
             if (BaslerCam[0].Parameters[PLCamera.TriggerMode].GetValue() == "On") 
                 CameraReset(2, true);
             LoadScaleNTheta();
+            LoadAuxTXTY();
             LoadTXTYZeroOffset();
             // 241206 YLUT 적용안함.
             //m__G.mFAL.GetYLUT(m__G.mCamID0, v_OrgROIV_min[0]);
@@ -8823,13 +8863,21 @@ namespace CSH030Ex
                 m__G.oCam[0].PrepareFineCOG();
                 MILlib.mFAL.mbGetHistogram = true;
 
-                m__G.oCam[0].mbGrabInitial = true;
+                bool createAux = createAuxTXTY && ci == 0 && m__G.oCam[0].mUseSubMarkOffset && !File.Exists(AuxTXTYFile);
+                m__G.oCam[0].mbGrabInitial = createAux;
                 MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;      //  Find Grab Marks 0번 프레임과 같은 조건으로 FidScore 계산
                 NthMeasure(0);
                 MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
                 double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
 
                 m__G.oCam[0].mbGrabInitial = false;
+                if (createAux && !SaveAuxTXTY())
+                {
+                    //  저장 실패 시 Default 로 다시 계산
+                    m__G.oCam[0].mInitialNewTX = 0;
+                    m__G.oCam[0].mInitialNewTY = 0;
+                    NthMeasure(0);
+                }
 
                 //FindIDmark(lCropImg);
                 SetMasterZeroIndex(mMarkID);
@@ -9330,7 +9378,7 @@ namespace CSH030Ex
         }
         private void Grab_Initial_Click(object sender, EventArgs e)
         {
-            GrabInitalMark();
+            GrabInitalMark(true);
 
             //FindCarrierToDummyShift();
         }
