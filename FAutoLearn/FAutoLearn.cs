@@ -11492,7 +11492,8 @@ namespace FAutoLearn
                         //left[si] = xi + searchHline[si];
                         if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
                         {
-                            if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2])
+                            if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2] &&
+                                resHline[xi + 4] * 2 > resHline[xi + 2])
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
@@ -11850,7 +11851,8 @@ namespace FAutoLearn
                         //left[si] = xi + searchHline2[si];
                         if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
                         {
-                            if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2])
+                            if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2] &&
+                                resHline[xi + 4] * 2 > resHline[xi + 2])
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;

@@ -164,7 +164,7 @@ namespace S2System.Vision
         public static int allocatedSysNum = 0;
         public static int MAX_DEFAULT_GRAB_COUNT = 2;                     // 
 
-        public static int MAX_TRGGRAB_COUNT = 10000;                     // max 1000Frame/sec * 5sec = 5000
+        public static int MAX_TRGGRAB_COUNT = 10000;                     // 15000 은 장비에서 프레임이 수신되지 않음 ( 전부 88888 ). 초과 프레임은 버퍼를 순서대로 재사용
         public static int MAX_GRAB_COUNT = 1000;                     // max 1000Frame/sec * 5sec = 5000
         public string mMatroxMsg = "";
 
@@ -559,7 +559,7 @@ namespace S2System.Vision
             else
             {
                 //MessageBox.Show("MsysControl " + DigNum + " milSystem = " + milSystem.ToString());
-                MIL.MsysControl(milSystem, MIL.M_MODIFIED_BUFFER_HOOK_MODE, MIL.M_MULTI_THREAD);
+                MIL.MsysControl(milSystem, MIL.M_MODIFIED_BUFFER_HOOK_MODE, MIL.M_SINGLE_THREAD);   //  Hook 을 Grab 순서대로 처리 → 버퍼도 순서대로 재사용되어 idx % MAX_TRGGRAB_COUNT 가 항상 맞음
             }
             allocatedSysNum++;
 
@@ -608,7 +608,11 @@ namespace S2System.Vision
                 if (milCommonImageGrab[n] != MIL.M_NULL)
                     MIL.MbufClear(milCommonImageGrab[n], 0x40);
                 else
-                    break;
+                {
+                    mMatroxMsg = "Fail to alloc grab buffer " + n + " / " + MAX_TRGGRAB_COUNT;
+                    MessageBox.Show(mMatroxMsg + "\r\nMILConfig 의 Non-paged memory 설정을 확인하세요.");
+                    return false;
+                }
             }
 
             MilGrabBufferListSize = MAX_TRGGRAB_COUNT;
@@ -3322,7 +3326,8 @@ namespace S2System.Vision
                 //  이상데이터인 경우 영상을 제대로 퍼오지 못했으므로 다시 진행
                 if (mC_pX[i] > 9999 || mC_pX[i] < -9999)
                 {
-                    CropImage(i, i);
+                    if (i + MAX_TRGGRAB_COUNT >= processed)   //  버퍼가 이후 프레임으로 덮어써지지 않은 경우만 다시 읽음
+                        CropImage(i, i);
                     mFAL.ResizeSourceImg(i, i);
                     mFAL.ResizeSourceImg2(i, i);
                     StaticFineCOG(false, i, i, false, true, false, false);    // 마크찾기
@@ -4365,7 +4370,7 @@ namespace S2System.Vision
             //MIL_ID mbId = ModifiedBufferId;
             //Task.Run(() => MIL.MimResize(mbId, milCommonImageResize[fCnt % 10000], mModelScale, mModelScale, MIL.M_DEFAULT));
 
-            //  M_MODIFIED_BUFFER_HOOK_MODE = M_MULTI_THREAD 이므로 이 Hook 은 여러 스레드에서 동시에 호출될 수 있다.
+            //  M_MODIFIED_BUFFER_HOOK_MODE = M_SINGLE_THREAD : 이 Hook 은 Grab 순서대로 하나씩 호출된다. ( 아래 1) ~ 3) 은 M_MULTI_THREAD 사용 시 필요했던 보호로, 그대로 유지 )
             //  1) 프레임 번호는 Interlocked 로 원자적으로 확보 → 두 Hook 이 같은 프레임 버퍼를 동시에 Crop 하지 않음
             //     ( 기존 : 같은 번호를 동시에 Crop → PseudoOMM 사용 시 AccessViolation / Heap 손상 )
             //  2) MIL 호출(MbufGet2d) 은 lock 밖에서 수행 → lock 을 잡은 채 MIL 을 호출하면 MdigProcess(M_STOP) 과 교착 가능

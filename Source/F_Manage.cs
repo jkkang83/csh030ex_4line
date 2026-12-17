@@ -1284,7 +1284,7 @@ namespace CSH030Ex
             {
                 m_LastSampleNumber = int.Parse(tbConsecutiveTest.Text);
                 tbResidualTestNumber.Text = m_LastSampleNumber.ToString();
-                frmCnt = MILlib.MAX_TRGGRAB_COUNT;
+                frmCnt = 10000;   //  수동 측정 요청 장수 ( 그랩 버퍼 개수와 별개로 기존 값 유지 )
                 if (InvokeRequired)
                 {
                     BeginInvoke((MethodInvoker)delegate
