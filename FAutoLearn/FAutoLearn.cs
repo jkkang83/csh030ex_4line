@@ -11493,7 +11493,7 @@ namespace FAutoLearn
                         if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
                         {
                             if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2] &&
-                                resHline[xi + 4] * 2 > resHline[xi + 2])
+                                resHline[xi + 4] * 2 > Math.Max(resHline[xi + 1], resHline[xi + 2]))
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
@@ -11852,7 +11852,7 @@ namespace FAutoLearn
                         if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
                         {
                             if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2] &&
-                                resHline[xi + 4] * 2 > resHline[xi + 2])
+                                resHline[xi + 4] * 2 > Math.Max(resHline[xi + 1], resHline[xi + 2]))
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
