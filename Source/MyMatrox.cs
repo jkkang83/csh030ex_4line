@@ -411,8 +411,8 @@ namespace S2System.Vision
         {
             for (int k = 0; k < 15000; k++)
             {
-                mFAL.mSourceImg[k] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1);
-                mFAL.mSourceImg2[k] = new Mat(420, 550, MatType.CV_8UC1);
+                mFAL.mSourceImg[k] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1, new Scalar(0));
+                mFAL.mSourceImg2[k] = new Mat(420, 550, MatType.CV_8UC1, new Scalar(0));
                 mFAL.mOMMSImg[k] = new Mat(190, 550, MatType.CV_8UC1);
                 mFAL.mOMMTImg[k] = new Mat(270, 260, MatType.CV_8UC1);
             }
@@ -2651,6 +2651,8 @@ namespace S2System.Vision
         public double mInitialNewTX = 0;
         public double mInitialNewTY = 0;
         public bool mbGrabInitial = false;
+        public Func<bool> LoadAuxTXTY;           //  AUXTXTY 파일 읽기, 파일이 없으면 false ( F_Vision 에서 연결 )
+        public Func<bool, bool> ApplyAuxTXTY;    //  0번 프레임으로 구한 옵셋 확인 / 저장 ( F_Vision 에서 연결 )
 
         public void ResizeGrab(int i)
         {
@@ -3282,6 +3284,17 @@ namespace S2System.Vision
                 Thread.Sleep(1);
 
             int processed = 0;
+            //  재보정 헤드에 AUXTXTY 파일이 없으면 0번 프레임으로 옵셋을 구해 파일 생성 후 나머지 프레임을 병렬 처리
+            if (!mCancelBackground && target > 0 && mUseSubMarkOffset && !LoadAuxTXTY())
+            {
+                mbGrabInitial = true;
+                ProcessTriggeredFrame(0);
+                mbGrabInitial = false;
+                if (!ApplyAuxTXTY(mFrameCropDone[0]))   //  0번 프레임이 실제로 들어온 경우에만 저장
+                    ProcessTriggeredFrame(0);
+                processed = 1;
+                numTriggeredImagePreprocessed = processed;
+            }
             while (!mCancelBackground)
             {
                 int arrived = mTriggeredFrameCount;

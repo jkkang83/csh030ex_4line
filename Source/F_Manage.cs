@@ -3370,7 +3370,7 @@ namespace CSH030Ex
             MILlib.mFAL.RecoverFromBackupFMI();
             m__G.oCam[0].ForceTriggerTime();
 
-            m__G.fVision.ProcessVisionData(frmCnt, maxThread);
+            m__G.fVision.ProcessVisionData(frmCnt, maxThread, saveAuxTXTY: true);
             m__G.mbSuddenStop[0] = false;
             m__G.oCam[0].mTargetTriggerCount = orgmTargetTriggerCount;
 
