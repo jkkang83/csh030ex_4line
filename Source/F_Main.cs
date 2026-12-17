@@ -2751,6 +2751,7 @@ namespace CSH030Ex
             AddValue("Prism_Coordinate_System", m__G.m_bPrismCS ? 1 : 0);
             AddValue("Reverse_Camera", m__G.m_bReverseCamera ? 1 : 0);
             AddValue("Euler_Rotation", m__G.m_bEulerRotation ? 1 : 0);
+            AddValue("Fiducial_Score", m__G.fVision.mFidScoreFrame0);
 
             return Encoding.ASCII.GetBytes(sb.ToString());
         }
