@@ -3715,10 +3715,8 @@ namespace CSH030Ex
                 double FiducialSuitabilityRecord = mFidScoreFrame0;
 
                 strtmp[ci] += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
-                if (MILlib.mFAL.mFZM.mFiducialSuitabilityCheck)
-                    strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2") + "\tFidScore = " + FiducialSuitabilityRecord.ToString("F3");
-                else
-                    strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
+                // 평가 플래그는 0번 프레임 처리 후 해제되므로, 보관한 점수로 표시.
+                strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2") + "\tFidScore = " + FiducialSuitabilityRecord.ToString("F3");
 
                 strtmp[ci] += "\t";
 
@@ -6403,26 +6401,39 @@ namespace CSH030Ex
             m__G.oCam[0].PrepareFineCOG();
             m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
 
-            bool auxRef = m__G.oCam[0].mUseSubMarkOffset && !LoadAuxTXTY();
-            m__G.oCam[0].mbGrabInitial = auxRef;
-            if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
-                m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
-            else
+            // 실제 검사에서는 0번 프레임(보조 기준 재계산 포함)만 FidScore 평가.
+            mFidScoreFrame0 = -100;    // 평가 완료 전에는 이전 검사 점수를 사용하지 않음.
+            MILlib.mFAL.mFiducialSuitabilityRecord = -100;
+            MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;
+            try
             {
-                mFAL.ResizeSourceImg(0, 0);
-                mFAL.ResizeSourceImg2(0, 0);
-                m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
-            }
-            m__G.oCam[0].mbGrabInitial = false;
-            if (auxRef && !ApplyAuxTXTY(saveAuxTXTY))
-            {
-                //  0번 프레임 검출 실패 시 Default 로 다시 계산
-                if (IsFile)
-                    m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);
+                bool auxRef = m__G.oCam[0].mUseSubMarkOffset && !LoadAuxTXTY();
+                m__G.oCam[0].mbGrabInitial = auxRef;
+                if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
+                    m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
                 else
-                    m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);
+                {
+                    mFAL.ResizeSourceImg(0, 0);
+                    mFAL.ResizeSourceImg2(0, 0);
+                    m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
+                }
+                m__G.oCam[0].mbGrabInitial = false;
+                if (auxRef && !ApplyAuxTXTY(saveAuxTXTY))
+                {
+                    //  0번 프레임 검출 실패 시 Default 로 다시 계산
+                    if (IsFile)
+                        m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);
+                    else
+                        m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);
+                }
+                mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;
             }
-            mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;   //  0번 프레임 FidScore ( 이후 병렬 처리에서 공용 변수가 덮어써지므로 여기서 보관 )
+            finally
+            {
+                // 후속 프레임의 단일/병렬 처리 전에 평가 해제. 예외 발생 시에도 복구.
+                MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
+                m__G.oCam[0].mbGrabInitial = false;
+            }
             if(!m__G.m_bHideAllGraph) m__G.fManage.AddViewLog(string.Format("FineCOG 0\r\n"));
             if (count < HowManyThread)
             {
