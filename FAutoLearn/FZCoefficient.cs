@@ -6849,6 +6849,15 @@ namespace FAutoLearn
 
         public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH)
         {
+            int lineScore;
+            double[] result = ConvergePeakX9(si, ref Xidiffsrc, width, height, xia, yia, xW, yH, out lineScore);
+            if (mFiducialSuitabilityCheck) mFiducialSuitabilityValue = lineScore;
+            return result;
+        }
+
+        public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, out int lineScore)
+        {
+            lineScore = mFiducialSuitabilityCheck ? -100 : 0;
             //  원본 영상의 크기 width, height 로서 ROI 범위의 조각영상인 것을 전제로 한다.
             //  xi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 X 좌표
             //  yi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 Y 좌표
@@ -7206,45 +7215,6 @@ namespace FAutoLearn
             double err_R = 999;
             double err_1 = 999;
             double err_5 = 999;
-
-            double[] peakEach = new double[12];
-            int peakCount = 0;
-
-            if (mFiducialSuitabilityCheck)
-            {
-
-                for (i = 2; i < roughPeakBk.Length - 2; i++)
-                {
-                    if (roughPeakBk[i] > 15000 && roughPeakBk[i] != roughPeakBk[i + 1])
-                    {
-                        if (roughPeakBk[i] >= roughPeakBk[i - 2] && roughPeakBk[i] >= roughPeakBk[i - 1] && roughPeakBk[i] >= roughPeakBk[i + 2] && roughPeakBk[i] >= roughPeakBk[i + 1])
-                        {
-                            peakEach[peakCount] = roughPeakBk[i];
-                            if (peakCount == 11)
-                                break;
-                            peakCount++;
-                        }
-                    }
-                    else if (roughPeakBk[i] < -15000 && roughPeakBk[i] != roughPeakBk[i + 1])
-                    {
-                        if (roughPeakBk[i] <= roughPeakBk[i - 2] && roughPeakBk[i] <= roughPeakBk[i - 1] && roughPeakBk[i] <= roughPeakBk[i + 2] && roughPeakBk[i] <= roughPeakBk[i + 1])
-                        {
-                            peakEach[peakCount] = -roughPeakBk[i];
-                            if (peakCount == 11)
-                                break;
-                            peakCount++;
-                        }
-                    }
-                }
-                if (peakCount == 8)
-                {
-                    Array.Sort(peakEach);   //  큰값이 뒤로 간다. 
-                    double avgPeak = (peakEach[11] + peakEach[10] + peakEach[9] + peakEach[8] + peakEach[7] + peakEach[6] + peakEach[5] + peakEach[4]) / 8.0;
-                    mFiducialSuitabilityValue = Math.Min(mFiducialSuitabilityValue, peakEach[4] / avgPeak - 0.6);
-
-                }else
-                    mFiducialSuitabilityValue = -0.1; //  4 라인이 검출안된 경우, 적게 검출되거나 아예안된경우
-            }
 
             uint itr = 0;
             double[] errMem = new double[10];
@@ -7795,17 +7765,56 @@ namespace FAutoLearn
                 //resEdge[8] = resGradient[7] / resGradient[0];   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
                 resEdge[8] = resGradient[0] / 100;   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
 
-            double[] lspacing = new double[7];
+            // Four physical lines, two edges per line. Do not score spacing or accumulate retries.
             if (mFiducialSuitabilityCheck)
-            {
-                for (i = 0; i < 7; i++)
-                    lspacing[i] = resEdge[i + 1] - resEdge[i];
-                Array.Sort(lspacing);
-                double avgSpacing = (resEdge[7] - resEdge[0]) / 7;
-                mFiducialSuitabilityValue = 10 * Math.Min(mFiducialSuitabilityValue, lspacing[0] / avgSpacing - 0.86);
-            }
+                lineScore = CalculateFourLineFiducialScore(roughPeakBk, kLength, xi0, resEdge, edgeFound);
 
             return resEdge;
+        }
+
+        // Edge positions come from the existing coordinate calculation; the calculation itself is unchanged.
+        // Search disjoint edge windows so a missing edge does not shift all subsequent line pairs.
+        private static int CalculateFourLineFiducialScore(double[] profile, int length, int origin, double[] edges, int edgeCount)
+        {
+            if (profile == null || edges == null || edges.Length < 8 || edgeCount != 8 || length < 5 || length > profile.Length) return -100;
+
+            double[] centers = new double[8];
+            for (int edge = 0; edge < 8; edge++)
+            {
+                centers[edge] = edges[edge] - origin;
+                if (double.IsNaN(centers[edge]) || double.IsInfinity(centers[edge]) || centers[edge] < 0 || centers[edge] > length - 1) return -100;
+                if (edge > 0 && centers[edge] <= centers[edge - 1]) return -100;
+            }
+
+            double[] strengths = new double[8];
+            double sum = 0;
+            for (int edge = 0; edge < 8; edge++)
+            {
+                double left = edge == 0 ? centers[0] - (centers[1] - centers[0]) / 2 : (centers[edge - 1] + centers[edge]) / 2;
+                double right = edge == 7 ? centers[7] + (centers[7] - centers[6]) / 2 : (centers[edge] + centers[edge + 1]) / 2;
+                int first = (int)Math.Ceiling(Math.Max(2, left));
+                int end = (int)Math.Ceiling(Math.Min(length - 2, right));
+                int sign = edge % 2 == 0 ? 1 : -1;
+                for (int index = first; index < end; index++)
+                {
+                    double value = sign * profile[index];
+                    // Preserve the existing 15000 peak floor and local-extremum test.
+                    if (double.IsNaN(value) || double.IsInfinity(value) || value <= 15000 || profile[index] == profile[index + 1]) continue;
+                    if (value >= sign * profile[index - 2] && value >= sign * profile[index - 1] && value >= sign * profile[index + 1] && value >= sign * profile[index + 2])
+                        strengths[edge] = Math.Max(strengths[edge], value);
+                }
+                sum += strengths[edge];
+            }
+
+            double average = sum / 8.0;
+            if (average <= 0 || double.IsNaN(average) || double.IsInfinity(average)) return -100;
+            int score = 0;
+            for (int line = 0; line < 4; line++)
+            {
+                int edge = line * 2;
+                if (strengths[edge] == 0 || strengths[edge + 1] == 0 || strengths[edge] / average < 0.6 || strengths[edge + 1] / average < 0.6) score -= 10;
+            }
+            return score;
         }
 
         public double[] ConvergePeakX3Monte(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, ref int peaktype, int iIndex = 0)

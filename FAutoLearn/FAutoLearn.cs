@@ -6892,6 +6892,12 @@ namespace FAutoLearn
 
         public OpenCvSharp.Point[] FineCOG_ModelBase(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
         {
+            bool scoreFiducial = mFZM.mFiducialSuitabilityCheck;
+            int[] mainMarkScores = new int[5];
+            if (scoreFiducial)
+                for (int mark = 0; mark < mainMarkScores.Length; mark++) mainMarkScores[mark] = -100;
+            int currentLineScore = 0;
+            mFiducialSuitabilityRecord = 0;
             //  q_Value[iBuf] 에서 Object 를 찾은 뒤ㄹ
             //  mSourceImg[iBuf] 에서 정밀좌표를 추출한다.
             if (IsFirst)
@@ -8116,6 +8122,7 @@ namespace FAutoLearn
                 gotoLoopCount = 0;
 
             HeadExtension:
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
                 int subLeft = posFoundS[si].X * modelScaleFactor - xhead;
                 int subTop = posFoundS[si].Y * modelScaleFactor - yhead;
@@ -8127,6 +8134,7 @@ namespace FAutoLearn
 
 
                 TailExtension:
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
                 gotoLoopCount++;
 
@@ -8573,8 +8581,8 @@ namespace FAutoLearn
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
-                        mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = currentLineScore;
                         dgbIndex = 5;
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -8664,8 +8672,8 @@ namespace FAutoLearn
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
-                        mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = currentLineScore;
                         //    dgbIndex = 5;
                         dgbIndex = 5;
 
@@ -8816,6 +8824,10 @@ namespace FAutoLearn
             //        }
             //}
 
+            int totalFiducialScore = 0;
+            if (scoreFiducial)
+                for (int mark = Math.Max(0, modelIndex_s); mark < Math.Min(mainMarkScores.Length, modelIndex_e); mark++) totalFiducialScore += mainMarkScores[mark];
+            mFiducialSuitabilityRecord = totalFiducialScore;
             Nfound = cntFound;
             return posFoundS;
         }
@@ -8842,6 +8854,12 @@ namespace FAutoLearn
 
         public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
         {
+            bool scoreFiducial = mFZM.mFiducialSuitabilityCheck;
+            int[] mainMarkScores = new int[5];
+            if (scoreFiducial)
+                for (int mark = 0; mark < mainMarkScores.Length; mark++) mainMarkScores[mark] = -100;
+            int currentLineScore = 0;
+            mFiducialSuitabilityRecord = 0;
             //  q_Value[iBuf] 에서 Object 를 찾은 뒤ㄹ
             //  mSourceImg[iBuf] 에서 정밀좌표를 추출한다.
             if (IsFirst)
@@ -8938,8 +8956,6 @@ namespace FAutoLearn
 
             //ref long[] prevConv = ref mPrevConv[iBuf];
 
-            mFiducialSuitabilityRecord = 0;
-            mFZM.mFiducialSuitabilityValue = 0;
 
             for (modelIndex = modelIndex_s; modelIndex < modelIndex_e; modelIndex++)// foreach( sFiducialMark lfMark in mFidMarkSide)
             {
@@ -9099,6 +9115,7 @@ namespace FAutoLearn
                 gotoLoopCount = 0;
 
             HeadExtension:
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
                 int subLeft = posFoundS[si].X * modelScaleFactor - xhead;
                 int subTop = posFoundS[si].Y * modelScaleFactor - yhead;
@@ -9110,6 +9127,7 @@ namespace FAutoLearn
 
 
                 TailExtension:
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
                 gotoLoopCount++;
 
@@ -9374,7 +9392,8 @@ namespace FAutoLearn
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = currentLineScore;
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
                         if ((int)((tHeight - 1) - yT[7]) < 5 && !EOY)
@@ -9457,8 +9476,8 @@ namespace FAutoLearn
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
 
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
-                        mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = currentLineScore;
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
                         if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -9901,7 +9920,6 @@ namespace FAutoLearn
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
                             yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
-                            mFiducialSuitabilityRecord = Math.Min(mFiducialSuitabilityRecord, mFZM.mFiducialSuitabilityValue);// 음수면 불량 판정
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
                             if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -9978,6 +9996,10 @@ namespace FAutoLearn
                 si++;
             }
 
+            int totalFiducialScore = 0;
+            if (scoreFiducial)
+                for (int mark = Math.Max(0, modelIndex_s); mark < Math.Min(mainMarkScores.Length, modelIndex_e); mark++) totalFiducialScore += mainMarkScores[mark];
+            mFiducialSuitabilityRecord = totalFiducialScore;
             Nfound = cntFound;
             return posFoundS;
         }
