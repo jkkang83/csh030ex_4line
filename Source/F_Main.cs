@@ -258,7 +258,11 @@ namespace CSH030Ex
                     Splasher.Status = lDeviceAll + " Detected!";
                     mImageGrabberType = 1;
                 }
+                string version = System.Diagnostics.FileVersionInfo
+    .GetVersionInfo(Application.ExecutablePath)
+    .ProductVersion;
 
+                this.Text = $"CSH030Ex 4Line Mark {version}";
             }
             catch (Exception ex)
             {
