@@ -1951,6 +1951,7 @@ namespace CSH030Ex
 
         public void StartTriggerTestNew()
         {
+            m__G.fVision.mFidScoreFrame0 = -100; // R_S 준비 실패 시에도 이전 검사 점수를 전송하지 않음.
             m__G.oCam[0].ResetDataBuffer();
             mbStartTriggerTest = true;
             long triggeredTime = 0;
@@ -5303,6 +5304,7 @@ namespace CSH030Ex
             Thread.Sleep(5500);
             MyOwner.ShowOperatorMode();
             //m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR - 0.01, m__G.sRecipe.iLEDcurrentLL - 0.01);
+            m__G.oCam[0].RegisterDelegatesTriggeredFiducialScore(score => m__G.fVision.mFidScoreFrame0 = score);
             m__G.oCam[0].RegisterDelegatesStandbyTrigger(SendAStoHost);
             m__G.oCam[0].RegisterDelegatesTriggerLoss(TriggerLossDetected);
 #if OFFLINE
