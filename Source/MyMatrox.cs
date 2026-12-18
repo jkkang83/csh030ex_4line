@@ -511,10 +511,54 @@ namespace S2System.Vision
         {
             lock (grablinkAcquisitionLock)
             {
-                HaltA();
+                if (grablinkLiveCancellation != null)
+                    HaltA();
                 frameGrabber.GrabSingleFrame(index);
                 if (show)
                     ShowGrablinkFrame(grablink.GetFrame(index));
+            }
+        }
+
+        internal GrablinkFrameGrabber.TriggerBurstResult CaptureGrablinkTriggerBurst(CancellationToken cancellation,
+            Action armed, int frameCount = GrablinkFrameGrabber.TriggerBurstFrameCount, bool keepFramesForInspection = false)
+        {
+            lock (grablinkAcquisitionLock)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                HaltA();
+                if (grablink == null)
+                    throw new InvalidOperationException("Initialize the Grablink camera before starting the trigger test.");
+
+                Action<int, byte[], ulong> storeCapturedFrame = null;
+                if (keepFramesForInspection)
+                {
+                    grablink.ClearStoredFrames();
+                    Array.Clear(mGrabAbsTiming, 0, frameCount);
+                    ulong firstTimestamp = 0;
+                    storeCapturedFrame = (index, pixels, timestamp) =>
+                    {
+                        if (index == 0)
+                        {
+                            firstTimestamp = timestamp;
+                            SupremeTimer.QueryPerformanceCounter(ref mBeforeTime);
+                        }
+                        if (timestamp < firstTimestamp)
+                            throw new InvalidOperationException("Grablink frame timestamps are out of order.");
+
+                        grablink.StoreFrame(index, pixels);
+                        mGrabAbsTiming[index] = (timestamp - firstTimestamp) / 1000000.0;
+                    };
+                }
+
+                var result = grablink.ReceiveTriggerBurst(cancellation, () =>
+                {
+                    if (keepFramesForInspection)
+                        SupremeTimer.QueryPerformanceCounter(ref mCurTime);
+                    armed();
+                }, frameCount, storeCapturedFrame);
+                if (result.LastFrame != null)
+                    ShowGrablinkFrame(result.LastFrame);
+                return result;
             }
         }
 
@@ -1448,6 +1492,9 @@ namespace S2System.Vision
         public bool mbDrawReference = false;
         public Mat GrabLoadCropImg(int index, bool bDrawReference)
         {
+#if DEBUG
+            var timing = Stopwatch.StartNew();
+#endif
 #if EURESYS_GRABLINK_LIVE
             if (IsEuresys)
                 GrablinkSingleFrame(index, show: true);
@@ -1457,7 +1504,13 @@ namespace S2System.Vision
                 frameGrabber.GrabSingleFrame(index);
                 MIL.MbufCopy(milCommonImageGrab[index], milImageDisp);
             }
+#if DEBUG
+            double grabbed = timing.Elapsed.TotalMilliseconds;
+#endif
             Mat cropImg = MbufToCropMat(index);
+#if DEBUG
+            Debug.WriteLine($"[SingleGrab {(IsEuresys ? "Euresys" : "Matrox")}] grab/display buffer {grabbed:F2} ms | crop {timing.Elapsed.TotalMilliseconds - grabbed:F2} ms");
+#endif
 
             //Cv2.ImWrite("D:\\CVImage.bmp", src);
 
@@ -2112,6 +2165,8 @@ namespace S2System.Vision
                         grablinkLiveCancellation = null;
                         grablinkLiveTask = null;
                     }
+
+                    grablink?.CloseSingleFrameSession();
                 }
                 return;
             }

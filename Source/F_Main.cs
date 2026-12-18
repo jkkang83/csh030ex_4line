@@ -455,6 +455,7 @@ namespace CSH030Ex
                     }
                 }
 
+                m__G.fVision?.CancelGrablinkTriggerTest();
                 m__G.CloseVision();
 
                 if (m_form == null)

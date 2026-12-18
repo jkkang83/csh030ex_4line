@@ -342,6 +342,182 @@ namespace CSH030Ex
                 + lastError?.Message, lastError);
         }
 
+        private CancellationTokenSource grablinkTriggerTest;
+
+        internal void StartGrablinkHostInspection(int frameCount, System.Diagnostics.Stopwatch requestTime)
+        {
+            if (!IsHandleCreated || IsDisposed || Disposing)
+            {
+                ReportGrablinkTriggerFailure(true, "Open the Vision screen before starting the first trigger inspection.");
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                BeginInvoke(new System.Action(() => StartGrablinkHostInspection(frameCount, requestTime)));
+                return;
+            }
+
+            StartGrablinkTriggerTest(frameCount, fromHost: true, requestTime: requestTime);
+        }
+
+        private void ReportGrablinkTriggerFailure(bool fromHost, string message)
+        {
+            if (fromHost)
+                m__G.fManage.ReplyGrablinkTriggerError(message);
+            else if (!IsDisposed)
+                tbVsnLog.AppendText("Grablink Trigger Grab: " + message + Environment.NewLine);
+        }
+
+        private async void StartGrablinkTriggerTest(int frameCount = GrablinkFrameGrabber.TriggerBurstFrameCount,
+            bool fromHost = false, System.Diagnostics.Stopwatch requestTime = null)
+        {
+            if (grablinkTriggerTest != null || bLiveFindMark || bThreadManualFindMarks || !bFinishThreadManualFindMarks)
+            {
+                ReportGrablinkTriggerFailure(fromHost, "Vision is busy with another capture or mark search.");
+                return;
+            }
+            if (!mLoaded || BaslerCam[0] == null)
+            {
+                ReportGrablinkTriggerFailure(fromHost, "Initialize the Basler camera before starting Trigger Grab.");
+                return;
+            }
+
+            var camera = m__G.oCam[0];
+            var parameters = BaslerCam[0].Parameters;
+            var run = new CancellationTokenSource();
+            double? previousExposure = null;
+            string previousExposureMode = null;
+            byte[] hostResponse = null;
+            bool liveEnabled = btnLive2.Enabled;
+            bool singleEnabled = button7.Enabled;
+            bool findMarksEnabled = btnFindMarks.Enabled;
+            string triggerButtonText = button11.Text;
+            grablinkTriggerTest = run;
+            button11.Text = "Arming...";
+            button11.Enabled = false;
+            btnLive2.Enabled = false;
+            button7.Enabled = false;
+            btnFindMarks.Enabled = false;
+            tbGrabbedFrame.Text = "0";
+
+            try
+            {
+                GrabHalt();
+                m__G.mDoingStatus = "Checking Vision";
+                if (parameters[PLCamera.Width].GetValue() != 1800 || parameters[PLCamera.Height].GetValue() != 342 ||
+                    camera.SizeX != 1800 || camera.SizeY != 342)
+                    throw new InvalidOperationException("Euresys triggered capture requires the verified 1800 x 342 camera AOI.");
+
+                previousExposure = parameters[PLCamera.ExposureTimeAbs].GetValue();
+                previousExposureMode = parameters[PLCamera.ExposureMode].GetValue();
+                ConfigureGrablinkCamera();
+                parameters[PLCamera.TriggerSource].SetValue("CC1");
+                var activation = parameters[PLCamera.TriggerActivation];
+                if (activation.IsWritable)
+                    activation.SetValue("RisingEdge");
+                if (previousExposureMode != "Timed")
+                    parameters[PLCamera.ExposureMode].SetValue("Timed");
+                parameters[PLCamera.ExposureTimeAbs].SetValue(73);
+                parameters[PLCamera.TriggerMode].SetValue("On");
+
+                if (fromHost)
+                {
+                    hostResponse = await Task.Run(() => m__G.fManage.RunGrablinkHostInspection(frameCount, run.Token, requestTime));
+                    return;
+                }
+
+                m__G.fGraph.Drive_LEDs(mLEDcurrent[0], mLEDcurrent[1]);
+                await Task.Delay(50, run.Token);
+                tbVsnLog.AppendText("Grablink Trigger Grab: arming..." + Environment.NewLine);
+                IProgress<string> status = new Progress<string>(message =>
+                {
+                    if (!IsDisposed && grablinkTriggerTest == run && !run.IsCancellationRequested)
+                    {
+                        button11.Text = "READY";
+                        tbVsnLog.AppendText(message + Environment.NewLine);
+                    }
+                });
+
+                var result = await Task.Run(() => camera.CaptureGrablinkTriggerBurst(run.Token,
+                    () => status.Report("READY: send one AFG burst (1 kHz, 5 pulses) within 15 s.")));
+                if (IsDisposed)
+                    return;
+
+                tbGrabbedFrame.Text = result.Received.ToString();
+                if (result.LastFrame != null)
+                    UpdateGrablinkVisionPreview(this, EventArgs.Empty);
+
+                int expected = GrablinkFrameGrabber.TriggerBurstFrameCount;
+                bool passed = result.Input == expected && result.Received == expected && result.Lost == 0;
+                tbVsnLog.AppendText($"Grablink Trigger Grab {(passed ? "PASS" : "FAIL")} | LIN1 {result.Input} | Lost {result.Lost} | Received {result.Received}/{expected}" + Environment.NewLine);
+                if (result.ReceiveError != null)
+                    tbVsnLog.AppendText(result.ReceiveError + Environment.NewLine);
+            }
+            catch (OperationCanceledException) when (run.IsCancellationRequested)
+            {
+                ReportGrablinkTriggerFailure(fromHost, "Trigger Grab cancelled.");
+            }
+            catch (Exception ex)
+            {
+                ReportGrablinkTriggerFailure(fromHost, ex.Message);
+            }
+            finally
+            {
+                try
+                {
+                    if (previousExposure.HasValue)
+                    {
+                        ConfigureGrablinkCamera();
+                        if (parameters[PLCamera.ExposureMode].GetValue() != previousExposureMode)
+                            parameters[PLCamera.ExposureMode].SetValue(previousExposureMode);
+                        parameters[PLCamera.ExposureTimeAbs].SetValue(previousExposure.Value);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    string message = "Could not restore Basler settings: " + ex.Message;
+                    if (hostResponse != null)
+                    {
+                        hostResponse = null;
+                        ReportGrablinkTriggerFailure(fromHost, message);
+                    }
+                    else if (!IsDisposed)
+                        tbVsnLog.AppendText(message + Environment.NewLine);
+                }
+                finally
+                {
+                    bool cancelled = run.IsCancellationRequested;
+                    grablinkTriggerTest = null;
+                    run.Dispose();
+                    if (!IsDisposed)
+                    {
+                        button11.Text = triggerButtonText;
+                        button11.Enabled = true;
+                        btnLive2.Enabled = liveEnabled;
+                        button7.Enabled = singleEnabled;
+                        btnFindMarks.Enabled = findMarksEnabled;
+                        try
+                        {
+                            GrabHalt();
+                        }
+                        catch (Exception ex)
+                        {
+                            tbVsnLog.AppendText("Trigger Grab cleanup: " + ex.Message + Environment.NewLine);
+                        }
+                    }
+
+                    if (hostResponse != null)
+                    {
+                        if (cancelled)
+                            ReportGrablinkTriggerFailure(fromHost, "Trigger inspection cancelled.");
+                        else
+                            m__G.fManage.SendGrablinkHostResult(hostResponse, requestTime);
+                    }
+                }
+            }
+        }
+
         private System.Windows.Forms.Timer grablinkVisionPreviewTimer;
         private byte[] displayedVisionPixels;
         private Bitmap grablinkVisionBitmap;
@@ -351,7 +527,8 @@ namespace CSH030Ex
             if (grablinkVisionPreviewTimer != null)
                 return;
 
-            grablinkVisionPreviewTimer = new System.Windows.Forms.Timer { Interval = 66 };
+            panelCam0.EnableBufferedPainting();
+            grablinkVisionPreviewTimer = new System.Windows.Forms.Timer { Interval = GrablinkFrameGrabber.PreviewIntervalMs };
             grablinkVisionPreviewTimer.Tick += UpdateGrablinkVisionPreview;
             panelCam0.Paint += PaintGrablinkVisionPreview;
             panelCam0.Resize += (sender, args) => panelCam0.Invalidate();

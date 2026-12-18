@@ -32,7 +32,7 @@
             this.btnLEDUP = new System.Windows.Forms.Button();
             this.btnLEDDOWN = new System.Windows.Forms.Button();
             this.tbVsnLog = new System.Windows.Forms.TextBox();
-            this.panelCam0 = new System.Windows.Forms.Panel();
+            this.panelCam0 = new CSH030Ex.VisionPreviewPanel();
             this.rbLED1 = new System.Windows.Forms.RadioButton();
             this.rbLED2 = new System.Windows.Forms.RadioButton();
             this.grpAdjust = new System.Windows.Forms.GroupBox();
@@ -3002,7 +3002,7 @@
         private System.Windows.Forms.Button btnFindMarks;
         private System.Windows.Forms.Button btnPlaylinkReplay;
         private System.Windows.Forms.Button btnLoadBmpFindMark;
-        public System.Windows.Forms.Panel panelCam0;
+        public CSH030Ex.VisionPreviewPanel panelCam0;
         private System.Windows.Forms.Button btnBack;
         private System.Windows.Forms.RadioButton rbLED1;
         private System.Windows.Forms.RadioButton rbLED2;

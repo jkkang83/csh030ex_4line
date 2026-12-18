@@ -250,11 +250,25 @@ namespace CSH030Ex
 
                     break;
                 case "R_S": //Request Inspection
-                    if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable, replyToHost: true))
+#if EURESYS_GRABLINK_LIVE
+                    if (Program.UseEuresysGrabber)
+                    {
+                        if (arry.Length < 2 || !int.TryParse(arry[1], out lfrmCnt) ||
+                            lfrmCnt < 1 || lfrmCnt > VisionCamera.MAX_TRGGRAB_COUNT)
+                            ReplyGrablinkTriggerError($"Invalid R_S frame count. Expected 1 to {VisionCamera.MAX_TRGGRAB_COUNT}.");
+                        else
+                        {
+                            var requestTime = Stopwatch.StartNew();
+                            AddViewLog($"R_S Receive, Grablink frame count {lfrmCnt}\r\n");
+                            m__G.fVision.StartGrablinkHostInspection(lfrmCnt, requestTime);
+                        }
                         break;
+                    }
+#endif
                             //Thread.Sleep(10);
                     m__G.mDoingStatus = "Triggered Measure";
                     lfrmCnt = int.Parse(arry[1]);
+                    var matroxTiming = new MatroxRequestTiming(lfrmCnt);
                     if (!m__G.m_bHideAllGraph)
                         AddViewLog(string.Format("[{0}] - R_S Recieve, trg :{1}\r\n", RunNum++, lfrmCnt));
 
@@ -264,7 +278,7 @@ namespace CSH030Ex
                         {
                             m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
                             //Task.Run(() => StartTriggerTest(frmCnt));
-                            Task.Run(() => StartTriggerTestWrapper(lfrmCnt));
+                            Task.Run(() => StartTriggerTestWrapper(matroxTiming.RequestedFrames, matroxTiming));
                         });
 
                     }
@@ -272,7 +286,7 @@ namespace CSH030Ex
                     {
                         m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
                         //Task.Run(() => StartTriggerTest(frmCnt));
-                        Task.Run(() => StartTriggerTestWrapper(lfrmCnt));
+                        Task.Run(() => StartTriggerTestWrapper(matroxTiming.RequestedFrames, matroxTiming));
                     }
 
                     break;
@@ -1902,7 +1916,28 @@ namespace CSH030Ex
 
         byte[] mA_E_buffs = Encoding.ASCII.GetBytes("A_E@\r\n");    //   Error
         bool mbStartTriggerTest = false;
+
+        private sealed class MatroxRequestTiming
+        {
+            internal MatroxRequestTiming(int requestedFrames)
+            {
+                RequestedFrames = requestedFrames;
+            }
+
+            internal readonly int RequestedFrames;
+            internal readonly Stopwatch Clock = Stopwatch.StartNew();
+            internal double ReadyMs;
+        }
+
+        private MatroxRequestTiming pendingMatroxTiming;
+        private MatroxRequestTiming activeMatroxTiming;
+
         public void StartTriggerTestWrapper(int frmCnt = 0)
+        {
+            StartTriggerTestWrapper(frmCnt, null);
+        }
+
+        private void StartTriggerTestWrapper(int frmCnt, MatroxRequestTiming timing)
         {
             if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable))
                 return;
@@ -1936,6 +1971,7 @@ namespace CSH030Ex
 
                 Thread.Sleep(1);
             }
+            Interlocked.Exchange(ref pendingMatroxTiming, timing);
             m__G.oCam[0].mRequestedTriggerCount = frmCnt;
 
             if (!mbStartTriggerTest)
@@ -1947,11 +1983,87 @@ namespace CSH030Ex
         {
             Network.SendData(mA_S_GrabBegin);
             if (!m__G.m_bHideAllGraph) AddViewLog(string.Format("A_S Send, Trigger Waiting Start\r\n"));
+
+            if (!Program.UseEuresysGrabber)
+            {
+                var timing = Interlocked.Exchange(ref pendingMatroxTiming, null);
+                if (timing != null)
+                    timing.ReadyMs = timing.Clock.Elapsed.TotalMilliseconds;
+                Interlocked.Exchange(ref activeMatroxTiming, timing);
+            }
         }
         public void StartTriggerTestNew()
         {
             if (RejectGrablinkInspection(VisionCamera.EuresysTriggerUnavailable))
                 return;
+            RunTriggeredInspection();
+        }
+
+#if EURESYS_GRABLINK_LIVE
+        internal void ReplyGrablinkTriggerError(string message)
+        {
+            Network.SendData(mA_E_buffs);
+            AddViewLog("A_E Send, Grablink: " + message + "\r\n");
+        }
+
+        internal void SendGrablinkHostResult(byte[] response, Stopwatch requestTime)
+        {
+            Network.SendData(response);
+            double responseMs = requestTime.Elapsed.TotalMilliseconds;
+            AddViewLog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[R_S Timing Euresys] RS_to_AR_ms={0:F3}\r\n", responseMs));
+            AddViewLog("A_R Send, Grablink\r\n");
+        }
+
+        internal byte[] RunGrablinkHostInspection(int frameCount, CancellationToken cancellation,
+            Stopwatch requestTime)
+        {
+            var camera = m__G.oCam[0];
+            byte[] response = null;
+            var testTime = Stopwatch.StartNew();
+            try
+            {
+                cancellation.ThrowIfCancellationRequested();
+                m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
+                if (cancellation.WaitHandle.WaitOne(50))
+                    cancellation.ThrowIfCancellationRequested();
+
+                m__G.mbSuddenStop[0] = false;
+                for (int i = 0; i < 5; i++)
+                    camera.mMarkPosRes[i] = new FAutoLearn.FZMath.Point2D[frameCount + 99];
+                camera.mRequestedTriggerCount = frameCount;
+                camera.ForceTriggerTime();
+
+                RunTriggeredInspection(cancellation, packet => response = packet, testTime, requestTime);
+                cancellation.ThrowIfCancellationRequested();
+                return response ?? throw new InvalidOperationException("Inspection did not produce an A_R response.");
+            }
+            finally
+            {
+                camera.mRequestedTriggerCount = 0;
+                camera.mAbort = false;
+                camera.mFinishVisionData = true;
+                mbStartTriggerTest = false;
+                m__G.mbSuddenStop[0] = false;
+                m__G.mDoingStatus = "IDLE";
+                m__G.mIDLEcount = 0;
+                try
+                {
+                    m__G.fGraph.Drive_LEDs(0, 0);
+                }
+                catch (Exception ex)
+                {
+                    AddViewLog("Grablink LED cleanup: " + ex.Message + "\r\n");
+                }
+            }
+        }
+#endif
+
+        private void RunTriggeredInspection(CancellationToken? grablinkCancellation = null,
+            Action<byte[]> collectGrablinkResult = null, Stopwatch grablinkTestTime = null,
+            Stopwatch grablinkRequestTime = null)
+        {
+            bool isGrablink = grablinkCancellation.HasValue;
             mbStartTriggerTest = true;
             long triggeredTime = 0;
 
@@ -1963,6 +2075,8 @@ namespace CSH030Ex
 
                 if (waitTime++ > 80)
                 {
+                    if (isGrablink)
+                        throw new InvalidOperationException("Vision is not initialized.");
                     if (InvokeRequired) BeginInvoke((MethodInvoker)delegate { btnStartTriggeredGrab.Enabled = true; });
                     m__G.mDoingStatus = "IDLE";
                     m__G.mIDLEcount = 0;
@@ -1980,6 +2094,8 @@ namespace CSH030Ex
 
                 if (waitTime++ > 80)
                 {
+                    if (isGrablink)
+                        throw new InvalidOperationException("Vision mark models are not loaded.");
                     if (InvokeRequired) BeginInvoke((MethodInvoker)delegate { btnStartTriggeredGrab.Enabled = true; });
                     m__G.mDoingStatus = "IDLE";
                     m__G.mIDLEcount = 0;
@@ -2032,13 +2148,63 @@ namespace CSH030Ex
                 HasAutoLastFrame = false;
 
                 m__G.fVision.SetDefaultMarkConfig(false);
-                m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
+                if (!isGrablink)
+                    m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR, m__G.sRecipe.iLEDcurrentLL);
                 mbStartTriggerTest = true;
                 m__G.oCam[0].mFinishVisionData = true;
 
                 SupremeTimer.QueryPerformanceCounter(ref startTime);
 
-                m__G.oCam[0].ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
+                MatroxRequestTiming matroxTiming = null;
+                double matroxGrabReturnMs = 0;
+                double matroxFrameSpanMs = double.NaN;
+#if EURESYS_GRABLINK_LIVE
+                if (isGrablink)
+                {
+                    var camera = m__G.oCam[0];
+                    int requested = camera.mRequestedTriggerCount;
+                    camera.mTrgBufLength = requested;
+                    camera.SetTriggeredframeCount(0);
+                    double readyMs = 0;
+                    var burst = camera.CaptureGrablinkTriggerBurst(grablinkCancellation.Value, () =>
+                    {
+                        SendAStoHost();
+                        readyMs = grablinkRequestTime.Elapsed.TotalMilliseconds;
+                    }, requested, keepFramesForInspection: true);
+                    double captureReturnMs = grablinkRequestTime.Elapsed.TotalMilliseconds;
+                    grablinkCancellation.Value.ThrowIfCancellationRequested();
+                    AddViewLog($"Grablink | LIN1 {burst.Input} | Lost {burst.Lost} | Received {burst.Received}/{requested}\r\n");
+                    // A continuous source may produce more input edges than the requested frame count.
+                    if (burst.Received != requested)
+                    {
+                        string message = $"Received {burst.Received}/{requested} valid frames.";
+                        if (!string.IsNullOrEmpty(burst.ReceiveError))
+                            message += " " + burst.ReceiveError;
+                        throw new InvalidOperationException(message);
+                    }
+
+                    lgrabbedFrame = burst.Received;
+                    camera.SetTriggeredframeCount(lgrabbedFrame);
+                    camera.dAFZM_FrameCount = lgrabbedFrame;
+                    double duration = camera.mGrabAbsTiming[lgrabbedFrame - 1];
+                    frameRate = duration > 0 ? (lgrabbedFrame - 1) / duration : 0;
+                    AddViewLog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "[R_S Timing Euresys] Frames={0} | RS_to_AS_ms={1:F3} | AS_to_GrabReturn_ms={2:F3} | GrabReturn_from_RS_ms={3:F3} | First_to_Last_ms={4:F3} | FPS={5:F3}\r\n",
+                        lgrabbedFrame, readyMs, captureReturnMs - readyMs, captureReturnMs, duration * 1000.0, frameRate));
+                }
+                else
+#endif
+                {
+                    var camera = m__G.oCam[0];
+                    camera.ExternalTriggerOrg(ref frameRate, ref lgrabbedFrame);
+                    matroxTiming = Interlocked.Exchange(ref activeMatroxTiming, null);
+                    if (matroxTiming != null)
+                    {
+                        matroxGrabReturnMs = matroxTiming.Clock.Elapsed.TotalMilliseconds;
+                        if (lgrabbedFrame > 1 && lgrabbedFrame <= camera.mGrabAbsTiming.Length)
+                            matroxFrameSpanMs = camera.mGrabAbsTiming[lgrabbedFrame - 1] * 1000.0;
+                    }
+                }
 
                 if (m__G.oCam[0].mAbort)
                 {
@@ -2155,10 +2321,11 @@ namespace CSH030Ex
 
                 if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process Start.. Thread Count = " + lmaxThread.ToString() + "\r\n");
 
-                if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount)
-                    m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread);
-                else
-                    m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread);
+                bool logVisionTime = isGrablink || matroxTiming != null;
+                int visionFrameCount = Math.Min(lgrabbedFrame, m__G.oCam[0].mTargetTriggerCount);
+                double visionSeconds = m__G.fVision.ProcessVisionData(visionFrameCount, lmaxThread);
+                if (logVisionTime && visionSeconds > 0)
+                    LogTriggeredVisionTime(isGrablink, 0, visionFrameCount, lmaxThread, visionSeconds);
 
                 if (!m__G.m_bHideAllGraph) AddViewLog("Vision Process End\r\n");
 
@@ -2409,10 +2576,14 @@ namespace CSH030Ex
                     }
                 });
 
-                if (!m__G.m_bNoHostPC)
+                if (!m__G.m_bNoHostPC || isGrablink)
                 {
                     try
                     {
+                        grablinkCancellation?.ThrowIfCancellationRequested();
+                        if (isGrablink)
+                            m__G.fVision.SetHowLongItTook(grablinkTestTime.Elapsed.TotalSeconds);
+
                         if (mbEulerMeasureApply)
                         {
                             EulerMeasureApply(EffframeCount);
@@ -2436,12 +2607,33 @@ namespace CSH030Ex
                         Array.Copy(sDatabuffer, 0, sendBuf, sCmdBuf.Length, sDatabuffer.Length);
                         Array.Copy(sRnBuf, 0, sendBuf, sCmdBuf.Length + sDatabuffer.Length, sRnBuf.Length);
 
-                        Network.SendData(sendBuf);
-
-                        if (!m__G.m_bHideAllGraph) AddViewLog("A_R Send\r\n");
+                        grablinkCancellation?.ThrowIfCancellationRequested();
+                        if (isGrablink)
+                            collectGrablinkResult(sendBuf);
+                        else
+                        {
+                            Network.SendData(sendBuf);
+                            if (matroxTiming != null)
+                            {
+                                double responseMs = matroxTiming.Clock.Elapsed.TotalMilliseconds;
+                                double matroxFps = matroxFrameSpanMs > 0
+                                    ? (lgrabbedFrame - 1) * 1000.0 / matroxFrameSpanMs
+                                    : double.NaN;
+                                AddViewLog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "[R_S Timing Matrox] Requested={0} | Received={1} | RS_to_AS_ms={2:F3} | "
+                                    + "AS_to_GrabReturn_ms={3:F3} | GrabReturn_from_RS_ms={4:F3} | "
+                                    + "First_to_Last_ms={5:F3} | FPS={6:F3} | Timestamp=SW_Hook | RS_to_AR_ms={7:F3}\r\n",
+                                    matroxTiming.RequestedFrames, lgrabbedFrame, matroxTiming.ReadyMs,
+                                    matroxGrabReturnMs - matroxTiming.ReadyMs, matroxGrabReturnMs,
+                                    matroxFrameSpanMs, matroxFps, responseMs));
+                            }
+                            if (!m__G.m_bHideAllGraph) AddViewLog("A_R Send\r\n");
+                        }
                     }
                     catch
                     {
+                        if (isGrablink)
+                            throw;
                         AddViewLog("Network Error while sending A_F\r\n");
                     }
                 }
@@ -2505,8 +2697,10 @@ namespace CSH030Ex
 
                     if (m__G.oCam[0].mTargetTriggerCount < 20) lmaxThread = 1;
 
-                    if (lgrabbedFrame >= m__G.oCam[0].mTargetTriggerCount) m__G.fVision.ProcessVisionData(m__G.oCam[0].mTargetTriggerCount, lmaxThread);
-                    else m__G.fVision.ProcessVisionData(lgrabbedFrame, lmaxThread);
+                    visionFrameCount = Math.Min(lgrabbedFrame, m__G.oCam[0].mTargetTriggerCount);
+                    visionSeconds = m__G.fVision.ProcessVisionData(visionFrameCount, lmaxThread);
+                    if (logVisionTime && visionSeconds > 0)
+                        LogTriggeredVisionTime(isGrablink, mi, visionFrameCount, lmaxThread, visionSeconds);
 
                     lResultFile = MyOwner.WriteResultBin(m__G.mFAL.mCandidateIndex);
                 }
@@ -2528,12 +2722,20 @@ namespace CSH030Ex
                 m__G.mDoingStatus = "IDLE";
                 m__G.mIDLEcount = 0;
 
-                if (m__G.mbSuddenStop[0]) break;
+                if (isGrablink || m__G.mbSuddenStop[0]) break;
             }
 
             m__G.fGraph.Drive_LEDs(0, 0);
             mbStartTriggerTest = false;
         }
+        private void LogTriggeredVisionTime(bool isGrablink, int markSet, int frameCount, int workerCount,
+            double visionSeconds)
+        {
+            AddViewLog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[R_S Vision Only {0}] MarkSet={1} | Frames={2} | Workers={3} | Vision_ms={4:F3}\r\n",
+                isGrablink ? "Euresys" : "Matrox", markSet, frameCount, workerCount, visionSeconds * 1000.0));
+        }
+
         private static bool IsFiniteNgImageValue(double value)
         {
             return !double.IsNaN(value) && !double.IsInfinity(value);
@@ -5660,6 +5862,12 @@ namespace CSH030Ex
         }
         public void SuddenStop()
         {
+            if (Program.UseEuresysGrabber && m__G.fVision.CancelGrablinkTriggerTest())
+            {
+                m__G.mbSuddenStop[0] = true;
+                return;
+            }
+
             m__G.mbSuddenStop[0] = true;    //  StopTest Message 받으면 즉시 중단, 또는 fManage 에서 Stop Test Button 누르면 즉시 중단.
             m__G.oCam[0].mAbort = true;
             //m__G.mbSuddenStop[1] = true;

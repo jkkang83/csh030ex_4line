@@ -767,6 +767,19 @@ namespace CSH030Ex
         public string camID0 = "";
         public string camID1 = "";
         public bool mHybridStageAvailable = true;
+        internal bool CancelGrablinkTriggerTest()
+        {
+#if EURESYS_GRABLINK_LIVE
+            var run = grablinkTriggerTest;
+            if (run != null)
+            {
+                run.Cancel();
+                return true;
+            }
+#endif
+            return false;
+        }
+
         private void SelectCameraPreview()
         {
 #if EURESYS_GRABLINK_LIVE
@@ -971,7 +984,7 @@ namespace CSH030Ex
                         btnLEDDOWN.Enabled = true;
                         btnLEDUP.Enabled = true;
                         btnHalt2.Enabled = true;
-                        button11.Enabled = !Program.UseEuresysGrabber;
+                        button11.Enabled = true;
 
                         radioButton10Step.Checked = true;
                         rb1step.Checked = true;
@@ -1309,6 +1322,10 @@ namespace CSH030Ex
 
         public void StartLive()
         {
+#if EURESYS_GRABLINK_LIVE
+            if (grablinkTriggerTest != null)
+                return;
+#endif
             if (Program.UseEuresysGrabber && !mLoaded)
                 throw new InvalidOperationException("Initialize the Basler camera before starting Grablink Live.");
 
@@ -1577,6 +1594,13 @@ namespace CSH030Ex
         }
         private void btnHalt2_Click(object sender, EventArgs e)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (grablinkTriggerTest != null)
+            {
+                CancelGrablinkTriggerTest();
+                return;
+            }
+#endif
             GrabHalt();
         }
 
@@ -6311,11 +6335,13 @@ namespace CSH030Ex
         }
         private void button11_Click(object sender, EventArgs e)
         {
+#if EURESYS_GRABLINK_LIVE
             if (Program.UseEuresysGrabber)
             {
-                tbVsnLog.AppendText("Grablink batch capture is unavailable in this build." + Environment.NewLine);
+                StartGrablinkTriggerTest();
                 return;
             }
+#endif
             m__G.oCam[0].HaltA();
             m__G.mDoingStatus = "Checking Vision";
 
@@ -9047,6 +9073,13 @@ namespace CSH030Ex
         }
         public void GrabInitalMark()
         {
+#if EURESYS_GRABLINK_LIVE
+            if (grablinkTriggerTest != null)
+                return;
+#endif
+#if DEBUG
+            var timing = Stopwatch.StartNew();
+#endif
             if (!bHaltLive)
                 GrabHalt();
             //StartLive();
@@ -9063,7 +9096,13 @@ namespace CSH030Ex
             m__G.fGraph.Drive_LEDs(mLEDcurrent[0], mLEDcurrent[1]);
             Thread.Sleep(50);
 
+#if DEBUG
+            double prepared = timing.Elapsed.TotalMilliseconds;
+#endif
             Mat lCropImg = m__G.oCam[0].GrabLoadCropImg(0, false);
+#if DEBUG
+            double grabbed = timing.Elapsed.TotalMilliseconds;
+#endif
             pictureBox2.Image = BitmapConverter.ToBitmap(lCropImg);    //  Grab & Crop
             string folderName = m__G.m_RootDirectory + "\\Result\\RawData\\Image\\";
             if(!Directory.Exists(folderName))
@@ -9218,6 +9257,10 @@ namespace CSH030Ex
             bHaltLive = true;
             IsLiveCropStop = true;
 
+#if DEBUG
+            double total = timing.Elapsed.TotalMilliseconds;
+            Debug.WriteLine($"[Grab Initial Mark {(Program.UseEuresysGrabber ? "Euresys" : "Matrox")}] prep {prepared:F2} ms | grab/crop {grabbed - prepared:F2} ms | mark/BMP/UI {total - grabbed:F2} ms | total {total:F2} ms");
+#endif
             if (isLowContrast)
             {
                 //MessageBox.Show($"Contrast below 50 detected. Please check the Recipe.", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -9645,6 +9688,10 @@ namespace CSH030Ex
 
         private void button9_Click_1(object sender, EventArgs e)
         {
+#if EURESYS_GRABLINK_LIVE
+            if (grablinkTriggerTest != null)
+                return;
+#endif
             if (Program.UseEuresysGrabber)
                 GrabHalt();
 
@@ -18091,6 +18138,7 @@ namespace CSH030Ex
 
         private void FVision_FormClosing(object sender, FormClosingEventArgs e)
         {
+            CancelGrablinkTriggerTest();
             if (m__G.mGageCounter != null)
             {
                 if (m__G.m_bCalibrationModel)
@@ -21085,5 +21133,16 @@ namespace CSH030Ex
         }
 
 
+    }
+
+    public sealed class VisionPreviewPanel : global::System.Windows.Forms.Panel
+    {
+        internal void EnableBufferedPainting()
+        {
+            // Paint the background, image and overlays before presenting the frame.
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer, true);
+            UpdateStyles();
+        }
     }
 }
