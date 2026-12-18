@@ -11212,7 +11212,9 @@ namespace FAutoLearn
                         if (aVline_k < 100)
                         {
                             if (aVline_k < lastPeak - valleyThreshold && aVline[k + 1] >= aVline_k && aVline[k - 1] >= aVline_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
-                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5) //  Valley 는 minPeak 보다 어두워야 한다.
+                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5
+                                    && (si < 3 || aVline_k * 2 < lastPeak))    //  Top View : 막대 꼭대기 평탄부를 valley 로 오인 방지 ( 직전 peak 의 1/2 보다 어두워야 valley )
+                                    //  Valley 는 minPeak 보다 어두워야 한다.
                                 {
                                     lastValley = aVline_k;
                                     if (peakCount<4)
