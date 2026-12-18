@@ -68,10 +68,29 @@ namespace FAutoLearn
         public bool mbSchematicPicture = false;
         public bool mbGetHistogram = false;
         public bool mFiducialSuitability = false;
-        public double mFiducialSuitabilityRecord = 0;
+        public double mFiducialSuitabilityRecord = -100; // 평가 완료 전에는 정상(0점)으로 표시하지 않음.
 
         public double[] fms_p45 = new double[4] { 0, 0, 0, 1 };
         public double[] fms_pTX = new double[4] { 0, 0, 0, 1 };
+
+        // A completed score is published only after the requested main marks are evaluated.
+        private static int SumMainMarkFiducialScores(int[] scores, int start, int end, bool completed)
+        {
+            int total = 0;
+            int first = Math.Max(0, start);
+            int last = Math.Min(scores.Length, end);
+            if (first >= last) return -100;
+            for (int mark = first; mark < last; mark++) total += scores[mark];
+            return completed ? total : Math.Min(-100, total);
+        }
+
+        private static bool IsValidFiducialScorePosition(sMarkResult mark, int width, int height)
+        {
+            if (mark == null) return false;
+            double x = mark.pos.X;
+            double y = mark.pos.Y;
+            return !double.IsNaN(x) && !double.IsInfinity(x) && !double.IsNaN(y) && !double.IsInfinity(y) && x > 0 && y > 0 && x < width && y < height;
+        }
 
         public double GetCurFiducialSuitability()
         {
@@ -6897,7 +6916,7 @@ namespace FAutoLearn
             if (scoreFiducial)
                 for (int mark = 0; mark < mainMarkScores.Length; mark++) mainMarkScores[mark] = -100;
             int currentLineScore = 0;
-            mFiducialSuitabilityRecord = 0;
+            if (scoreFiducial) mFiducialSuitabilityRecord = -100; // 중도 반환 시 0점이 남지 않도록 함. 평가하지 않는 프레임은 보관 점수를 유지.
             //  q_Value[iBuf] 에서 Object 를 찾은 뒤ㄹ
             //  mSourceImg[iBuf] 에서 정밀좌표를 추출한다.
             if (IsFirst)
@@ -8172,6 +8191,7 @@ namespace FAutoLearn
                 {
                     //MessageBox.Show("Goto Loop Count = " + gotoLoopCount.ToString() + "\r\nxHead = " + xhead.ToString() + "\r\nyHead = " + yhead.ToString() + "\r\nxTail = " + xtail.ToString() + "\r\nyTail = " + ytail.ToString());
                     Nfound = 0;
+                    if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
                     return posFoundS;
                 }
                 //if (si == 3)
@@ -8746,6 +8766,7 @@ namespace FAutoLearn
                 }
                 catch (Exception e)
                 {
+                    if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
                     //  mPeakType[smr[si].Azimuth].type[2]
                     MessageBox.Show("FineCOG(" + iIndex.ToString() + ") dgbIndex = " + dgbIndex.ToString() + "\r\n" + smr.Length.ToString() + "\r\nsmr[si].Azimuth = " + smr[si].Azimuth.ToString() + "\r\n" + "\r\nmFZM = " + mFZM.ToString()
                         + "\r\nmPeakType[smr[si].Azimuth].type[3] = " + mPeakType[smr[si].Azimuth].type[3].ToString()
@@ -8754,6 +8775,7 @@ namespace FAutoLearn
                 ////////////////////////////////////////////////////////////////////////////
                 /////   임시코드 -> 모델 설정이 잘 됬는지 확인용 코드
                 ////////////////////////////////////////////////////////////////////////////
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length && !IsValidFiducialScorePosition(smr[si], mSourceImg_Width, mSourceImg_Height)) mainMarkScores[modelIndex] = -100;
                 if (mCheckCompatibility)
                 {
                     smr[si].pos.X = gapX;    //  X 방향으로 Gap 이 충분한지 확인 용
@@ -8824,10 +8846,8 @@ namespace FAutoLearn
             //        }
             //}
 
-            int totalFiducialScore = 0;
-            if (scoreFiducial)
-                for (int mark = Math.Max(0, modelIndex_s); mark < Math.Min(mainMarkScores.Length, modelIndex_e); mark++) totalFiducialScore += mainMarkScores[mark];
-            mFiducialSuitabilityRecord = totalFiducialScore;
+            // A full inspection requires all five main marks; missing model definitions retain -100.
+            if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, true);
             Nfound = cntFound;
             return posFoundS;
         }
@@ -8859,7 +8879,7 @@ namespace FAutoLearn
             if (scoreFiducial)
                 for (int mark = 0; mark < mainMarkScores.Length; mark++) mainMarkScores[mark] = -100;
             int currentLineScore = 0;
-            mFiducialSuitabilityRecord = 0;
+            if (scoreFiducial) mFiducialSuitabilityRecord = -100; // 중도 반환 시 0점이 남지 않도록 함. 평가하지 않는 프레임은 보관 점수를 유지.
             //  q_Value[iBuf] 에서 Object 를 찾은 뒤ㄹ
             //  mSourceImg[iBuf] 에서 정밀좌표를 추출한다.
             if (IsFirst)
@@ -9164,6 +9184,7 @@ namespace FAutoLearn
                 catch (Exception e)
                 {
                     Nfound = 0;
+                    if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
                     return posFoundS;
                 }
 
@@ -9519,6 +9540,7 @@ namespace FAutoLearn
                 }
                 catch (Exception e)
                 {
+                    if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
                     //  mPeakType[smr[si].Azimuth].type[2]
                     MessageBox.Show("FineCOG(" + iIndex.ToString() + ") dgbIndex = " + dgbIndex.ToString() + "\r\n" + smr.Length.ToString() + "\r\nsmr[si].Azimuth = " + smr[si].Azimuth.ToString() + "\r\n" + "\r\nmFZM = " + mFZM.ToString()
                         + "\r\nmPeakType[smr[si].Azimuth].type[3] = " + mPeakType[smr[si].Azimuth].type[3].ToString()
@@ -9527,6 +9549,7 @@ namespace FAutoLearn
                 ////////////////////////////////////////////////////////////////////////////
                 /////   임시코드 -> 모델 설정이 잘 됬는지 확인용 코드
                 ////////////////////////////////////////////////////////////////////////////
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length && !IsValidFiducialScorePosition(smr[si], mSourceImg_Width, mSourceImg_Height)) mainMarkScores[modelIndex] = -100;
                 if (mCheckCompatibility)
                 {
                     smr[si].pos.X = gapX;    //  X 방향으로 Gap 이 충분한지 확인 용
@@ -9608,6 +9631,7 @@ namespace FAutoLearn
                     catch (Exception e)
                     {
                         Nfound = 0;
+                        if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
                         return posFoundS;
                     }
 
@@ -9996,10 +10020,8 @@ namespace FAutoLearn
                 si++;
             }
 
-            int totalFiducialScore = 0;
-            if (scoreFiducial)
-                for (int mark = Math.Max(0, modelIndex_s); mark < Math.Min(mainMarkScores.Length, modelIndex_e); mark++) totalFiducialScore += mainMarkScores[mark];
-            mFiducialSuitabilityRecord = totalFiducialScore;
+            // A full inspection requires all five main marks; missing model definitions retain -100.
+            if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, true);
             Nfound = cntFound;
             return posFoundS;
         }

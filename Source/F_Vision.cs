@@ -6381,7 +6381,7 @@ namespace CSH030Ex
 
         bool[] mb_FinishCalcVision = new bool[30];
         public int[] mDebugCalcVisionCount = new int[30];
-        public double mFidScoreFrame0 = 0;
+        public double mFidScoreFrame0 = -100; // 0번 프레임 평가 완료 전 기본값.
         //  saveAuxTXTY : R_C 에서만 true ( AUXTXTY 파일이 없으면 0번 프레임으로 생성 ), 그 외에는 파일이 없으면 0번 프레임 기준으로 임시 적용
         public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false, bool saveAuxTXTY = false)
         {

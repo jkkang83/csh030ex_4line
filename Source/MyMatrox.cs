@@ -2674,7 +2674,8 @@ namespace S2System.Vision
         public bool bScaveOMMimage = false;
         public bool FineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false)
         {
-            if (mFAL.mFidMarkSide[0] == null)
+            if (mFAL.mFZM.mFiducialSuitabilityCheck) mFAL.mFiducialSuitabilityRecord = -100;
+            if (mFAL.mFidMarkSide.Count == 0 || mFAL.mFidMarkSide[0] == null)
                 return false;
 
             //  mIsFile 은 공유 변수 : 파일 분석이면서 보조마크 영상이 없을 때만 true ( 기존 : true 로 설정 후 보조마크 로딩 시 false )
@@ -3341,7 +3342,8 @@ namespace S2System.Vision
 
         public bool StaticFineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false)
         {
-            if (mFAL.mFidMarkSide[0] == null)
+            if (mFAL.mFZM.mFiducialSuitabilityCheck) mFAL.mFiducialSuitabilityRecord = -100;
+            if (mFAL.mFidMarkSide.Count == 0 || mFAL.mFidMarkSide[0] == null)
                 return false;
 
             mFAL.mIsFile = IsFile;
