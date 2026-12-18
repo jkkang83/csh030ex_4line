@@ -3537,7 +3537,7 @@ namespace CSH030Ex
                 strtmp[ci] = "";
                 m__G.mFAL.mCandidateIndex = ci;
                 ChangeFiducialMark(ci);
-                ProcessVisionData(mavNum + 1, 2);
+                ProcessVisionData(mavNum + 1, 2, evalFidScore: true);    //  로그의 FidScore 표시용
 
                 if (ci != 0)
                     m__G.mFAL.mFZM.mbCompY = ci;
@@ -6383,7 +6383,8 @@ namespace CSH030Ex
         public int[] mDebugCalcVisionCount = new int[30];
         public double mFidScoreFrame0 = -100; // 0번 프레임 평가 완료 전 기본값.
         //  saveAuxTXTY : R_C 에서만 true ( AUXTXTY 파일이 없으면 0번 프레임으로 생성 ), 그 외에는 파일이 없으면 0번 프레임 기준으로 임시 적용
-        public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false, bool saveAuxTXTY = false)
+        //  evalFidScore : Grab to Find Marks 로그 표시용으로만 0번 프레임 FidScore 평가 ( R_C 등 측정에서는 평가하지 않음, R_O 는 별도로 Grab 하여 평가 )
+        public double ProcessVisionData(int count, int HowManyThread = 10 /* Max 16 */, bool IsFile = false, bool saveAuxTXTY = false, bool evalFidScore = false)
         {
             if (m__G.mbSuddenStop[0])   //  연산 시작도 안함.
             {
@@ -6401,10 +6402,13 @@ namespace CSH030Ex
             m__G.oCam[0].PrepareFineCOG();
             m__G.oCam[0].PointTo6DMotion(-1, mStdMarkPos);  //  초기 세팅한 절대좌표 기준으로 좌표값이 추출되도록 한다.
 
-            // 실제 검사에서는 0번 프레임(보조 기준 재계산 포함)만 FidScore 평가.
-            mFidScoreFrame0 = -100;    // 평가 완료 전에는 이전 검사 점수를 사용하지 않음.
-            MILlib.mFAL.mFiducialSuitabilityRecord = -100;
-            MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = true;
+            // evalFidScore 인 경우 0번 프레임(보조 기준 재계산 포함)만 FidScore 평가.
+            if (evalFidScore)
+            {
+                mFidScoreFrame0 = -100;    // 평가 완료 전에는 이전 검사 점수를 사용하지 않음.
+                MILlib.mFAL.mFiducialSuitabilityRecord = -100;
+            }
+            MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = evalFidScore;
             try
             {
                 bool auxRef = m__G.oCam[0].mUseSubMarkOffset && !LoadAuxTXTY();
@@ -6426,7 +6430,7 @@ namespace CSH030Ex
                     else
                         m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);
                 }
-                mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;
+                if (evalFidScore) mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;
             }
             finally
             {

@@ -121,18 +121,6 @@ namespace S2System.Vision
         public double[][] mBufMTF = new double[12][];
         public bool bNoHostPC = false;
 
-        public delegate void DelegateTriggeredFiducialScore(double score);
-        private DelegateTriggeredFiducialScore TriggeredFiducialScoreUpdated;
-        public void RegisterDelegatesTriggeredFiducialScore(DelegateTriggeredFiducialScore updateScore)
-        {
-            TriggeredFiducialScoreUpdated = updateScore;
-        }
-        private void PublishTriggeredFiducialScore(double score)
-        {
-            if (double.IsNaN(score) || double.IsInfinity(score) || score > 0) score = -100;
-            if (TriggeredFiducialScoreUpdated != null) TriggeredFiducialScoreUpdated(score);
-        }
-
         public delegate void DelegateStandbyTrigger();
         //public delegate void DelegateAckSignal(int ch, bool IsHigh);
         public delegate void DelegateTriggerLossDetected();
@@ -3273,46 +3261,12 @@ namespace S2System.Vision
 
         private void ProcessTriggeredFrame(int nth)
         {
-            // Frame 0 is always processed alone, including its retry after Parallel.For completes.
-            bool scoreFrame0 = nth == 0;
-            if (scoreFrame0) PublishTriggeredFiducialScore(-100);
-            try
-            {
-                if (mGrabTiming[nth] == 0)
-                    CropImage(nth, nth);
+            if (mGrabTiming[nth] == 0)
+                CropImage(nth, nth);
 
-                mFAL.ResizeSourceImg(nth, nth);
-                mFAL.ResizeSourceImg2(nth, nth);
-                FindTriggeredFrameMarks(nth);
-            }
-            catch
-            {
-                if (scoreFrame0) PublishTriggeredFiducialScore(-100);
-                throw;
-            }
-        }
-
-        private void FindTriggeredFrameMarks(int nth)
-        {
-            if (nth != 0)
-            {
-                StaticFineCOG(false, nth, nth, false, true, false, false);
-                return;
-            }
-
-            PublishTriggeredFiducialScore(-100);
-            mFAL.mFiducialSuitabilityRecord = -100;
-            mFAL.mFZM.mFiducialSuitabilityCheck = true;
-            try
-            {
-                StaticFineCOG(false, 0, 0, false, true, false, false);
-                // Forced frame counts after a trigger timeout must not turn an absent frame into a valid score.
-                if (mFrameCropDone[0]) PublishTriggeredFiducialScore(mFAL.mFiducialSuitabilityRecord);
-            }
-            finally
-            {
-                mFAL.mFZM.mFiducialSuitabilityCheck = false;
-            }
+            mFAL.ResizeSourceImg(nth, nth);
+            mFAL.ResizeSourceImg2(nth, nth);
+            StaticFineCOG(false, nth, nth, false, true, false, false);    // 마크찾기
         }
 
         private void BackgroundResizeSourceImgCore(int numTasks)
@@ -3335,20 +3289,13 @@ namespace S2System.Vision
                 Thread.Sleep(1);
 
             int processed = 0;
-            // Always evaluate frame 0 before any other frame can use the shared scoring state.
-            if (!mCancelBackground && target > 0)
+            //  재보정 헤드에 AUXTXTY 파일이 없으면 0번 프레임으로 옵셋을 구해 파일 생성 후 나머지 프레임을 병렬 처리
+            if (!mCancelBackground && target > 0 && mUseSubMarkOffset && !LoadAuxTXTY())
             {
-                bool auxRef = mUseSubMarkOffset && !LoadAuxTXTY();
-                mbGrabInitial = auxRef;
-                try
-                {
-                    ProcessTriggeredFrame(0);
-                }
-                finally
-                {
-                    mbGrabInitial = false;
-                }
-                if (auxRef && !ApplyAuxTXTY(mFrameCropDone[0]))   // Only save offsets for an actually received frame.
+                mbGrabInitial = true;
+                ProcessTriggeredFrame(0);
+                mbGrabInitial = false;
+                if (!ApplyAuxTXTY(mFrameCropDone[0]))   //  0번 프레임이 실제로 들어온 경우에만 저장
                     ProcessTriggeredFrame(0);
                 processed = 1;
                 numTriggeredImagePreprocessed = processed;
@@ -3380,12 +3327,11 @@ namespace S2System.Vision
                 //  이상데이터인 경우 영상을 제대로 퍼오지 못했으므로 다시 진행
                 if (mC_pX[i] > 9999 || mC_pX[i] < -9999)
                 {
-                    if (i == 0) PublishTriggeredFiducialScore(-100);
                     if (i + MAX_TRGGRAB_COUNT >= processed)   //  버퍼가 이후 프레임으로 덮어써지지 않은 경우만 다시 읽음
                         CropImage(i, i);
                     mFAL.ResizeSourceImg(i, i);
                     mFAL.ResizeSourceImg2(i, i);
-                    FindTriggeredFrameMarks(i);    // 0번 재계산도 점수 갱신, 나머지 프레임은 평가하지 않음.
+                    StaticFineCOG(false, i, i, false, true, false, false);    // 마크찾기
                 }
             }
             //  완료 표시(idleBackgroundResizeSourceImg = true)는 BackgroundResizeSourceImg 의 finally 에서 처리
@@ -4594,7 +4540,6 @@ namespace S2System.Vision
                     Thread.Sleep(1);
             }
             mCancelBackground = false;
-            PublishTriggeredFiducialScore(-100);
             ResetOMMResults();  //  이전 측정의 OMM 결과 영상/정보 제거
 
             lock (mProcessingLock)

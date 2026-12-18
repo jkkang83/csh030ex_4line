@@ -2715,7 +2715,7 @@ namespace CSH030Ex
 
             return dataBuf;
         }
-        public byte[] MakeSettingOptionData()
+        public byte[] MakeSettingOptionData(double fidScore)
         {
             double offsetX, offsetY, offsetZ;
             double offsetTX, offsetTY, offsetTZ;
@@ -2751,7 +2751,7 @@ namespace CSH030Ex
             AddValue("Prism_Coordinate_System", m__G.m_bPrismCS ? 1 : 0);
             AddValue("Reverse_Camera", m__G.m_bReverseCamera ? 1 : 0);
             AddValue("Euler_Rotation", m__G.m_bEulerRotation ? 1 : 0);
-            AddValue("Fiducial_Score", m__G.fVision.mFidScoreFrame0);
+            AddValue("Fiducial_Score", fidScore);   //  R_O 수신 시 Grab 하여 계산한 FidScore
 
             return Encoding.ASCII.GetBytes(sb.ToString());
         }

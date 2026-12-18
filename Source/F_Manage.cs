@@ -464,23 +464,13 @@ namespace CSH030Ex
 
                         break;
                     }
-                case "R_O": // Request Setting Option
-                    {
-                        byte[] optionData = MyOwner.MakeSettingOptionData();
-                        byte[] head = Encoding.ASCII.GetBytes("A_O@");
-                        byte[] tail = Encoding.ASCII.GetBytes("@\r\n");
-                        byte[] sendData = new byte[head.Length + optionData.Length + tail.Length];
-
-                        Buffer.BlockCopy(head, 0, sendData, 0, head.Length);
-                        Buffer.BlockCopy(optionData, 0, sendData, head.Length, optionData.Length);
-                        Buffer.BlockCopy(tail, 0, sendData, head.Length + optionData.Length, tail.Length);
-
-                        Network.SendData(sendData);
-
-                        if (!m__G.m_bHideAllGraph) AddViewLog($"R_O Receive -> A_O Send (ASCII, Payload={optionData.Length} Byte, Total={sendData.Length} Byte)\r\n");
-
-                        break;
-                    }
+                case "R_O": // Request Setting Option : 이미지 1장 Grab 후 FidScore 계산하여 A_O 응답
+                    if (!m__G.m_bHideAllGraph) AddViewLog("R_O Receive\r\n");
+                    if (InvokeRequired)
+                        BeginInvoke((MethodInvoker)delegate { SendSettingOption(); });
+                    else
+                        SendSettingOption();
+                    break;
                 case "R_P": //Request Program Restart
                     //Application.Exit();
                     //Thread.Sleep(5000);
@@ -1941,6 +1931,35 @@ namespace CSH030Ex
             mTrgLogASTime = DateTime.MinValue;
         }
 
+        //  R_O : M_S 와 같은 방식으로 Grab Initial Mark 를 1회 수행해 FidScore 를 구한 뒤 A_O 전송
+        //  ( 마스터 번호는 항상 0, Prism 좌표계 OFF 운용이므로 제품 상태에서 호출해도 기준값이 바뀌지 않음 )
+        void SendSettingOption()
+        {
+            double fidScore = -100;
+            try
+            {
+                m__G.fVision.GrabInitalMark();
+                fidScore = MILlib.mFAL.mFiducialSuitabilityRecord;
+            }
+            catch (Exception ex)
+            {
+                AddViewLog("[Error] R_O FidScore : " + ex.Message + "\r\n");   //  실패해도 A_O 는 -100 으로 응답
+            }
+
+            byte[] optionData = MyOwner.MakeSettingOptionData(fidScore);
+            byte[] head = Encoding.ASCII.GetBytes("A_O@");
+            byte[] tail = Encoding.ASCII.GetBytes("@\r\n");
+            byte[] sendData = new byte[head.Length + optionData.Length + tail.Length];
+
+            Buffer.BlockCopy(head, 0, sendData, 0, head.Length);
+            Buffer.BlockCopy(optionData, 0, sendData, head.Length, optionData.Length);
+            Buffer.BlockCopy(tail, 0, sendData, head.Length + optionData.Length, tail.Length);
+
+            Network.SendData(sendData);
+
+            if (!m__G.m_bHideAllGraph) AddViewLog($"A_O Send (FidScore={fidScore}, Payload={optionData.Length} Byte, Total={sendData.Length} Byte)\r\n");
+        }
+
         public void SendAStoHost()
         {
             Network.SendData(mA_S_GrabBegin);
@@ -1951,7 +1970,6 @@ namespace CSH030Ex
 
         public void StartTriggerTestNew()
         {
-            m__G.fVision.mFidScoreFrame0 = -100; // R_S 준비 실패 시에도 이전 검사 점수를 전송하지 않음.
             m__G.oCam[0].ResetDataBuffer();
             mbStartTriggerTest = true;
             long triggeredTime = 0;
@@ -5304,7 +5322,6 @@ namespace CSH030Ex
             Thread.Sleep(5500);
             MyOwner.ShowOperatorMode();
             //m__G.fGraph.Drive_LEDs(m__G.sRecipe.iLEDcurrentLR - 0.01, m__G.sRecipe.iLEDcurrentLL - 0.01);
-            m__G.oCam[0].RegisterDelegatesTriggeredFiducialScore(score => m__G.fVision.mFidScoreFrame0 = score);
             m__G.oCam[0].RegisterDelegatesStandbyTrigger(SendAStoHost);
             m__G.oCam[0].RegisterDelegatesTriggerLoss(TriggerLossDetected);
 #if OFFLINE
