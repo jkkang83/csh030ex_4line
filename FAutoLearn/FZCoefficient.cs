@@ -9085,7 +9085,7 @@ namespace FAutoLearn
 
             //TX = TX - 3437.747 * TY * TY / 96;// - (3.14e-8) * dZ*dZ;   //  180/pi
 
-
+            TX += TX * (T.Y + dZ) * mPixelToUm / 360000.0;
             //if (mbApplyEuler)
             //{
             //    double[] before = new double[3] { T.X, T.Y, dZ };
