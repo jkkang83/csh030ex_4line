@@ -8210,7 +8210,7 @@ namespace FAutoLearn
             }
             return true;
         }
-        public bool mCalcCrossAngle(Point2D p1_i, Point2D p2_i, Point2D p1_f, Point2D p2_f, ref double langleRad)
+        public bool mCalcCrossAngle(Point2D p1_i, Point2D p2_i, Point2D p1_f, Point2D p2_f, ref double langleRad, double radTx = 0, double radTy = 0)
         {
             //  1 -> 2 벡터가 시간에 따라 어떻게 회전했는지 계산.
             //  cos(theta) = A * B / (|A| * |B|)
@@ -8222,6 +8222,9 @@ namespace FAutoLearn
 
             pto.X = p2_f.X - p1_f.X;
             pto.Y = p2_f.Y - p1_f.Y;
+
+            //  TX, TY 가 함께 있으면 TZ 가 없어도 TopView 에서 N-S 벡터가 회전되어 보이므로 그 양을 보정 (18 번 프로젝트 20260820 에서 이식)
+            pto.Y += pto.X * Math.Tan(radTy) * Math.Sin(radTx); //  방향성 검증 필요   20260820
             mCalcCrossAngle(pfrom, pto, ref langleRad);
             return true;
         }
@@ -8397,7 +8400,7 @@ namespace FAutoLearn
         //    return resT;
         //}
 
-        public Point2D TnPsifromTopView(Point2D tCOI, Point2D[] tpOrg, Point2D[] tpAfter, Point2D sCOI, Point2D[] spOrg, Point2D[] spAfter, ref double psi, ref double[] err)
+        public Point2D TnPsifromTopView(Point2D tCOI, Point2D[] tpOrg, Point2D[] tpAfter, Point2D sCOI, Point2D[] spOrg, Point2D[] spAfter, ref double psi, ref double[] err, double radTX = 0, double radTY = 0)
         {
             //  pBefore : 회전 및 병진이 적용되기 전 Vector
             //  pAfter : 회전 및 병진이 적용된 후 Vector
@@ -8413,7 +8416,10 @@ namespace FAutoLearn
 
             //  순수하게 North - South mark 를 연결하는 벡터의 TopView 에서의 각도변화를 측정
 
-            mCalcCrossAngle(tpOrg[0], tpOrg[1], tpAfter[0], tpAfter[1], ref psi);
+            mCalcCrossAngle(tpOrg[0], tpOrg[1], tpAfter[0], tpAfter[1], ref psi, radTX, radTY);
+
+            psi = Math.Cos(radTY) * psi;
+            //  TX, TY 가 모두 0 이 아닌 경우에는 TZ 가 없어도 영상에서 회전되어 보이므로, 그 회전량을 보정해야한다.
 
             //  Top View의 PSI 회전 전 좌표를 구한다.
             Point2D[] tpBefore = new Point2D[2];
@@ -8880,13 +8886,13 @@ namespace FAutoLearn
 
                 CompnesateTopViewWithTXTY(mCOItop, pTopCopy, ZTXTY[1], ZTXTY[2], ref pTop);
 
-                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
+                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err, ZTXTY[1], ZTXTY[2]);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
 
                 pSideCompensateTnPsi = CompensateTnPsi(mCOItop, mCOIside, pTop, pSide, T, psi);
                 CalcZPhiTheta(pSideCompensateTnPsi, mSide0, M6DM, M6DMwT, ref ZTXTY, subTX, subTY);
                 CompnesateTopViewWithTXTY(mCOItop, pTopCopy, ZTXTY[1], ZTXTY[2], ref pTop);
 
-                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
+                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err, ZTXTY[1], ZTXTY[2]);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
                 pSideCompensateTnPsi = CompensateTnPsi(mCOItop, mCOIside, pTop, pSide, T, psi);
                 CalcZPhiTheta(pSideCompensateTnPsi, mSide0, M6DM, M6DMwT, ref ZTXTY, subTX, subTY);
 
@@ -8920,13 +8926,13 @@ namespace FAutoLearn
 
                 CompnesateTopViewWithTXTY(mCOItop, pTopCopy, ZTXTY[1], ZTXTY[2], ref pTop);
 
-                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
+                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err, ZTXTY[1], ZTXTY[2]);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
                 pSideCompensateTnPsi = CompensateTnPsi(mCOItop, mCOIside, pTop, pSide, T, psi);
                 CalcZPhiTheta(pSideCompensateTnPsi, mSide0, M6DM, M6DMwT, ref ZTXTY, subTX, subTY);
 
                 CompnesateTopViewWithTXTY(mCOItop, pTopCopy, ZTXTY[1], ZTXTY[2], ref pTop);
 
-                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
+                T = TnPsifromTopView(mCOItop, mTop0, pTop, mCOIside, mSide0, pSide, ref psi, ref err, ZTXTY[1], ZTXTY[2]);   //  이 함수를 SideView, TopView 모두 이용하는 것으로 변경 필요   20230102
                 pSideCompensateTnPsi = CompensateTnPsi(mCOItop, mCOIside, pTop, pSide, T, psi);
                 CalcZPhiTheta(pSideCompensateTnPsi, mSide0, M6DM, M6DMwT, ref ZTXTY, subTX, subTY);
             }
