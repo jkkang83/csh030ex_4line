@@ -3716,7 +3716,7 @@ namespace CSH030Ex
 
                 strtmp[ci] += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2");
                 // 평가 플래그는 0번 프레임 처리 후 해제되므로, 보관한 점수로 표시.
-                strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2") + "\tFidScore = " + FiducialSuitabilityRecord.ToString("F3");
+                strtmp[ci] += "\tMean = " + m__G.oCam[0].mCurMeanBin.ToString("F2") + "\t" + mFidScoreFrame0Log;
 
                 strtmp[ci] += "\t";
 
@@ -4424,7 +4424,7 @@ namespace CSH030Ex
                         strtmp += MILlib.mFAL.mEffectiveContrast[i].ToString() + "\t";
 
                     strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2")
-                        + "\tFidScore = " + m__G.oCam[0].mFiducialScores[0].ToString("F3");
+                        + "\t" + m__G.oCam[0].GetFiducialScoreLog(0);
                     tbVsnLog.Text += strtmp + "\r\n";
                 }
                 // ScaleNOpticalRotation();
@@ -4506,7 +4506,11 @@ namespace CSH030Ex
 
                     //  기존 : 1 스레드 고정 ( 병렬 시 FineCOG 의 mIsFile 공유 변수 경합으로 보조마크 분석이 건너뛰어졌음 → FineCOG 에서 수정 )
                     //m__G.fVision.ProcessVisionData(numFile, 1, true);
-                    for (int frame = 0; frame < numFile; frame++) m__G.oCam[0].mFiducialScores[frame] = -100;
+                    for (int frame = 0; frame < numFile; frame++)
+                    {
+                        m__G.oCam[0].mFiducialScores[frame] = -100;
+                        m__G.oCam[0].mFiducialScoreLogs[frame] = null;
+                    }
                     m__G.fVision.ProcessVisionData(numFile, maxThread, true);
 
                     m__G.mbSuddenStop[0] = false;
@@ -4546,7 +4550,7 @@ namespace CSH030Ex
                                          + "\t";
 
                             }
-                            strtmp += "FidScore = " + m__G.oCam[0].mFiducialScores[fileCnt].ToString("F3");
+                            strtmp += m__G.oCam[0].GetFiducialScoreLog(fileCnt);
                             sbLog.Append(strtmp).Append("\r\n");
                         }
                     }
@@ -4591,7 +4595,7 @@ namespace CSH030Ex
                                          + "\t";
 
                             }
-                            strtmp += "FidScore = " + m__G.oCam[0].mFiducialScores[fileCnt].ToString("F3");
+                            strtmp += m__G.oCam[0].GetFiducialScoreLog(fileCnt);
                             sbLog.Append(strtmp).Append("\r\n");
                         }
                     }
@@ -6384,6 +6388,7 @@ namespace CSH030Ex
 
         bool[] mb_FinishCalcVision = new bool[30];
         public int[] mDebugCalcVisionCount = new int[30];
+        public string mFidScoreFrame0Log = "FidScore(4) = -100.000 [State=NotEvaluated]";
         public double mFidScoreFrame0 = -100; // 0번 프레임 평가 완료 전 기본값.
         //  saveAuxTXTY : R_C 에서만 true ( AUXTXTY 파일이 없으면 0번 프레임으로 생성 ), 그 외에는 파일이 없으면 0번 프레임 기준으로 임시 적용
         //  evalFidScore : Grab to Find Marks 로그 표시용으로만 0번 프레임 FidScore 평가 ( R_C 등 측정에서는 평가하지 않음, R_O 는 별도로 Grab 하여 평가 )
@@ -6408,6 +6413,7 @@ namespace CSH030Ex
             // evalFidScore 인 경우 0번 프레임(보조 기준 재계산 포함)만 FidScore 평가.
             if (evalFidScore)
             {
+                mFidScoreFrame0Log = "FidScore(4) = -100.000 [State=NotEvaluated]";
                 mFidScoreFrame0 = -100;    // 평가 완료 전에는 이전 검사 점수를 사용하지 않음.
                 MILlib.mFAL.mFiducialSuitabilityRecord = -100;
             }
@@ -6433,7 +6439,11 @@ namespace CSH030Ex
                     else
                         m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);
                 }
-                if (evalFidScore) mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;
+                if (evalFidScore)
+                {
+                    mFidScoreFrame0 = MILlib.mFAL.mFiducialSuitabilityRecord;
+                    mFidScoreFrame0Log = m__G.oCam[0].GetFiducialScoreLog(0);
+                }
             }
             finally
             {
@@ -8910,6 +8920,7 @@ namespace CSH030Ex
                 NthMeasure(0);
                 MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
                 double FiducialSuitabilityRecord = MILlib.mFAL.mFiducialSuitabilityRecord;
+                string fiducialSuitabilityLog = m__G.oCam[0].GetFiducialScoreLog(0);
 
                 m__G.oCam[0].mbGrabInitial = false;
                 if (auxRef && !ApplyAuxTXTY(createAuxTXTY && ci == 0))
@@ -8957,7 +8968,7 @@ namespace CSH030Ex
 
                 }
                 strtmp += "Mean = " + m__G.oCam[0].mCurMeanBin.ToString("F2");
-                strtmp += "\tFidScore : " + FiducialSuitabilityRecord.ToString("F3");
+                strtmp += "\t" + fiducialSuitabilityLog;
                 strtmp += "\t";
                 //strtmp += "\tSharpness\t" + m__G.oCam[0].m_sMR[0].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[1].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[2].mMTF.ToString("F0") + " "
                 //            + m__G.oCam[0].m_sMR[3].mMTF.ToString("F0") + " " + m__G.oCam[0].m_sMR[4].mMTF.ToString("F0");

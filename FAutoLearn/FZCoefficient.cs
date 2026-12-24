@@ -29,6 +29,23 @@ namespace FAutoLearn
 {
     public class FZMath
     {
+        // Diagnostic data belongs to one call and one view. It never changes the score or coordinates.
+        public sealed class FiducialProfileDetail
+        {
+            public int StrengthMask;
+            public int SpacingMask;
+            public int PeakCount = -1; // >=9 is reported as a lower bound because the existing counter stops at 9.
+            public string Failure = "NotEvaluated";
+
+            public void Reset(string failure)
+            {
+                StrengthMask = 0;
+                SpacingMask = 0;
+                PeakCount = -1;
+                Failure = failure;
+            }
+        }
+
         public double[,] mData = null;
         public double[,] mDataX = null;
         public double[,] mDataY = null;
@@ -6863,6 +6880,13 @@ namespace FAutoLearn
 
         public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, out int lineScore, out int lineNgMask, bool evaluateFidScore)
         {
+            return ConvergePeakX9(si, ref Xidiffsrc, width, height, xia, yia, xW, yH,
+                out lineScore, out lineNgMask, evaluateFidScore, null);
+        }
+
+        public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, out int lineScore, out int lineNgMask, bool evaluateFidScore, FiducialProfileDetail detail)
+        {
+            if (detail != null) detail.Reset("ProfileNotCompleted");
             lineScore = evaluateFidScore ? -100 : 0;
             lineNgMask = evaluateFidScore ? -1 : 0;
             //  원본 영상의 크기 width, height 로서 ROI 범위의 조각영상인 것을 전제로 한다.
@@ -7774,7 +7798,7 @@ namespace FAutoLearn
 
             // Four physical lines: strength/spacing flags are independent of coordinate detection.
             if (evaluateFidScore)
-                lineScore = CalculateFourLineFiducialScore(roughPeakBk, kLength, xi0, resEdge, edgeFound, out lineNgMask);
+                lineScore = CalculateFourLineFiducialScore(roughPeakBk, kLength, xi0, resEdge, edgeFound, out lineNgMask, detail);
 
             return resEdge;
         }
@@ -7805,8 +7829,9 @@ namespace FAutoLearn
             return peakCount;
         }
 
-        private static int CalculateFourLineFiducialScore(double[] profile, int length, int origin, double[] edges, int edgeCount, out int lineNgMask)
+        private static int CalculateFourLineFiducialScore(double[] profile, int length, int origin, double[] edges, int edgeCount, out int lineNgMask, FiducialProfileDetail detail = null)
         {
+            if (detail != null) detail.Reset("InvalidProfileOrEdges");
             lineNgMask = -1;
             if (profile == null || edges == null || edges.Length < 8 || edgeCount != 8 || length < 5 || length > profile.Length) return -100;
 
@@ -7862,6 +7887,12 @@ namespace FAutoLearn
                 if (edge + 2 < 8)
                     spacingNg |= (centers[edge + 2] - centers[edge + 1]) / averageSpacing < minimumSpacingRatio;
 
+                if (detail != null)
+                {
+                    if (strengthNg) detail.StrengthMask |= 1 << line;
+                    if (spacingNg) detail.SpacingMask |= 1 << line;
+                }
+
                 if (strengthNg || spacingNg)
                 {
                     score -= 10;
@@ -7870,7 +7901,13 @@ namespace FAutoLearn
             }
             // Bit 4 is a mark-level peak-count warning; bits 0..3 identify physical lines.
             // Preserve a single 10-point warning even when both views observe the extra peak.
-            if (CountFiducialProfilePeaks(profile) != 8)
+            int profilePeakCount = CountFiducialProfilePeaks(profile);
+            if (detail != null)
+            {
+                detail.PeakCount = profilePeakCount;
+                detail.Failure = null;
+            }
+            if (profilePeakCount != 8)
             {
                 lineNgMask |= 1 << 4;
                 score -= 10;

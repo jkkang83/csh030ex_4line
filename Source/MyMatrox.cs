@@ -66,6 +66,7 @@ namespace S2System.Vision
         public OpenCvSharp.Point2d[][] mSubMarkPts      = new OpenCvSharp.Point2d[15000][];     //  frame 별 보조마크 좌표 ( 0:N, 1:S, 2:E ), mSourceImg2 좌표
         public OpenCvSharp.Point[][] mDetectedMarkPts   = new OpenCvSharp.Point[  15000][];     //  frame 별 메인마크 검출 위치 ( mDetectedMarkPos 와 동일, 1/MScale 좌표 )
         public double[] mAvgLED = new double[15000];
+        public string[] mFiducialScoreLogs; // Call-local diagnostics, stored by frame index (not worker buffer).
         public double[] mFiducialScores; // Final per-frame score, including auxiliary-view line flags.
 
         public bool[] mC_pDone  =  new bool[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
@@ -104,6 +105,7 @@ namespace S2System.Vision
         {
             mC_pX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
             mFiducialScores = Enumerable.Repeat(-100.0, mC_pX.Length).ToArray();
+            mFiducialScoreLogs = new string[mC_pX.Length];
             mC_pY = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
             mC_pZ = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
             mC_pTX = new double[15000];  //  Left 0,1 ;; Right 2,3 in a camera view
@@ -142,6 +144,7 @@ namespace S2System.Vision
         {
             mC_pX = new double[15000];
             mFiducialScores = Enumerable.Repeat(-100.0, mC_pX.Length).ToArray();
+            mFiducialScoreLogs = new string[mC_pX.Length];
             mC_pY = new double[15000];
             mC_pZ = new double[15000];
             mC_pTX = new double[15000];
@@ -450,6 +453,7 @@ namespace S2System.Vision
         public MILlib(double ZoomFactor)
         {
             mFiducialScores = Enumerable.Repeat(-100.0, mC_pX.Length).ToArray();
+            mFiducialScoreLogs = new string[mC_pX.Length];
             dZoomFactorX = ZoomFactor;
             dZoomFactorY = ZoomFactor;
             nMaxGrabCount = MAX_GRAB_COUNT;
@@ -2676,12 +2680,23 @@ namespace S2System.Vision
         public OpenCvSharp.Point2d[] mPseudoPtsOrg1X = null;
         public double mNewTX = 0;
         public bool bScaveOMMimage = false;
+        public string GetFiducialScoreLog(int index)
+        {
+            if (mFiducialScoreLogs != null && index >= 0 && index < mFiducialScoreLogs.Length
+                && !string.IsNullOrEmpty(mFiducialScoreLogs[index])) return mFiducialScoreLogs[index];
+            double score = mFiducialScores != null && index >= 0 && index < mFiducialScores.Length ? mFiducialScores[index] : -100;
+            return "FidScore(" + (score == 0 ? "0" : score <= -100 ? "4" : "Unknown") + ") = "
+                + score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " [State=DetailsUnavailable]";
+        }
+
         public bool FineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false, bool? evaluateFidScore = null)
         {
             bool scoreFiducial = evaluateFidScore ?? mFAL.mFZM.mFiducialSuitabilityCheck;
             if (scoreFiducial)
             {
                 mFAL.mFiducialSuitabilityRecord = -100;
+                mFAL.mFiducialSuitabilityLog = "FidScore(4) = -100.000 [State=NotEvaluated]";
+                if (index >= 0 && index < mFiducialScoreLogs.Length) mFiducialScoreLogs[index] = null;
                 if (index >= 0 && index < mFiducialScores.Length) mFiducialScores[index] = -100;
             }
             if (mFAL.mFidMarkSide.Count == 0 || mFAL.mFidMarkSide[0] == null)
@@ -2835,8 +2850,13 @@ namespace S2System.Vision
 
             mCurMeanBin = Cv2.Mean(mFAL.mSourceImg[iBuf]).Val0;
             double frameFidScore;
-            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, scoreFiducial, false, iBuf);
-            if (scoreFiducial && index >= 0 && index < mFiducialScores.Length) mFiducialScores[index] = frameFidScore;
+            string frameFidScoreLog;
+            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, out frameFidScoreLog, scoreFiducial, false, iBuf);
+            if (scoreFiducial && index >= 0 && index < mFiducialScores.Length)
+            {
+                mFiducialScores[index] = frameFidScore;
+                mFiducialScoreLogs[index] = frameFidScoreLog;
+            }
             mTgradientRatio[index] = mFAL.mTopGradientRatio[index];
             mBgradientRatio[index] = mFAL.mBtmGradientRatio[index];
             mDetectedMarkPts[index] = mDetectedMarkPos[iBuf];
@@ -3357,6 +3377,8 @@ namespace S2System.Vision
             if (scoreFiducial)
             {
                 mFAL.mFiducialSuitabilityRecord = -100;
+                mFAL.mFiducialSuitabilityLog = "FidScore(4) = -100.000 [State=NotEvaluated]";
+                if (index >= 0 && index < mFiducialScoreLogs.Length) mFiducialScoreLogs[index] = null;
                 if (index >= 0 && index < mFiducialScores.Length) mFiducialScores[index] = -100;
             }
             if (mFAL.mFidMarkSide.Count == 0 || mFAL.mFidMarkSide[0] == null)
@@ -3468,8 +3490,13 @@ namespace S2System.Vision
 
             mCurMeanBin = Cv2.Mean(mFAL.mSourceImg[iBuf]).Val0;
             double frameFidScore;
-            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, scoreFiducial, false, iBuf);
-            if (scoreFiducial && index >= 0 && index < mFiducialScores.Length) mFiducialScores[index] = frameFidScore;
+            string frameFidScoreLog;
+            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, out frameFidScoreLog, scoreFiducial, false, iBuf);
+            if (scoreFiducial && index >= 0 && index < mFiducialScores.Length)
+            {
+                mFiducialScores[index] = frameFidScore;
+                mFiducialScoreLogs[index] = frameFidScoreLog;
+            }
             mTgradientRatio[index] = mFAL.mTopGradientRatio[index];
             mBgradientRatio[index] = mFAL.mBtmGradientRatio[index];
             mDetectedMarkPts[index] = mDetectedMarkPos[iBuf];

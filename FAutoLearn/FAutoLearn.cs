@@ -70,6 +70,79 @@ namespace FAutoLearn
         public bool mFiducialSuitability = false;
         public double mFiducialSuitabilityRecord = -100; // 평가 완료 전에는 정상(0점)으로 표시하지 않음.
 
+        // Index: 1=strength, 2=spacing, 3=peak count, 4=failure. Mark/Line use one-based model/profile order.
+        public string mFiducialSuitabilityLog = "FidScore(4) = -100.000 [State=NotEvaluated]";
+
+        private static FZMath.FiducialProfileDetail GetFiducialDetail(FZMath.FiducialProfileDetail[] details, int mark)
+        {
+            return details != null && mark >= 0 && mark < details.Length ? details[mark] : null;
+        }
+
+        private static void SetFiducialFailure(FZMath.FiducialProfileDetail[] details, int mark, string reason)
+        {
+            FZMath.FiducialProfileDetail detail = GetFiducialDetail(details, mark);
+            if (detail != null) detail.Failure = reason;
+        }
+
+        private static void AppendFiducialViewLog(StringBuilder text, SortedSet<int> indices, int mark,
+            string view, FZMath.FiducialProfileDetail detail)
+        {
+            if (detail == null) return;
+            for (int line = 0; line < 4; line++)
+            {
+                bool strength = (detail.StrengthMask & (1 << line)) != 0;
+                bool spacing = (detail.SpacingMask & (1 << line)) != 0;
+                if (!strength && !spacing) continue;
+                if (strength) indices.Add(1);
+                if (spacing) indices.Add(2);
+                if (text.Length > 0) text.Append("; ");
+                text.Append("Mark=").Append(mark + 1).Append(",Line=").Append(line + 1)
+                    .Append(",View=").Append(view).Append(",Index=")
+                    .Append(strength ? (spacing ? "1+2" : "1") : "2");
+            }
+            if (detail.PeakCount >= 0 && detail.PeakCount != 8)
+            {
+                indices.Add(3);
+                if (text.Length > 0) text.Append("; ");
+                text.Append("Mark=").Append(mark + 1).Append(",Line=All,View=").Append(view)
+                    .Append(",Index=3,Peaks").Append(detail.PeakCount > 8 ? ">=" : "=").Append(detail.PeakCount);
+            }
+            if (!string.IsNullOrEmpty(detail.Failure))
+            {
+                indices.Add(4);
+                if (text.Length > 0) text.Append("; ");
+                text.Append("Mark=").Append(mark + 1).Append(",Line=Unknown,View=").Append(view)
+                    .Append(",Index=4,State=").Append(detail.Failure);
+            }
+        }
+
+        private static string FormatFiducialScoreLog(double score, int[] markScores,
+            FZMath.FiducialProfileDetail[] main, FZMath.FiducialProfileDetail[] auxiliary,
+            bool[] auxiliaryRequired, int start, int end, bool completed)
+        {
+            StringBuilder details = new StringBuilder();
+            SortedSet<int> indices = new SortedSet<int>();
+            for (int mark = Math.Max(0, start); mark < Math.Min(markScores.Length, end); mark++)
+            {
+                AppendFiducialViewLog(details, indices, mark, "Main", main[mark]);
+                if (auxiliaryRequired[mark]) AppendFiducialViewLog(details, indices, mark, "Auxiliary", auxiliary[mark]);
+                // The numeric score remains authoritative, including incomplete or unsupported evaluations.
+                if (markScores[mark] <= -100 && string.IsNullOrEmpty(main[mark].Failure)
+                    && (!auxiliaryRequired[mark] || string.IsNullOrEmpty(auxiliary[mark].Failure)))
+                {
+                    indices.Add(4);
+                    if (details.Length > 0) details.Append("; ");
+                    details.Append("Mark=").Append(mark + 1).Append(",Line=Unknown,View=Unknown,Index=4,State=EvaluationFailed");
+                }
+            }
+            if (!completed || (score < 0 && indices.Count == 0)) indices.Add(4);
+            string indexText = indices.Count == 0 ? "0" : string.Join(",", indices);
+            string result = "FidScore(" + indexText + ") = " + score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+            if (details.Length > 0) result += " [" + details + "]";
+            if (!completed) result += " [State=Incomplete]";
+            return result;
+        }
+
         public double[] fms_p45 = new double[4] { 0, 0, 0, 1 };
         public double[] fms_pTX = new double[4] { 0, 0, 0, 1 };
 
@@ -8892,6 +8965,22 @@ namespace FAutoLearn
 
         public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, out double fidScore, bool evaluateFidScore, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
         {
+            string fidScoreLog;
+            return FineCOG(IsFirst, iIndex, ref smr, ref smr_T, ref smr_B, ref Nfound,
+                out fidScore, out fidScoreLog, evaluateFidScore, IsDebug, iBuf, whichModel);
+        }
+
+        public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, out double fidScore, out string fidScoreLog, bool evaluateFidScore, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
+        {
+            fidScoreLog = "FidScore(4) = -100.000 [State=NotEvaluated]";
+            FZMath.FiducialProfileDetail[] mainDetails = evaluateFidScore ? new FZMath.FiducialProfileDetail[5] : null;
+            FZMath.FiducialProfileDetail[] auxiliaryDetails = evaluateFidScore ? new FZMath.FiducialProfileDetail[5] : null;
+            bool[] auxiliaryRequired = evaluateFidScore ? new bool[5] : null;
+            for (int mark = 0; evaluateFidScore && mark < 5; mark++)
+            {
+                mainDetails[mark] = new FZMath.FiducialProfileDetail();
+                auxiliaryDetails[mark] = new FZMath.FiducialProfileDetail();
+            }
             fidScore = -100;
             bool scoreFiducial = evaluateFidScore;
             int[] mainMarkScores = new int[5];
@@ -9133,6 +9222,7 @@ namespace FAutoLearn
                 smr[si].mMTF = convFoundS[si];
                 if (posFoundS[si].X == 0 && posFoundS[si].Y == 0)
                 {
+                    if (scoreFiducial) SetFiducialFailure(mainDetails, modelIndex, "CoarseMarkNotFound");
                     si++;
                     continue;
                 }
@@ -9156,6 +9246,7 @@ namespace FAutoLearn
                 gotoLoopCount = 0;
 
             HeadExtension:
+                if (scoreFiducial && GetFiducialDetail(mainDetails, modelIndex) != null) mainDetails[modelIndex].Reset("ProfileNotCompleted");
                 if (scoreFiducial && modelIndex >= 0 && modelIndex < mainLineNgMasks.Length) mainLineNgMasks[modelIndex] = -1;
                 if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
@@ -9169,6 +9260,7 @@ namespace FAutoLearn
 
 
                 TailExtension:
+                if (scoreFiducial && GetFiducialDetail(mainDetails, modelIndex) != null) mainDetails[modelIndex].Reset("ProfileNotCompleted");
                 if (scoreFiducial && modelIndex >= 0 && modelIndex < mainLineNgMasks.Length) mainLineNgMasks[modelIndex] = -1;
                 if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
@@ -9207,9 +9299,13 @@ namespace FAutoLearn
                 catch (Exception e)
                 {
                     Nfound = 0;
+                    if (scoreFiducial) SetFiducialFailure(mainDetails, modelIndex, "InvalidImageRegion");
                     if (scoreFiducial)
                     {
                         fidScore = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                        fidScoreLog = FormatFiducialScoreLog(fidScore, mainMarkScores, mainDetails, auxiliaryDetails, auxiliaryRequired,
+                            whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                        mFiducialSuitabilityLog = fidScoreLog;
                         mFiducialSuitabilityRecord = fidScore;
                     }
                     return posFoundS;
@@ -9440,7 +9536,7 @@ namespace FAutoLearn
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial);
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial, GetFiducialDetail(mainDetails, modelIndex));
                         if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
                         {
                             mainMarkScores[modelIndex] = currentLineScore;
@@ -9528,7 +9624,7 @@ namespace FAutoLearn
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
 
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial);
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial, GetFiducialDetail(mainDetails, modelIndex));
                         if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
                         {
                             mainMarkScores[modelIndex] = currentLineScore;
@@ -9575,6 +9671,7 @@ namespace FAutoLearn
                 }
                 catch (Exception e)
                 {
+                    if (scoreFiducial) SetFiducialFailure(mainDetails, modelIndex, "CalculationException");
                     if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
                     //  mPeakType[smr[si].Azimuth].type[2]
                     MessageBox.Show("FineCOG(" + iIndex.ToString() + ") dgbIndex = " + dgbIndex.ToString() + "\r\n" + smr.Length.ToString() + "\r\nsmr[si].Azimuth = " + smr[si].Azimuth.ToString() + "\r\n" + "\r\nmFZM = " + mFZM.ToString()
@@ -9584,7 +9681,11 @@ namespace FAutoLearn
                 ////////////////////////////////////////////////////////////////////////////
                 /////   임시코드 -> 모델 설정이 잘 됬는지 확인용 코드
                 ////////////////////////////////////////////////////////////////////////////
-                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length && !IsValidFiducialScorePosition(smr[si], mSourceImg_Width, mSourceImg_Height)) mainMarkScores[modelIndex] = -100;
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length && !IsValidFiducialScorePosition(smr[si], mSourceImg_Width, mSourceImg_Height))
+                {
+                    mainMarkScores[modelIndex] = -100;
+                    SetFiducialFailure(mainDetails, modelIndex, "InvalidCoordinate");
+                }
                 if (mCheckCompatibility)
                 {
                     smr[si].pos.X = gapX;    //  X 방향으로 Gap 이 충분한지 확인 용
@@ -9601,6 +9702,7 @@ namespace FAutoLearn
                 ///
                 if (!mIsFile && bUseSubmark)
                 {
+                    if (scoreFiducial && modelIndex >= 0 && modelIndex < auxiliaryRequired.Length) auxiliaryRequired[modelIndex] = true;
                     int auxiliaryLineScore = -100;
                     int auxiliaryLineNgMask = -1;
                     //sMarkResult smr2 = new sMarkResult();
@@ -9621,6 +9723,7 @@ namespace FAutoLearn
                     gotoLoopCount = 0;
 
                 HeadExtension2:
+                    if (scoreFiducial && GetFiducialDetail(auxiliaryDetails, modelIndex) != null) auxiliaryDetails[modelIndex].Reset("ProfileNotCompleted");
                     auxiliaryLineScore = -100;
                     auxiliaryLineNgMask = -1;
 
@@ -9634,6 +9737,7 @@ namespace FAutoLearn
 
 
                     TailExtension2:
+                    if (scoreFiducial && GetFiducialDetail(auxiliaryDetails, modelIndex) != null) auxiliaryDetails[modelIndex].Reset("ProfileNotCompleted");
                     auxiliaryLineScore = -100;
                     auxiliaryLineNgMask = -1;
 
@@ -9672,10 +9776,14 @@ namespace FAutoLearn
                     catch (Exception e)
                     {
                         Nfound = 0;
+                        if (scoreFiducial) SetFiducialFailure(auxiliaryDetails, modelIndex, "InvalidImageRegion");
                         if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
                         if (scoreFiducial)
                         {
                             fidScore = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                            fidScoreLog = FormatFiducialScoreLog(fidScore, mainMarkScores, mainDetails, auxiliaryDetails, auxiliaryRequired,
+                                whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                            mFiducialSuitabilityLog = fidScoreLog;
                             mFiducialSuitabilityRecord = fidScore;
                         }
                         return posFoundS;
@@ -9904,7 +10012,7 @@ namespace FAutoLearn
                             /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);                            //if ( si==3 && (Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 42.7) > 1 && Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 39.7 ) > 1))
-                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial);
+                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial, GetFiducialDetail(auxiliaryDetails, modelIndex));
                             //    dgbIndex = 5;
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -9989,7 +10097,7 @@ namespace FAutoLearn
                             /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial);
+                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial, GetFiducialDetail(auxiliaryDetails, modelIndex));
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
                             if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -10044,6 +10152,7 @@ namespace FAutoLearn
                         //  mPeakType[smr[si].Azimuth].type[2]
                         auxiliaryLineScore = -100;
                         auxiliaryLineNgMask = -1;
+                        if (scoreFiducial) SetFiducialFailure(auxiliaryDetails, modelIndex, "CalculationException");
                     }
                     ////////////////////////////////////////////////////////////////////////////
                     /////   임시코드 -> 모델 설정이 잘 됬는지 확인용 코드
@@ -10052,6 +10161,7 @@ namespace FAutoLearn
                     {
                         if (!IsValidFiducialScorePosition(smr_T[si], mSourceImg2_Width, mSourceImg2_Height))
                         {
+                            SetFiducialFailure(auxiliaryDetails, modelIndex, "InvalidCoordinate");
                             auxiliaryLineScore = -100;
                             auxiliaryLineNgMask = -1;
                         }
@@ -10080,6 +10190,9 @@ namespace FAutoLearn
             if (scoreFiducial)
             {
                 fidScore = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, true);
+                fidScoreLog = FormatFiducialScoreLog(fidScore, mainMarkScores, mainDetails, auxiliaryDetails, auxiliaryRequired,
+                    whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, true);
+                mFiducialSuitabilityLog = fidScoreLog;
                 mFiducialSuitabilityRecord = fidScore;
             }
             Nfound = cntFound;
