@@ -11316,7 +11316,9 @@ namespace FAutoLearn
                         if (aVline_k < 100)
                         {
                             if (aVline_k < lastPeak - valleyThreshold && aVline[k + 1] >= aVline_k && aVline[k - 1] >= aVline_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
-                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5) //  Valley 는 minPeak 보다 어두워야 한다.
+                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5
+                                    && (si < 3 || aVline_k * 2 < lastPeak))    //  Top View : 막대 꼭대기 평탄부를 valley 로 오인 방지 ( 직전 peak 의 1/2 보다 어두워야 valley )
+                                    //  Valley 는 minPeak 보다 어두워야 한다.
                                 {
                                     lastValley = aVline_k;
                                     if (peakCount<4)
@@ -11358,7 +11360,8 @@ namespace FAutoLearn
                                         && (Math.Abs(2 * gap34 - (gap12 + gap23)) < Math.Abs(2 * gap01 - (gap12 + gap23))))
                                     {
                                         resVline = new int[3] { xPos, peakIndex[1] + j0, peakIndex[4] + j0 };
-                                        if (Math.Abs(gap01 - gap34)<2)
+                                        if (Math.Abs(gap01 - gap34)<2
+                                            || peakEach[4] * 2 < Math.Min(peakEach[0], peakEach[3]))    //  5번째 peak 가 막대 밝기의 1/2 미만이면 마크 아래 흐린 선으로 보고 제외
                                         {
                                             if (peakEach[3]> peakEach[4] && peakEach[0] > peakEach[4])
                                                 resVline = new int[3] { xPos, peakIndex[0] + j0, peakIndex[3] + j0 };
