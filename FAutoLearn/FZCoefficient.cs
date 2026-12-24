@@ -6857,7 +6857,14 @@ namespace FAutoLearn
 
         public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, out int lineScore)
         {
-            lineScore = mFiducialSuitabilityCheck ? -100 : 0;
+            int lineNgMask;
+            return ConvergePeakX9(si, ref Xidiffsrc, width, height, xia, yia, xW, yH, out lineScore, out lineNgMask, mFiducialSuitabilityCheck);
+        }
+
+        public double[] ConvergePeakX9(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, out int lineScore, out int lineNgMask, bool evaluateFidScore)
+        {
+            lineScore = evaluateFidScore ? -100 : 0;
+            lineNgMask = evaluateFidScore ? -1 : 0;
             //  원본 영상의 크기 width, height 로서 ROI 범위의 조각영상인 것을 전제로 한다.
             //  xi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 X 좌표
             //  yi0 : 경계가 있을 것으로 예상되는 BOX 영역의 좌상단 Y 좌표
@@ -7765,17 +7772,42 @@ namespace FAutoLearn
                 //resEdge[8] = resGradient[7] / resGradient[0];   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
                 resEdge[8] = resGradient[0] / 100;   //  Focusing 상대에서는 si == 0 일 때 외측 Gradient[0] 가 내측 Gradient[7] 보다 작다.
 
-            // Four physical lines, two edges per line. Do not score spacing or accumulate retries.
-            if (mFiducialSuitabilityCheck)
-                lineScore = CalculateFourLineFiducialScore(roughPeakBk, kLength, xi0, resEdge, edgeFound);
+            // Four physical lines: strength/spacing flags are independent of coordinate detection.
+            if (evaluateFidScore)
+                lineScore = CalculateFourLineFiducialScore(roughPeakBk, kLength, xi0, resEdge, edgeFound, out lineNgMask);
 
             return resEdge;
         }
 
         // Edge positions come from the existing coordinate calculation; the calculation itself is unchanged.
         // Search disjoint edge windows so a missing edge does not shift all subsequent line pairs.
-        private static int CalculateFourLineFiducialScore(double[] profile, int length, int origin, double[] edges, int edgeCount)
+        // Same full-profile peak-count criterion as the pre-FidScore implementation.
+        // Scoring only: do not alter the profile, selected edges, or coordinate-search index.
+        private static int CountFiducialProfilePeaks(double[] profile)
         {
+            if (profile == null) return 0;
+            int peakCount = 0;
+            for (int index = 2; index < profile.Length - 2; index++)
+            {
+                if (profile[index] > 15000 && profile[index] != profile[index + 1])
+                {
+                    if (profile[index] >= profile[index - 2] && profile[index] >= profile[index - 1]
+                        && profile[index] >= profile[index + 1] && profile[index] >= profile[index + 2]) peakCount++;
+                }
+                else if (profile[index] < -15000 && profile[index] != profile[index + 1])
+                {
+                    if (profile[index] <= profile[index - 2] && profile[index] <= profile[index - 1]
+                        && profile[index] <= profile[index + 1] && profile[index] <= profile[index + 2]) peakCount++;
+                }
+                // Only equality to eight matters; additional peaks carry one mark-level penalty.
+                if (peakCount > 8) return peakCount;
+            }
+            return peakCount;
+        }
+
+        private static int CalculateFourLineFiducialScore(double[] profile, int length, int origin, double[] edges, int edgeCount, out int lineNgMask)
+        {
+            lineNgMask = -1;
             if (profile == null || edges == null || edges.Length < 8 || edgeCount != 8 || length < 5 || length > profile.Length) return -100;
 
             double[] centers = new double[8];
@@ -7808,13 +7840,42 @@ namespace FAutoLearn
 
             double average = sum / 8.0;
             if (average <= 0 || double.IsNaN(average) || double.IsInfinity(average)) return -100;
+            // Preserve the original spacing criterion: seven adjacent-edge intervals,
+            // relative to their average. This evaluates coordinates without changing them.
+            double averageSpacing = (centers[7] - centers[0]) / 7.0;
+            if (averageSpacing <= 0 || double.IsNaN(averageSpacing) || double.IsInfinity(averageSpacing)) return -100;
+            const double minimumSpacingRatio = 0.86;
+
             int score = 0;
+            lineNgMask = 0;
             for (int line = 0; line < 4; line++)
             {
                 int edge = line * 2;
-                if (strengths[edge] == 0 || strengths[edge + 1] == 0 || strengths[edge] / average < 0.6 || strengths[edge + 1] / average < 0.6) score -= 10;
+                bool strengthNg = strengths[edge] == 0 || strengths[edge + 1] == 0
+                    || strengths[edge] / average < 0.6 || strengths[edge + 1] / average < 0.6;
+
+                // A line owns its width and its adjacent dark gaps.
+                // A narrow gap affects both neighboring lines; each line loses at most 10.
+                bool spacingNg = (centers[edge + 1] - centers[edge]) / averageSpacing < minimumSpacingRatio;
+                if (edge > 0)
+                    spacingNg |= (centers[edge] - centers[edge - 1]) / averageSpacing < minimumSpacingRatio;
+                if (edge + 2 < 8)
+                    spacingNg |= (centers[edge + 2] - centers[edge + 1]) / averageSpacing < minimumSpacingRatio;
+
+                if (strengthNg || spacingNg)
+                {
+                    score -= 10;
+                    lineNgMask |= 1 << line;
+                }
             }
-            return score;
+            // Bit 4 is a mark-level peak-count warning; bits 0..3 identify physical lines.
+            // Preserve a single 10-point warning even when both views observe the extra peak.
+            if (CountFiducialProfilePeaks(profile) != 8)
+            {
+                lineNgMask |= 1 << 4;
+                score -= 10;
+            }
+            return Math.Max(-40, score); // Keep the five-mark normal score range at 0..-200.
         }
 
         public double[] ConvergePeakX3Monte(int si, ref int[] Xidiffsrc, int width, int height, double xia, double yia, double xW, double yH, ref int peaktype, int iIndex = 0)

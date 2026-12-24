@@ -4424,7 +4424,7 @@ namespace CSH030Ex
                         strtmp += MILlib.mFAL.mEffectiveContrast[i].ToString() + "\t";
 
                     strtmp += "T-B = " + m__G.oCam[0].mTgradientRatio[0].ToString("F2") + " - " + m__G.oCam[0].mBgradientRatio[0].ToString("F2")
-                        + "\tFidScore = " + MILlib.mFAL.mFiducialSuitabilityRecord.ToString("F3");
+                        + "\tFidScore = " + m__G.oCam[0].mFiducialScores[0].ToString("F3");
                     tbVsnLog.Text += strtmp + "\r\n";
                 }
                 // ScaleNOpticalRotation();
@@ -4506,6 +4506,7 @@ namespace CSH030Ex
 
                     //  기존 : 1 스레드 고정 ( 병렬 시 FineCOG 의 mIsFile 공유 변수 경합으로 보조마크 분석이 건너뛰어졌음 → FineCOG 에서 수정 )
                     //m__G.fVision.ProcessVisionData(numFile, 1, true);
+                    for (int frame = 0; frame < numFile; frame++) m__G.oCam[0].mFiducialScores[frame] = -100;
                     m__G.fVision.ProcessVisionData(numFile, maxThread, true);
 
                     m__G.mbSuddenStop[0] = false;
@@ -4545,6 +4546,7 @@ namespace CSH030Ex
                                          + "\t";
 
                             }
+                            strtmp += "FidScore = " + m__G.oCam[0].mFiducialScores[fileCnt].ToString("F3");
                             sbLog.Append(strtmp).Append("\r\n");
                         }
                     }
@@ -4589,6 +4591,7 @@ namespace CSH030Ex
                                          + "\t";
 
                             }
+                            strtmp += "FidScore = " + m__G.oCam[0].mFiducialScores[fileCnt].ToString("F3");
                             sbLog.Append(strtmp).Append("\r\n");
                         }
                     }
@@ -4672,7 +4675,7 @@ namespace CSH030Ex
                         try
                         {
                             if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
-                                res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile);    // 마크찾기
+                                res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile, evaluateFidScore: IsFile);    // 마크찾기
                             else
                             {
                                 mFAL.ResizeSourceImg(i, i);
@@ -4699,7 +4702,7 @@ namespace CSH030Ex
                             break;
 
                         if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
-                            res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile);    // 마크찾기
+                            res = m__G.oCam[cam].FineCOG(false, i, iBuf, false, true, false, IsFile, evaluateFidScore: IsFile);    // 마크찾기
                         else
                         {
                             mFAL.ResizeSourceImg(i, i);
@@ -6414,7 +6417,7 @@ namespace CSH030Ex
                 bool auxRef = m__G.oCam[0].mUseSubMarkOffset && !LoadAuxTXTY();
                 m__G.oCam[0].mbGrabInitial = auxRef;
                 if (IsFile)     //  파일 분석 : FineCOG 내부에서 영상 로딩 → OMM 설정 → 축소 순서로 처리 ( main 방식 )
-                    m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);    // 마크찾기
+                    m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile, evaluateFidScore: IsFile);    // 마크찾기
                 else
                 {
                     mFAL.ResizeSourceImg(0, 0);
@@ -6426,7 +6429,7 @@ namespace CSH030Ex
                 {
                     //  0번 프레임 검출 실패 시 Default 로 다시 계산
                     if (IsFile)
-                        m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile);
+                        m__G.oCam[0].FineCOG(true, 0, 0, false, true, false, IsFile, evaluateFidScore: IsFile);
                     else
                         m__G.oCam[0].StaticFineCOG(true, 0, 0, false, true, false, IsFile);
                 }

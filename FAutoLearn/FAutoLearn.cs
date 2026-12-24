@@ -84,6 +84,18 @@ namespace FAutoLearn
             return completed ? total : Math.Min(-100, total);
         }
 
+        // Main and auxiliary views belong to the same four-line model.
+        // Union line flags (bits 0..3) and the peak-count warning (bit 4) across both views.
+        private static int MergeFiducialLineScores(int mainScore, int mainMask, int auxiliaryScore, int auxiliaryMask)
+        {
+            if (mainScore <= -100 || auxiliaryScore <= -100 || mainMask < 0 || auxiliaryMask < 0 || mainMask > 31 || auxiliaryMask > 31) return -100;
+            int mask = mainMask | auxiliaryMask;
+            int score = 0;
+            for (int line = 0; line < 5; line++)
+                if ((mask & (1 << line)) != 0) score -= 10;
+            return Math.Max(-40, score);
+        }
+
         private static bool IsValidFiducialScorePosition(sMarkResult mark, int width, int height)
         {
             if (mark == null) return false;
@@ -8874,8 +8886,17 @@ namespace FAutoLearn
 
         public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
         {
-            bool scoreFiducial = mFZM.mFiducialSuitabilityCheck;
+            double fidScore;
+            return FineCOG(IsFirst, iIndex, ref smr, ref smr_T, ref smr_B, ref Nfound, out fidScore, mFZM.mFiducialSuitabilityCheck, IsDebug, iBuf, whichModel);
+        }
+
+        public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, out double fidScore, bool evaluateFidScore, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
+        {
+            fidScore = -100;
+            bool scoreFiducial = evaluateFidScore;
             int[] mainMarkScores = new int[5];
+            int[] mainLineNgMasks = new int[5] { -1, -1, -1, -1, -1 };
+            int currentLineNgMask;
             if (scoreFiducial)
                 for (int mark = 0; mark < mainMarkScores.Length; mark++) mainMarkScores[mark] = -100;
             int currentLineScore = 0;
@@ -9135,6 +9156,7 @@ namespace FAutoLearn
                 gotoLoopCount = 0;
 
             HeadExtension:
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainLineNgMasks.Length) mainLineNgMasks[modelIndex] = -1;
                 if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
                 int subLeft = posFoundS[si].X * modelScaleFactor - xhead;
@@ -9147,6 +9169,7 @@ namespace FAutoLearn
 
 
                 TailExtension:
+                if (scoreFiducial && modelIndex >= 0 && modelIndex < mainLineNgMasks.Length) mainLineNgMasks[modelIndex] = -1;
                 if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
 
                 gotoLoopCount++;
@@ -9184,7 +9207,11 @@ namespace FAutoLearn
                 catch (Exception e)
                 {
                     Nfound = 0;
-                    if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                    if (scoreFiducial)
+                    {
+                        fidScore = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                        mFiducialSuitabilityRecord = fidScore;
+                    }
                     return posFoundS;
                 }
 
@@ -9413,8 +9440,12 @@ namespace FAutoLearn
                         /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore);
-                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = currentLineScore;
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
+                        {
+                            mainMarkScores[modelIndex] = currentLineScore;
+                            mainLineNgMasks[modelIndex] = currentLineNgMask;
+                        }
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
                         if ((int)((tHeight - 1) - yT[7]) < 5 && !EOY)
@@ -9497,8 +9528,12 @@ namespace FAutoLearn
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
 
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore);
-                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = currentLineScore;
+                        yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
+                        {
+                            mainMarkScores[modelIndex] = currentLineScore;
+                            mainLineNgMasks[modelIndex] = currentLineNgMask;
+                        }
 
                         gapY = (int)(yT[7] - yT[0]) / 100.0;
                         if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -9566,6 +9601,8 @@ namespace FAutoLearn
                 ///
                 if (!mIsFile && bUseSubmark)
                 {
+                    int auxiliaryLineScore = -100;
+                    int auxiliaryLineNgMask = -1;
                     //sMarkResult smr2 = new sMarkResult();
 
                     xhead = 3;
@@ -9584,6 +9621,8 @@ namespace FAutoLearn
                     gotoLoopCount = 0;
 
                 HeadExtension2:
+                    auxiliaryLineScore = -100;
+                    auxiliaryLineNgMask = -1;
 
                     subLeft = posFound_2[si].X * modelScaleFactor - xhead;
                     subTop = posFound_2[si].Y * modelScaleFactor - yhead;
@@ -9595,6 +9634,8 @@ namespace FAutoLearn
 
 
                     TailExtension2:
+                    auxiliaryLineScore = -100;
+                    auxiliaryLineNgMask = -1;
 
                     gotoLoopCount++;
 
@@ -9631,7 +9672,12 @@ namespace FAutoLearn
                     catch (Exception e)
                     {
                         Nfound = 0;
-                        if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                        if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length) mainMarkScores[modelIndex] = -100;
+                        if (scoreFiducial)
+                        {
+                            fidScore = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, false);
+                            mFiducialSuitabilityRecord = fidScore;
+                        }
                         return posFoundS;
                     }
 
@@ -9858,7 +9904,7 @@ namespace FAutoLearn
                             /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);                            //if ( si==3 && (Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 42.7) > 1 && Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 39.7 ) > 1))
-                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial);
                             //    dgbIndex = 5;
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -9943,7 +9989,7 @@ namespace FAutoLearn
                             /////////////////////////////// Band 좁혀보기 //////////////////////////////////////
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
-                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7));
+                            yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial);
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
                             if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)
@@ -9996,11 +10042,21 @@ namespace FAutoLearn
                     catch (Exception e)
                     {
                         //  mPeakType[smr[si].Azimuth].type[2]
-                        ;
+                        auxiliaryLineScore = -100;
+                        auxiliaryLineNgMask = -1;
                     }
                     ////////////////////////////////////////////////////////////////////////////
                     /////   임시코드 -> 모델 설정이 잘 됬는지 확인용 코드
                     ////////////////////////////////////////////////////////////////////////////
+                    if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
+                    {
+                        if (!IsValidFiducialScorePosition(smr_T[si], mSourceImg2_Width, mSourceImg2_Height))
+                        {
+                            auxiliaryLineScore = -100;
+                            auxiliaryLineNgMask = -1;
+                        }
+                        mainMarkScores[modelIndex] = MergeFiducialLineScores(mainMarkScores[modelIndex], mainLineNgMasks[modelIndex], auxiliaryLineScore, auxiliaryLineNgMask);
+                    }
                     if (mCheckCompatibility)
                     {
                         smr_T[si].pos.X = gapX;    //  X 방향으로 Gap 이 충분한지 확인 용
@@ -10021,7 +10077,11 @@ namespace FAutoLearn
             }
 
             // A full inspection requires all five main marks; missing model definitions retain -100.
-            if (scoreFiducial) mFiducialSuitabilityRecord = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, true);
+            if (scoreFiducial)
+            {
+                fidScore = SumMainMarkFiducialScores(mainMarkScores, whichModel < 0 ? 0 : modelIndex_s, whichModel < 0 ? mainMarkScores.Length : modelIndex_e, true);
+                mFiducialSuitabilityRecord = fidScore;
+            }
             Nfound = cntFound;
             return posFoundS;
         }
@@ -11256,9 +11316,7 @@ namespace FAutoLearn
                         if (aVline_k < 100)
                         {
                             if (aVline_k < lastPeak - valleyThreshold && aVline[k + 1] >= aVline_k && aVline[k - 1] >= aVline_k)    //  어떤 점이 직전 Peak 보다 20 이상 어두운데 다음 점이 밝은 경우
-                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5
-                                    && (si < 3 || aVline_k * 2 < lastPeak))    //  Top View : 막대 꼭대기 평탄부를 valley 로 오인 방지 ( 직전 peak 의 1/2 보다 어두워야 valley )
-                                    //  Valley 는 minPeak 보다 어두워야 한다.
+                                if (aVline_k < minPeak && aVline_k < peakEach[peakCount-1] - 5) //  Valley 는 minPeak 보다 어두워야 한다.
                                 {
                                     lastValley = aVline_k;
                                     if (peakCount<4)
@@ -11538,8 +11596,7 @@ namespace FAutoLearn
                         //left[si] = xi + searchHline[si];
                         if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
                         {
-                            if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2] &&
-                                resHline[xi + 4] * 2 > Math.Max(resHline[xi + 1], resHline[xi + 2]))
+                            if ((resHline[xi + 4] + resHline[xi + 6] + resHline[xi + 8]) > 2.3 * resHline[xi + 2])
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
@@ -11897,8 +11954,7 @@ namespace FAutoLearn
                         //left[si] = xi + searchHline2[si];
                         if (resHline_si_xi < resHline[xi + 2] && resHline_si_xi < resHline[xi + 3] && resHline_si_xi < resHline[xi + 4])
                         {
-                            if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2] &&
-                                resHline[xi + 4] * 2 > Math.Max(resHline[xi + 1], resHline[xi + 2]))
+                            if ((resHline[xi + 4] + resHline[xi + 6] + +resHline[xi + 8]) >= 2.3 * resHline[xi + 2])
                             {
                                 slopeMax = curSlope;
                                 left[si] = xi;
