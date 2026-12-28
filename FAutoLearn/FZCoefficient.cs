@@ -37,12 +37,43 @@ namespace FAutoLearn
             public int PeakCount = -1; // >=9 is reported as a lower bound because the existing counter stops at 9.
             public string Failure = "NotEvaluated";
 
+            // Passive inspection snapshots; never used by detection/scoring.
+            public bool CaptureProfile;
+            public double[] TraceProfile, TraceEdges, TraceStrengths;
+            public int TraceLength, TraceOrigin, TraceEdgeCount, TraceScore, TraceMask, TraceAttempt;
+            public double TraceBandStart, TraceBandSize;
+            public int TraceRoiX, TraceRoiY, TraceRoiWidth, TraceRoiHeight;
+            public string TraceError;
+
+            public void CaptureSnapshot(double[] profile, int length, int origin, double[] edges,
+                int edgeCount, int score, int mask, double bandStart, double bandSize)
+            {
+                if (!CaptureProfile) return;
+                // Snapshot only; no mutation of the arrays supplied by the detector.
+                try
+                {
+                    TraceAttempt++;
+                    TraceProfile = profile == null ? null : (double[])profile.Clone();
+                    TraceEdges = edges == null ? null : (double[])edges.Clone();
+                    TraceLength = length; TraceOrigin = origin; TraceEdgeCount = edgeCount;
+                    TraceScore = score; TraceMask = mask;
+                    TraceBandStart = bandStart; TraceBandSize = bandSize;
+                    TraceError = null;
+                }
+                catch (Exception ex) { TraceError = ex.ToString(); }
+            }
+
             public void Reset(string failure)
             {
                 StrengthMask = 0;
                 SpacingMask = 0;
                 PeakCount = -1;
                 Failure = failure;
+                TraceProfile = null; TraceEdges = null; TraceStrengths = null;
+                TraceLength = 0; TraceOrigin = 0; TraceEdgeCount = 0;
+                TraceScore = -100; TraceMask = -1; TraceError = null;
+                TraceRoiX = TraceRoiY = TraceRoiWidth = TraceRoiHeight = 0;
+                TraceBandStart = TraceBandSize = double.NaN;
             }
         }
 
@@ -7799,6 +7830,9 @@ namespace FAutoLearn
             // Four physical lines: strength/spacing flags are independent of coordinate detection.
             if (evaluateFidScore)
                 lineScore = CalculateFourLineFiducialScore(roughPeakBk, kLength, xi0, resEdge, edgeFound, out lineNgMask, detail);
+                if (detail != null && detail.CaptureProfile)
+                    detail.CaptureSnapshot(roughPeakBk, kLength, xi0, resEdge, edgeFound,
+                        lineScore, lineNgMask, yia, yH);
 
             return resEdge;
         }
@@ -7863,6 +7897,7 @@ namespace FAutoLearn
                 sum += strengths[edge];
             }
 
+            if (detail != null && detail.CaptureProfile) detail.TraceStrengths = (double[])strengths.Clone();
             double average = sum / 8.0;
             if (average <= 0 || double.IsNaN(average) || double.IsInfinity(average)) return -100;
             // Preserve the original spacing criterion: seven adjacent-edge intervals,

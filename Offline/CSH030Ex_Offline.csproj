@@ -161,6 +161,7 @@
     <Compile Include="..\Source\CalibrationRomReader.cs">
       <Link>CalibrationRomReader.cs</Link>
     </Compile>
+    <Compile Include="..\Source\F_FiducialProfileView.cs"><Link>F_FiducialProfileView.cs</Link></Compile>
     <Compile Include="..\Source\F_Vision.cs">
       <Link>F_Vision.cs</Link>
       <SubType>Form</SubType>

@@ -8970,7 +8970,14 @@ namespace FAutoLearn
                 out fidScore, out fidScoreLog, evaluateFidScore, IsDebug, iBuf, whichModel);
         }
 
-        public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, out double fidScore, out string fidScoreLog, bool evaluateFidScore, bool IsDebug = false, int iBuf = 0, int whichModel = -1)
+        private static void SetFidScoreViewerRegion(FZMath.FiducialProfileDetail detail, Rect roi)
+        {
+            if (detail == null || !detail.CaptureProfile) return;
+            detail.TraceRoiX = roi.X; detail.TraceRoiY = roi.Y;
+            detail.TraceRoiWidth = roi.Width; detail.TraceRoiHeight = roi.Height;
+        }
+
+        public OpenCvSharp.Point[] FineCOG(bool IsFirst, int iIndex, ref sMarkResult[] smr, ref sMarkResult[] smr_T, ref sMarkResult[] smr_B, ref long Nfound, out double fidScore, out string fidScoreLog, bool evaluateFidScore, bool IsDebug = false, int iBuf = 0, int whichModel = -1, FZMath.FiducialProfileDetail[][] profileDetails = null)
         {
             fidScoreLog = "FidScore(4) = -100.000 [State=NotEvaluated]";
             FZMath.FiducialProfileDetail[] mainDetails = evaluateFidScore ? new FZMath.FiducialProfileDetail[5] : null;
@@ -8980,6 +8987,14 @@ namespace FAutoLearn
             {
                 mainDetails[mark] = new FZMath.FiducialProfileDetail();
                 auxiliaryDetails[mark] = new FZMath.FiducialProfileDetail();
+                mainDetails[mark].CaptureProfile = profileDetails != null;
+                auxiliaryDetails[mark].CaptureProfile = profileDetails != null;
+            }
+            // The holder is call-local; parallel workers never share a "last profile" field.
+            if (profileDetails != null && profileDetails.Length >= 2)
+            {
+                profileDetails[0] = mainDetails;
+                profileDetails[1] = auxiliaryDetails;
             }
             fidScore = -100;
             bool scoreFiducial = evaluateFidScore;
@@ -9537,6 +9552,7 @@ namespace FAutoLearn
                         //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
                         yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial, GetFiducialDetail(mainDetails, modelIndex));
+                        SetFidScoreViewerRegion(GetFiducialDetail(mainDetails, modelIndex), subRoi);
                         if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
                         {
                             mainMarkScores[modelIndex] = currentLineScore;
@@ -9625,6 +9641,7 @@ namespace FAutoLearn
 
                         //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
                         yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out currentLineScore, out currentLineNgMask, scoreFiducial, GetFiducialDetail(mainDetails, modelIndex));
+                        SetFidScoreViewerRegion(GetFiducialDetail(mainDetails, modelIndex), subRoi);
                         if (scoreFiducial && modelIndex >= 0 && modelIndex < mainMarkScores.Length)
                         {
                             mainMarkScores[modelIndex] = currentLineScore;
@@ -10013,6 +10030,7 @@ namespace FAutoLearn
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);                            //if ( si==3 && (Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 42.7) > 1 && Math.Abs(((yT[0] + yT[1] + yT[2] + yT[3] + yT[4] + yT[5] + yT[6] + yT[7]) / 8) - 39.7 ) > 1))
                             yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial, GetFiducialDetail(auxiliaryDetails, modelIndex));
+                            SetFidScoreViewerRegion(GetFiducialDetail(auxiliaryDetails, modelIndex), subRoi);
                             //    dgbIndex = 5;
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
@@ -10098,6 +10116,7 @@ namespace FAutoLearn
                             //yT = mFZM.ConvergePeakX(4 * si + 2, ref yDiffimg, tHeight - 1, tWidth, 2, xL - 2, mCalcEffBand, (int)(xR - xL + 4), ref lupdown, ref mPeakType[smr[si].Azimuth].type[2], iIndex);
                             //yT = mFZM.ConvergePeakX3(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 8), iIndex);
                             yT = mFZM.ConvergePeakX9(si, ref yDiffimg, tHeight - 1, tWidth, 2, xL[0] - 4, mCalcEffBand, (xL[1] - xL[0] + 7), out auxiliaryLineScore, out auxiliaryLineNgMask, scoreFiducial, GetFiducialDetail(auxiliaryDetails, modelIndex));
+                            SetFidScoreViewerRegion(GetFiducialDetail(auxiliaryDetails, modelIndex), subRoi);
 
                             gapY = (int)(yT[7] - yT[0]) / 100.0;
                             if ((int)((tHeight - 1) - yT[7]) < 6 && !EOY)

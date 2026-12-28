@@ -316,8 +316,111 @@ namespace CSH030Ex
             //ReadVisionParam();
 
             //  상단/우측 Panel 더블클릭 시 보조마크 확인 팝업
-            pictureBox2.DoubleClick += ShowSubMarkView;
+            pictureBox2.MouseDoubleClick += VisionProfileDoubleClick;
             panelCam0.DoubleClick += ShowSubMarkView;
+            pictureBox2.Paint += (sender, args) => ClearMismatchedProfileDisplay();
+        }
+
+        F_FiducialProfileView mFiducialProfileView;
+        FiducialFrameSnapshot mDisplayedProfileFrame;
+        System.Drawing.Image mDisplayedProfileImage;
+
+        void BindProfileViewerFrame(int frame)
+        {
+            var camForProfile = m__G.oCam[0];
+            var next = camForProfile.TakeProfileViewerFrame(frame);
+            // Repainting the same stored image may reuse its one existing snapshot.
+            // A new measurement gets a new sequence even when its frame number is again 0.
+            if (next == null && mDisplayedProfileFrame != null && mDisplayedProfileFrame.Frame == frame
+                && mDisplayedProfileFrame.Sequence == camForProfile.ProfileViewerSequence)
+                next = mDisplayedProfileFrame;
+            mDisplayedProfileImage = pictureBox2.Image;
+            mDisplayedProfileFrame = next;
+            if (mDisplayedProfileFrame == null && frame >= 0)
+            {
+                // Missing data must open an explicit no-data view, never another image's profile.
+                var fallback = new FiducialFrameSnapshot { Frame = frame, Sequence = camForProfile.ProfileViewerSequence, Score = double.NaN };
+                var cam = m__G.oCam[0];
+                var positions = frame < cam.mDetectedMarkPts.Length ? cam.mDetectedMarkPts[frame] : null;
+                if (positions != null && MILlib.mFAL.mFidMarkTop.Count > 0 && MILlib.mFAL.mFidMarkSide.Count > 0)
+                {
+                    int scale = MILlib.mFAL.mFidMarkTop[0].MScale;
+                    for (int i = 0; i < Math.Min(5, positions.Length); i++)
+                    {
+                        if (positions[i].X == 0 && positions[i].Y == 0) continue;
+                        var size = i < 3 ? MILlib.mFAL.mFidMarkSide[0].modelSize : MILlib.mFAL.mFidMarkTop[0].modelSize;
+                        fallback.HitRegions[i] = new System.Drawing.Rectangle(positions[i].X * scale, positions[i].Y * scale, size.Width * scale, size.Height * scale);
+                    }
+                }
+                mDisplayedProfileFrame = fallback;
+            }
+            RefreshOpenProfileViewer();
+        }
+
+        void RefreshOpenProfileViewer()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            { BeginInvoke((MethodInvoker)RefreshOpenProfileViewer); return; }
+            if (mFiducialProfileView == null || mFiducialProfileView.IsDisposed) return;
+            try
+            {
+                if (mDisplayedProfileFrame == null || pictureBox2.Image != mDisplayedProfileImage)
+                    mFiducialProfileView.ClearFrame();
+                else mFiducialProfileView.SetFrame(mDisplayedProfileFrame, mFiducialProfileView.SelectedMark);
+            }
+            catch (Exception ex) { AddVsnLog("Profile viewer refresh: " + ex.Message); }
+        }
+
+        void ClearMismatchedProfileDisplay()
+        {
+            if (mDisplayedProfileFrame == null || pictureBox2.Image == mDisplayedProfileImage) return;
+            mDisplayedProfileFrame = null; mDisplayedProfileImage = null;
+            RefreshOpenProfileViewer();
+        }
+
+        // Coordinates must follow the PictureBox's actual rendering mode, including Zoom margins.
+        static bool TryProfileImagePoint(PictureBox box, System.Drawing.Point mouse, out System.Drawing.PointF imagePoint)
+        {
+            imagePoint = System.Drawing.PointF.Empty;
+            if (box.Image == null || box.ClientSize.Width <= 0 || box.ClientSize.Height <= 0) return false;
+            double sx = 1, sy = 1, ox = 0, oy = 0;
+            double iw = box.Image.Width, ih = box.Image.Height;
+            if (box.SizeMode == PictureBoxSizeMode.StretchImage)
+            { sx = box.ClientSize.Width / iw; sy = box.ClientSize.Height / ih; }
+            else if (box.SizeMode == PictureBoxSizeMode.Zoom)
+            {
+                sx = sy = Math.Min(box.ClientSize.Width / iw, box.ClientSize.Height / ih);
+                ox = (box.ClientSize.Width - iw * sx) / 2; oy = (box.ClientSize.Height - ih * sy) / 2;
+            }
+            else if (box.SizeMode == PictureBoxSizeMode.CenterImage)
+            { ox = (box.ClientSize.Width - iw) / 2; oy = (box.ClientSize.Height - ih) / 2; }
+            double x = (mouse.X - ox) / sx, y = (mouse.Y - oy) / sy;
+            if (x < 0 || y < 0 || x >= iw || y >= ih) return false;
+            imagePoint = new System.Drawing.PointF((float)x, (float)y); return true;
+        }
+
+        void VisionProfileDoubleClick(object sender, MouseEventArgs e)
+        {
+            if (!PanelAdmin0.Visible || e.Button != MouseButtons.Left) return;
+            ClearMismatchedProfileDisplay();
+            System.Drawing.PointF point;
+            var snapshot = mDisplayedProfileFrame;
+            if (pictureBox2.Image == mDisplayedProfileImage && snapshot != null
+                && TryProfileImagePoint(pictureBox2, e.Location, out point))
+            {
+                for (int mark = 0; mark < 5; mark++)
+                {
+                    if (!snapshot.HitRegions[mark].Contains((int)point.X, (int)point.Y)) continue;
+                    if (mFiducialProfileView == null || mFiducialProfileView.IsDisposed)
+                    { mFiducialProfileView = new F_FiducialProfileView(); mFiducialProfileView.Show(this); }
+                    try { mFiducialProfileView.SetFrame(snapshot, mark); mFiducialProfileView.Activate(); }
+                    catch (Exception ex) { AddVsnLog("Profile viewer: " + ex.Message); MessageBox.Show(this, "프로파일 표시 실패: " + ex.Message); }
+                    return;
+                }
+            }
+            // Preserve the existing action everywhere outside the five measured mark ROIs.
+            ShowSubMarkView(sender, e);
         }
 
         F_SubMarkView mSubMarkView = null;
@@ -517,6 +620,7 @@ namespace CSH030Ex
                 mainImg.Dispose();
                 mFrameViewFrame = frame;
                 mFrameViewImage = pictureBox2.Image;
+                BindProfileViewerFrame(frame);
                 mSubMarkView.SetFrame(frame);
 
                 //  보조마크
@@ -595,6 +699,8 @@ namespace CSH030Ex
 
             if (!isOn && mSubMarkView != null && !mSubMarkView.IsDisposed)
                 mSubMarkView.Close();
+            if (!isOn && mFiducialProfileView != null && !mFiducialProfileView.IsDisposed)
+                mFiducialProfileView.Close();
         }
         public int GetTriggerGrabbedFrame()
         {
@@ -3874,6 +3980,7 @@ namespace CSH030Ex
 
                 Bitmap myImage = OpenCvSharp.Extensions.BitmapConverter.ToBitmap(lOverlayedImg);
                 pictureBox2.Image = myImage;
+                BindProfileViewerFrame(m__G.oCam[0].GetProfileViewerBufferFrame(0));
             }
             catch (Exception ex)
             {

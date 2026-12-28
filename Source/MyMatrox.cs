@@ -48,6 +48,95 @@ namespace S2System.Vision
 
     public class MILlib
     {
+        // One hand-off slot for the displayed image buffer. No frame history or per-frame cache.
+        readonly object mProfileViewerLock = new object();
+        FiducialFrameSnapshot mProfileViewerPending;
+        long mProfileViewerSerial;
+        int mProfileViewerBufferFrame = -1;
+
+        public long ProfileViewerSequence
+        {
+            get { lock (mProfileViewerLock) return mProfileViewerSerial; }
+        }
+
+        public void ClearProfileViewerFrames()
+        {
+            lock (mProfileViewerLock)
+            {
+                ++mProfileViewerSerial; mProfileViewerPending = null; mProfileViewerBufferFrame = -1;
+            }
+        }
+
+        long InvalidateProfileViewerFrame(int frame, int buffer)
+        {
+            // The Vision result image is drawn from buffer 0. Other workers retain no profiles.
+            if (buffer != 0) return -1;
+            lock (mProfileViewerLock)
+            {
+                ++mProfileViewerSerial; mProfileViewerPending = null; mProfileViewerBufferFrame = frame;
+                return mProfileViewerSerial;
+            }
+        }
+
+        public int GetProfileViewerBufferFrame(int buffer)
+        {
+            lock (mProfileViewerLock) return buffer == 0 ? mProfileViewerBufferFrame : -1;
+        }
+
+        public FiducialFrameSnapshot TakeProfileViewerFrame(int frame)
+        {
+            lock (mProfileViewerLock)
+            {
+                var value = mProfileViewerPending;
+                mProfileViewerPending = null; // Transfer ownership to the displayed image, never archive it.
+                return value != null && value.Frame == frame && value.Sequence == mProfileViewerSerial ? value : null;
+            }
+        }
+
+        void StoreProfileViewerFrame(int frame, int buffer, double score, string log,
+            FAutoLearn.FZMath.FiducialProfileDetail[][] details, long ticket)
+        {
+            if (buffer != 0 || ticket < 0 || details == null || details.Length < 2) return;
+            try
+            {
+                var snapshot = new FiducialFrameSnapshot { Frame = frame, Sequence = ticket, Score = score, ScoreLog = log };
+                int scale = mFAL.mFidMarkTop[0].MScale;
+                for (int mark = 0; mark < 5; mark++)
+                {
+                    var pos = mDetectedMarkPos[buffer];
+                    if (pos != null && mark < pos.Length && (pos[mark].X != 0 || pos[mark].Y != 0))
+                    {
+                        var size = mark < 3 ? mFAL.mFidMarkSide[0].modelSize : mFAL.mFidMarkTop[0].modelSize;
+                        snapshot.HitRegions[mark] = new System.Drawing.Rectangle(pos[mark].X * scale, pos[mark].Y * scale,
+                            size.Width * scale, size.Height * scale);
+                    }
+                    for (int view = 0; view < 2; view++)
+                    {
+                        var detail = details[view] == null ? null : details[view][mark];
+                        var item = new FiducialMarkSnapshot { Detail = detail };
+                        snapshot.Views[view][mark] = item;
+                        if (detail == null) continue;
+                        var src = view == 0 ? mFAL.mSourceImg[buffer] : mFAL.mSourceImg2[buffer];
+                        var roi = new Rect(detail.TraceRoiX, detail.TraceRoiY, detail.TraceRoiWidth, detail.TraceRoiHeight);
+                        if (src == null || src.Empty() || roi.Width <= 0 || roi.Height <= 0 || roi.X < 0 || roi.Y < 0
+                            || roi.Right > src.Width || roi.Bottom > src.Height) continue;
+                        using (var crop = src.SubMat(roi)) crop.GetArray(out item.Pixels);
+                        item.Width = roi.Width; item.Height = roi.Height;
+                    }
+                }
+                lock (mProfileViewerLock)
+                {
+                    if (mProfileViewerSerial != ticket || mProfileViewerBufferFrame != frame) return;
+                    mProfileViewerPending = snapshot;
+                }
+            }
+            catch (Exception ex)
+            {
+                // A viewer failure must not fail an inspection or overwrite its score.
+                System.Diagnostics.Debug.WriteLine("Profile viewer capture: " + ex.Message);
+            }
+        }
+
         public MicroLibrary.MicroTimer uTimer = null;
         public static FAutoLearn.FAutoLearn mFAL = null;
 
@@ -2363,6 +2452,7 @@ namespace S2System.Vision
 
         public void PrepareFineCOG()
         {
+            ClearProfileViewerFrames();
             mFAL.Prepare6DMotion( nSizeX, nSizeY );
         }
 
@@ -2692,6 +2782,7 @@ namespace S2System.Vision
         public bool FineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false, bool? evaluateFidScore = null)
         {
             bool scoreFiducial = evaluateFidScore ?? mFAL.mFZM.mFiducialSuitabilityCheck;
+            long profileTicket = InvalidateProfileViewerFrame(index, iBuf);
             if (scoreFiducial)
             {
                 mFAL.mFiducialSuitabilityRecord = -100;
@@ -2851,7 +2942,9 @@ namespace S2System.Vision
             mCurMeanBin = Cv2.Mean(mFAL.mSourceImg[iBuf]).Val0;
             double frameFidScore;
             string frameFidScoreLog;
-            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, out frameFidScoreLog, scoreFiducial, false, iBuf);
+            var profileDetails = scoreFiducial && iBuf == 0 ? new FAutoLearn.FZMath.FiducialProfileDetail[2][] : null;
+            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, out frameFidScoreLog, scoreFiducial, false, iBuf, -1, profileDetails);
+            StoreProfileViewerFrame(index, iBuf, frameFidScore, frameFidScoreLog, profileDetails, profileTicket);
             if (scoreFiducial && index >= 0 && index < mFiducialScores.Length)
             {
                 mFiducialScores[index] = frameFidScore;
@@ -3374,6 +3467,7 @@ namespace S2System.Vision
         public bool StaticFineCOG(bool IsFirst, int index, int iBuf, bool IsShowBox = false, bool need6D = true, bool needLEDavg = false, bool IsFile = false)
         {
             bool scoreFiducial = mFAL.mFZM.mFiducialSuitabilityCheck;
+            long profileTicket = InvalidateProfileViewerFrame(index, iBuf);
             if (scoreFiducial)
             {
                 mFAL.mFiducialSuitabilityRecord = -100;
@@ -3491,7 +3585,9 @@ namespace S2System.Vision
             mCurMeanBin = Cv2.Mean(mFAL.mSourceImg[iBuf]).Val0;
             double frameFidScore;
             string frameFidScoreLog;
-            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, out frameFidScoreLog, scoreFiducial, false, iBuf);
+            var profileDetails = scoreFiducial && iBuf == 0 ? new FAutoLearn.FZMath.FiducialProfileDetail[2][] : null;
+            mDetectedMarkPos[iBuf] = mFAL.FineCOG(IsFirst, index, ref sMR, ref sMR_T, ref sMR_B, ref Nfound, out frameFidScore, out frameFidScoreLog, scoreFiducial, false, iBuf, -1, profileDetails);
+            StoreProfileViewerFrame(index, iBuf, frameFidScore, frameFidScoreLog, profileDetails, profileTicket);
             if (scoreFiducial && index >= 0 && index < mFiducialScores.Length)
             {
                 mFiducialScores[index] = frameFidScore;
