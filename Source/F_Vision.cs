@@ -4433,6 +4433,11 @@ namespace CSH030Ex
             if (openFile.ShowDialog() != DialogResult.OK)
                 return;
 
+            //  OmmRef_*.bmp ( R_T 기준 영상 ) 는 측정 프레임이 아니므로 PseudoOMM 설정과 관계없이 항상 제외
+            string[] selFiles = openFile.FileNames.Where(f => !MILlib.IsOmmRefFile(f)).ToArray();
+            if (selFiles.Length == 0)
+                return;
+
             MILlib.mFAL.ClearCommonImgFile();
 #if OFFLINE
             //  재로드 시 이전 영상( 15000장 기준 약 9GB )이 GC 전까지 남아 있는 상태에서 새 영상을 디코딩하면
@@ -4497,9 +4502,14 @@ namespace CSH030Ex
             Array.Clear(m__G.oCam[0].mPOMM_tX, 0, m__G.oCam[0].mPOMM_tX.Length);
             Array.Clear(m__G.oCam[0].mPOMM_tY, 0, m__G.oCam[0].mPOMM_tY.Length);
 
-            if (openFile.FileNames.Length == 1)
+            //  PseudoOMM : 선택한 영상 폴더의 OmmRef 3장으로 기준 계산 ( 없거나 검출 실패 시 기준 없음 → OMM 결과 0 )
+            m__G.oCam[0].mOmmRefPts = null;
+            if (m__G.m_bPseudoOMM)
+                tbVsnLog.Text += "OmmRef : " + LoadOmmReference(Path.GetDirectoryName(selFiles[0])) + "\r\n";
+
+            if (selFiles.Length == 1)
             {
-                MILlib.mFAL.LoadBMPtoBufN(openFile.FileNames[0], 0);
+                MILlib.mFAL.LoadBMPtoBufN(selFiles[0], 0);
                 m__G.oCam[0].DrawCSHCross(Brushes.OrangeRed);
 
                 int numFMIcandidate = m__G.mFAL.GetNumFMICandidate();
@@ -4519,7 +4529,7 @@ namespace CSH030Ex
                     MILlib.mFAL.mbGetHistogram = false;
                     MILlib.mFAL.mFZM.mFiducialSuitabilityCheck = false;
 
-                    string strtmp = openFile.FileNames[0] + ">> \r\n";
+                    string strtmp = selFiles[0] + ">> \r\n";
 
                     for (int i = 0; i < 12; i++)
                     {
@@ -4542,9 +4552,9 @@ namespace CSH030Ex
                 long endTime = 0;
                 SupremeTimer.QueryPerformanceFrequency(ref m__G.TimerFrequency);
                 int i = 0;
-                m__G.oCam[0].mTrgBufLength = openFile.FileNames.Length;
+                m__G.oCam[0].mTrgBufLength = selFiles.Length;
                 //  파일 디코딩만 병렬 처리, 버퍼 저장은 기존처럼 파일 순서대로 순차 처리
-                string[] files = openFile.FileNames;
+                string[] files = selFiles;
                 DecodedBMP[] decoded = new DecodedBMP[files.Length];
                 try
                 {
@@ -4557,15 +4567,6 @@ namespace CSH030Ex
                 }
                 for (int k = 0; k < decoded.Length; k++)
                 {
-#if OFFLINE
-                    //  StoreBMPtoBufN 이 mOMMSImg/mOMMTImg[k] 를 새 Clone 으로 덮어쓰므로( 보조마크 영상이 있는 경우 )
-                    //  이전 Mat 의 네이티브 메모리를 먼저 해제한다. ( 덮어쓰지 않는 버퍼는 그대로 둔다 )
-                    if (decoded[k].Sub != null)
-                    {
-                        MILlib.mFAL.mOMMSImg[k]?.Dispose();
-                        MILlib.mFAL.mOMMTImg[k]?.Dispose();
-                    }
-#endif
                     MILlib.mFAL.StoreBMPtoBufN(decoded[k], i++);
                     decoded[k] = default(DecodedBMP);
                 }
@@ -4725,7 +4726,7 @@ namespace CSH030Ex
                         for (int k = 0; k < 6; k++)
                             g6[k][f] = d6[k];
                     }
-                    F_OfflineGraph.SetLast(g6, numFile, openFile.FileNames);     //  표시는 [6D Graph] 버튼
+                    F_OfflineGraph.SetLast(g6, numFile, selFiles);     //  표시는 [6D Graph] 버튼
                 }
 #endif
                 //MyOwner.MakeSaveResult();
@@ -9128,6 +9129,76 @@ namespace CSH030Ex
                 //MessageBox.Show($"Contrast below 50 detected. Please check the Recipe.", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
+
+        //  PseudoOMM 기준 노출시간 [ Side, Top 수평 성분, Top 수직 성분 ] ( 261228 노출시간별 영상 검토 결과, 포화 없음 )
+        static readonly int[] OmmRefExposure = { 73, 100, 300 };
+
+        //  R_T : 노출시간별로 1장씩 Grab 하여 PseudoOMM 기준을 구한다. 다음 R_T 까지 유지, 실패 시 기준 없음
+        //  찍은 영상은 성공/실패와 관계없이 mOmmRefImg 에 보관 ( Save User Image 시 함께 저장 )
+        public bool GrabOmmReference()
+        {
+            m__G.oCam[0].ClearOmmReference();   //  실패 시 이전 기준도 사용하지 않는다
+
+            if (!bHaltLive)
+                GrabHalt();
+            if (BaslerCam[0].Parameters[PLCamera.TriggerMode].GetValue() == "On")
+                CameraReset(2, true);
+
+            m__G.fGraph.Drive_LEDs(mLEDcurrent[0], mLEDcurrent[1]);
+            Thread.Sleep(50);
+
+            Mat[] mains = new Mat[OmmRefExposure.Length];
+            try
+            {
+                for (int k = 0; k < OmmRefExposure.Length; k++)
+                {
+                    SetExposure(0, OmmRefExposure[k]);
+                    m__G.oCam[0].GrabLoadCropImg(0, false);                     //  노출 변경 전에 노광이 시작된 프레임은 버린다
+                    mains[k] = m__G.oCam[0].GrabLoadCropImg(0, false).Clone(); //  780x460 Main
+                    m__G.oCam[0].mOmmRefImg[k] = m__G.oCam[0].ComposeTriggeredImage(0);  //  저장용 1330x460
+                }
+            }
+            finally
+            {
+                SetExposure(0, m__G.sRecipe.iExposure);    //  예외가 나도 노출시간 원상복귀
+                bHaltLive = true;
+                IsLiveCropStop = true;
+            }
+
+            bool ok = m__G.oCam[0].SetOmmReference(mains);
+            foreach (Mat m in mains)
+                m?.Dispose();
+            return ok;
+        }
+
+        //  Load BMP : folder 의 OmmRef 3장으로 PseudoOMM 기준 계산. 결과 문자열은 로그용 ( OK / FAIL / Not Found )
+        private string LoadOmmReference(string folder)
+        {
+            Mat[] mains = new Mat[MILlib.OmmRefFileNames.Length];
+            try
+            {
+                for (int k = 0; k < mains.Length; k++)
+                {
+                    string f = Path.Combine(folder, MILlib.OmmRefFileNames[k]);
+                    if (!File.Exists(f))
+                        return "Not Found";
+                    DecodedBMP d = DecodeBMP(f);
+                    mains[k] = new Mat(460, 780, MatType.CV_8UC1);
+                    mains[k].SetArray(d.Main);
+                }
+                return m__G.oCam[0].SetOmmReference(mains) ? "OK" : "FAIL";
+            }
+            catch (Exception)
+            {
+                return "FAIL";
+            }
+            finally
+            {
+                foreach (Mat m in mains)
+                    m?.Dispose();
+            }
+        }
+
         public int mMarkID = 0;
         public void FindIDmark(Mat cropImg)
         {

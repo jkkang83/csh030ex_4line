@@ -471,6 +471,13 @@ namespace CSH030Ex
                     else
                         SendSettingOption();
                     break;
+                case "R_T": // Request PseudoOMM Teach : 노출시간별 3장 Grab 후 OMM 기준 저장, A_T 응답
+                    if (!m__G.m_bHideAllGraph) AddViewLog("R_T Receive\r\n");
+                    if (InvokeRequired)
+                        BeginInvoke((MethodInvoker)delegate { SendOmmTeachResult(); });
+                    else
+                        SendOmmTeachResult();
+                    break;
                 case "R_P": //Request Program Restart
                     //Application.Exit();
                     //Thread.Sleep(5000);
@@ -1960,6 +1967,52 @@ namespace CSH030Ex
             if (!m__G.m_bHideAllGraph) AddViewLog($"A_O Send (FidScore={fidScore}, Payload={optionData.Length} Byte, Total={sendData.Length} Byte)\r\n");
         }
 
+        //  R_T 응답 : A_T@Result=OK|FAIL|OFF@\r\n
+        //  OK : 기준 검출 성공, FAIL : 검출 실패 또는 Grab 오류, OFF : PseudoOMM 옵션 꺼짐 ( Grab 안함 )
+        void SendOmmTeachResult()
+        {
+            string result;
+            Stopwatch sw = Stopwatch.StartNew();
+            if (!m__G.m_bPseudoOMM)
+            {
+                result = "OFF";
+            }
+            else
+            {
+                bool ok = false;
+                try
+                {
+                    ok = m__G.fVision.GrabOmmReference();
+                }
+                catch (Exception ex)
+                {
+                    AddViewLog("[Error] R_T Grab : " + ex.Message + "\r\n");
+                }
+                result = ok ? "OK" : "FAIL";
+                if (!ok)
+                    SaveOmmRefFailImages();
+            }
+
+            Network.SendData(Encoding.ASCII.GetBytes("A_T@Result=" + result + "@\r\n"));
+            if (!m__G.m_bHideAllGraph) AddViewLog($"A_T Send (Result={result}, {sw.ElapsedMilliseconds} ms)\r\n");
+        }
+
+        //  R_T 실패 시 찍은 영상은 Save User Image 설정과 관계없이 바로 저장 ( 원인 분석용 )
+        void SaveOmmRefFailImages()
+        {
+            string folder = m__G.m_RootDirectory + string.Format("\\Result\\RawData\\OmmRefFail\\{0}\\", DateTime.Now.ToString("yyMMddHHmmss"));
+            try
+            {
+                Directory.CreateDirectory(folder);
+                m__G.oCam[0].SaveOmmReferenceImages(folder);
+                AddViewLog("R_T Fail Image Saved : " + folder + "\r\n");
+            }
+            catch (Exception ex)
+            {
+                AddViewLog("[Error] R_T Fail Image Save : " + ex.Message + "\r\n");
+            }
+        }
+
         public void SendAStoHost()
         {
             Network.SendData(mA_S_GrabBegin);
@@ -2239,6 +2292,8 @@ namespace CSH030Ex
                                 else
                                 {
                                     m__G.oCam[0].SaveTriggeredImages(saveFrameCount, imgIndex => fileName + "Ana" + imgIndex.ToString() + ".bmp");
+                                    if (m__G.m_bPseudoOMM)
+                                        m__G.oCam[0].SaveOmmReferenceImages(fileName);     //  R_T 영상 ( OmmRef_*.bmp ) 도 같은 폴더에 저장
                                 }
                             }
 

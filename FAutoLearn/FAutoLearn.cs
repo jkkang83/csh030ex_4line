@@ -2420,18 +2420,40 @@ namespace FAutoLearn
         long[][] mPrevConv = new long[30][];
         public int[] mIndexInThread = new int[30];
 
-        public OpenCvSharp.Point2d[] FineLeftOMM(int iIndex, int iBuf = 0)
+        static readonly Rect OMMSideRect = new Rect(115, 0, 550, 190);    //  MyMatrox rcSideN 과 동일
+        static readonly Rect OMMTopRect = new Rect(0, 190, 260, 270);     //  MyMatrox rcTopN 과 동일 ( Left OMM )
+
+        //  OMM 영역을 세로 1/2 축소 ( 기존 ResizeSourceImg 의 OMM 축소와 동일 )
+        static byte[] ResizeOMMHalfY(Mat img, Rect r)
+        {
+            using (Mat roi = new Mat(img, r))
+            using (Mat d = new Mat())
+            {
+                Cv2.Resize(roi, d, new OpenCvSharp.Size(r.Width, r.Height / 2.0), 1.0, 1.0 / 2.0, InterpolationFlags.Area);
+                byte[] b;
+                d.GetArray(out b);
+                return b;
+            }
+        }
+
+        //  PseudoOMM 기준 검출 ( R_T 수신 시 / Load BMP 시 OmmRef 3장으로 1회 호출 )
+        //  sideImg : Side 기준 영상, topHImg : Top 수평 성분 영상, topVImg : Top 수직 성분 영상 ( 780x460 Main 영상 )
+        public OpenCvSharp.Point2d[] FineLeftOMM(Mat sideImg, Mat topHImg, Mat topVImg)
         {
             OpenCvSharp.Point2d[] ommres = new Point2d[6];
 
-            //  qOMMS_Value[] 에서 양단 좌표 찾고
-            //  qOMMT_Value[] 에서 양단 좌표 찾아서 저장 후 리턴
+            byte[] qS = ResizeOMMHalfY(sideImg, OMMSideRect);    //  Side      ( 550 x 95 )
+            byte[] qTH = ResizeOMMHalfY(topHImg, OMMTopRect);    //  Top 수평  ( 260 x 135 )
+            byte[] qTV = ResizeOMMHalfY(topVImg, OMMTopRect);    //  Top 수직  ( 260 x 135 )
 
-            int mOMMSImg_Height = mOMMSImg[iBuf].Height / 2;
-            int mOMMSImg_Width = mOMMSImg[iBuf].Width;
+            //  qS 에서 양단 좌표 찾고
+            //  qTH / qTV 에서 양단 좌표 찾아서 저장 후 리턴
 
-            int mOMMTImg_Height = mOMMTImg[iBuf].Height / 2;
-            int mOMMTImg_Width = mOMMTImg[iBuf].Width;
+            int mOMMSImg_Height = OMMSideRect.Height / 2;
+            int mOMMSImg_Width = OMMSideRect.Width;
+
+            int mOMMTImg_Height = OMMTopRect.Height / 2;
+            int mOMMTImg_Width = OMMTopRect.Width;
 
             //int mOMMSImg_Height = mOMMSImg[iBuf].Height;
             //int mOMMSImg_Width = mOMMSImg[iBuf].Width;
@@ -2462,10 +2484,10 @@ namespace FAutoLearn
                 xdiff[j] = new int[ie - i0 + 1];
                 for (int i = i0; i < ie; i++)
                 {
-                    xdiff[j][i - i0] = -( qOMMS_Value[iBuf][i + (j0 + j) * mOMMSImg_Width] + qOMMS_Value[iBuf][i + 1 + (j0 + j) * mOMMSImg_Width]
-                                     - qOMMS_Value[iBuf][i - 1 + (j0 + j) * mOMMSImg_Width] - qOMMS_Value[iBuf][i - 2 + (j0 + j) * mOMMSImg_Width]);
-                    xdiff[j][i - i0] += -( qOMMS_Value[iBuf][i + (j0 + j + 1) * mOMMSImg_Width] + qOMMS_Value[iBuf][i + 1 + (j0 + j + 1) * mOMMSImg_Width]
-                                      - qOMMS_Value[iBuf][i - 1 + (j0 + j + 1) * mOMMSImg_Width] - qOMMS_Value[iBuf][i - 2 + (j0 + j + 1) * mOMMSImg_Width]);
+                    xdiff[j][i - i0] = -( qS[i + (j0 + j) * mOMMSImg_Width] + qS[i + 1 + (j0 + j) * mOMMSImg_Width]
+                                     - qS[i - 1 + (j0 + j) * mOMMSImg_Width] - qS[i - 2 + (j0 + j) * mOMMSImg_Width]);
+                    xdiff[j][i - i0] += -( qS[i + (j0 + j + 1) * mOMMSImg_Width] + qS[i + 1 + (j0 + j + 1) * mOMMSImg_Width]
+                                      - qS[i - 1 + (j0 + j + 1) * mOMMSImg_Width] - qS[i - 2 + (j0 + j + 1) * mOMMSImg_Width]);
                 }
                 ptSL.Add(new Point2d(CalcPeakDiff(xdiff[j]) + i0 + 115, (2*(j0 + j) + 0.5)));    //  Y 좌표는 2배 해준다
 
@@ -2538,10 +2560,10 @@ namespace FAutoLearn
                 for (int j = jstart; j < jstart + 40; j++)
                 {
                     ydiffB[i - x][j - jstart] = ( 
-                                              (qOMMS_Value[iBuf][i + j * mOMMSImg_Width] + qOMMS_Value[iBuf][i + 1 + j * mOMMSImg_Width])
-                                            - (qOMMS_Value[iBuf][i + (j - 1) * mOMMSImg_Width] + qOMMS_Value[iBuf][i + 1 + (j - 1) * mOMMSImg_Width])
-                                            + ( qOMMS_Value[iBuf][i + (j + 1) * mOMMSImg_Width] + qOMMS_Value[iBuf][i + 1 + (j + 1) * mOMMSImg_Width]) 
-                                            - (qOMMS_Value[iBuf][i + (j - 2) * mOMMSImg_Width] + qOMMS_Value[iBuf][i + 1 + (j - 2) * mOMMSImg_Width])
+                                              (qS[i + j * mOMMSImg_Width] + qS[i + 1 + j * mOMMSImg_Width])
+                                            - (qS[i + (j - 1) * mOMMSImg_Width] + qS[i + 1 + (j - 1) * mOMMSImg_Width])
+                                            + ( qS[i + (j + 1) * mOMMSImg_Width] + qS[i + 1 + (j + 1) * mOMMSImg_Width]) 
+                                            - (qS[i + (j - 2) * mOMMSImg_Width] + qS[i + 1 + (j - 2) * mOMMSImg_Width])
                                               );
                 }
                 double peakDiffX = CalcPeakDiff(ydiffB[i - x]);
@@ -2596,12 +2618,12 @@ namespace FAutoLearn
                 xdiff[j] = new int[ie - i0 + 1];
                 for (int i = i0; i < ie; i++)
                 {
-                    xdiff[j][i - i0] = -( qOMMT_Value[iBuf][i + (j0 + j) * mOMMTImg_Width] + qOMMT_Value[iBuf][i + 1 + (j0 + j) * mOMMTImg_Width]
-                                     - qOMMT_Value[iBuf][i - 1 + (j0 + j) * mOMMTImg_Width] - qOMMT_Value[iBuf][i - 2 + (j0 + j) * mOMMTImg_Width]);
-                    xdiff[j][i - i0] += -( qOMMT_Value[iBuf][i + (j0 + j + 1) * mOMMTImg_Width] + qOMMT_Value[iBuf][i + 1 + (j0 + j + 1) * mOMMTImg_Width]
-                                      - qOMMT_Value[iBuf][i - 1 + (j0 + j + 1) * mOMMTImg_Width] - qOMMT_Value[iBuf][i - 2 + (j0 + j + 1) * mOMMTImg_Width]);
-                    xdiff[j][i - i0] += -(qOMMT_Value[iBuf][i + (j0 + j + 2) * mOMMTImg_Width] + qOMMT_Value[iBuf][i + 1 + (j0 + j + 2) * mOMMTImg_Width]
-                                      - qOMMT_Value[iBuf][i - 1 + (j0 + j + 2) * mOMMTImg_Width] - qOMMT_Value[iBuf][i - 2 + (j0 + j + 2) * mOMMTImg_Width]);
+                    xdiff[j][i - i0] = -( qTV[i + (j0 + j) * mOMMTImg_Width] + qTV[i + 1 + (j0 + j) * mOMMTImg_Width]
+                                     - qTV[i - 1 + (j0 + j) * mOMMTImg_Width] - qTV[i - 2 + (j0 + j) * mOMMTImg_Width]);
+                    xdiff[j][i - i0] += -( qTV[i + (j0 + j + 1) * mOMMTImg_Width] + qTV[i + 1 + (j0 + j + 1) * mOMMTImg_Width]
+                                      - qTV[i - 1 + (j0 + j + 1) * mOMMTImg_Width] - qTV[i - 2 + (j0 + j + 1) * mOMMTImg_Width]);
+                    xdiff[j][i - i0] += -(qTV[i + (j0 + j + 2) * mOMMTImg_Width] + qTV[i + 1 + (j0 + j + 2) * mOMMTImg_Width]
+                                      - qTV[i - 1 + (j0 + j + 2) * mOMMTImg_Width] - qTV[i - 2 + (j0 + j + 2) * mOMMTImg_Width]);
                 }
                 ptTL.Add(new Point2d(CalcPeakDiff(xdiff[j]) + i0, 2 * ((j0 + j) + 1 + 95))); //  Y 좌표 2배
             }
@@ -2678,9 +2700,9 @@ namespace FAutoLearn
 
                     //   단순히 밝기 최대점 찾기 : 임시
                     ydiffB[i - x][j - jstart] = (
-                                       (qOMMT_Value[iBuf][i + j * mOMMTImg_Width] + qOMMT_Value[iBuf][i + 1 + j * mOMMTImg_Width] )
-                                     + (qOMMT_Value[iBuf][i + (j - 1) * mOMMTImg_Width] + qOMMT_Value[iBuf][i + 1 + (j - 1) * mOMMTImg_Width])
-                                     + ( qOMMT_Value[iBuf][i + (j + 1) * mOMMTImg_Width] + qOMMT_Value[iBuf][i + 1 + (j + 1) * mOMMTImg_Width]) 
+                                       (qTH[i + j * mOMMTImg_Width] + qTH[i + 1 + j * mOMMTImg_Width] )
+                                     + (qTH[i + (j - 1) * mOMMTImg_Width] + qTH[i + 1 + (j - 1) * mOMMTImg_Width])
+                                     + ( qTH[i + (j + 1) * mOMMTImg_Width] + qTH[i + 1 + (j + 1) * mOMMTImg_Width]) 
                                      );
                 }
                 ptTH2org.Add(new Point2d(i + 0.5, 2 * (CalcPeakDiff(ydiffB[i - x]) + 95 + jstart)));   //  Y 좌표 2배
@@ -6933,9 +6955,7 @@ namespace FAutoLearn
                     mSourceImg2[N] = new Mat(420, 550, MatType.CV_8UC1);
 
                 mSourceImg[N].SetArray(buf);
-                //  PseudoOMM 축소용 OMM 영역도 새 영상으로 갱신 ( MyMatrox rcSideN / rcTopN 과 동일 영역 )
-                mOMMSImg[N] = mSourceImg[N].SubMat(new Rect(115, 0, 550, 190)).Clone();
-                mOMMTImg[N] = mSourceImg[N].SubMat(new Rect(0, 190, 260, 270)).Clone();
+                //  PseudoOMM 은 OmmRef 3장으로 기준을 1회 검출하므로 프레임별 OMM 영역 복사 안함
                 ResizeSourceImg(N, N);
                 mSourceImg2[N].SetArray(buf2);
                 ResizeSourceImg2(N, N);

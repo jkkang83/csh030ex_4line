@@ -508,8 +508,9 @@ namespace S2System.Vision
             {
                 mFAL.mSourceImg[k] = new Mat(Global.mMergeImgHeight, Global.mMergeImgWidth, MatType.CV_8UC1, new Scalar(0));
                 mFAL.mSourceImg2[k] = new Mat(420, 550, MatType.CV_8UC1, new Scalar(0));
-                mFAL.mOMMSImg[k] = new Mat(190, 550, MatType.CV_8UC1);
-                mFAL.mOMMTImg[k] = new Mat(270, 260, MatType.CV_8UC1);
+                //  PseudoOMM 은 R_T 기준을 사용하므로 프레임별 OMM 영상 버퍼 불필요 ( 15000 개 약 2.6GB )
+                //mFAL.mOMMSImg[k] = new Mat(190, 550, MatType.CV_8UC1);
+                //mFAL.mOMMTImg[k] = new Mat(270, 260, MatType.CV_8UC1);
             }
             //  PseudoOMM 축소이미지 버퍼 : ResizeSourceImg 가 프레임마다 GetArray(out) 로 새로 만들므로 전체 할당은 불필요.
             //  [0] 이 null 이면 StaticFineCOG 가 병렬 처리 중 0~29 를 재할당(경합)하므로 0~29 만 미리 할당해 둔다.
@@ -1605,9 +1606,7 @@ namespace S2System.Vision
             //        MIL.MbufGet2d(milCommonImageGrab[index % MAX_TRGGRAB_COUNT], 0, 0, nSizeX, nSizeY, buf);
             //}
 
-            //  PseudoOMM 영상은 지역 Mat 으로 완성한 뒤 배열에 넣는다. ( StaticCropImage 와 동일한 이유 )
-            Mat ommS = null;
-            Mat ommT = null;
+            //  PseudoOMM 은 R_T 기준을 사용하므로 프레임별 OMM 영역 복사 안함
             mFAL.mSourceImg[nbuf].SetTo(new Scalar(0));
             mFAL.mSourceImg2[nbuf].SetTo(new Scalar(0));
 
@@ -1621,20 +1620,7 @@ namespace S2System.Vision
                 using (Mat resultRoi = mFAL.mSourceImg[nbuf].SubMat(resultRoiRect[i]))
                 {
                     srcRoi.CopyTo(resultRoi);
-
-                    if (bPseudoOMM)
-                    {
-                        if (i == 0)
-                            ommS = srcRoi.Clone();
-                        else if (i == 2)
-                            ommT = srcRoi.Clone();
-                    }
                 }
-            }
-            if (bPseudoOMM)
-            {
-                mFAL.mOMMSImg[nbuf] = ommS;
-                mFAL.mOMMTImg[nbuf] = ommT;
             }
             Rect eastUp = mSrcCropRect[0];  //  mSrcCropRect[0] : Crop in Side View (Center)
             int SideToEastX = mSrcCropRect[0].X + mSrcCropRect[0].Width / 2 - (mSrcCropRect[1].X + mSrcCropRect[1].Width / 2);
@@ -1670,10 +1656,7 @@ namespace S2System.Vision
         }
         private static void StaticCropImageCore(Mat src, int nbuf)
         {
-            //  PseudoOMM 영상은 지역 Mat 으로 완성한 뒤 배열에 넣는다.
-            //  ( 공유 배열의 빈 Mat 에 직접 CopyTo 하면 다른 스레드가 같은 Mat 을 읽는 중에 재할당되어 AccessViolation 발생 )
-            Mat ommS = null;
-            Mat ommT = null;
+            //  PseudoOMM 은 R_T 기준을 사용하므로 프레임별 OMM 영역 복사 안함
             //mFAL.mSourceImg[nbuf].SetTo(new Scalar(0));
             //mFAL.mSourceImg2[nbuf].SetTo(new Scalar(0));
 
@@ -1688,20 +1671,7 @@ namespace S2System.Vision
                 using (Mat resultRoi = mFAL.mSourceImg[nbuf].SubMat(resultRoiRect[i]))
                 {
                     srcRoi.CopyTo(resultRoi);
-
-                    if (bPseudoOMM)
-                    {
-                        if (i == 0)
-                            ommS = srcRoi.Clone();
-                        else if (i == 2)
-                            ommT = srcRoi.Clone();
-                    }
                 }
-            }
-            if (bPseudoOMM)
-            {
-                mFAL.mOMMSImg[nbuf] = ommS;
-                mFAL.mOMMTImg[nbuf] = ommT;
             }
             Rect eastUp = mSrcCropRect[0];  //  mSrcCropRect[0] : Crop in Side View (Center)
             int SideToEastX = mSrcCropRect[0].X + mSrcCropRect[0].Width / 2 - (mSrcCropRect[1].X + mSrcCropRect[1].Width / 2);
@@ -2823,7 +2793,7 @@ namespace S2System.Vision
                     mFAL.qOMMS1X_Value[i] = new byte[550 * 190];
                     mFAL.qOMMT1X_Value[i] = new byte[260 * 270];  //  260 x (270/2)
                 }
-                mFAL.m_bPseudoResize = bPseudoOMM;
+                //mFAL.m_bPseudoResize = bPseudoOMM;  //  PseudoOMM 은 R_T 기준 사용 → 프레임별 OMM 축소 안함
             }
 
             for (int i = 0; i < 12; i++)
@@ -3173,7 +3143,10 @@ namespace S2System.Vision
             {
                 try
                 {
-                    OpenCvSharp.Point2d[] lPseudoPts = mFAL.FineLeftOMM(index, iBuf);   //  병렬(파일 분석 멀티스레드) 경합 방지 : 지역 변수로 계산
+                    //OpenCvSharp.Point2d[] lPseudoPts = mFAL.FineLeftOMM(index, iBuf);   //  기존 : 프레임별 검출
+                    OpenCvSharp.Point2d[] lPseudoPts = mOmmRefPts;    //  R_T ( Load BMP 는 OmmRef 파일 ) 기준 사용, 읽기 전용
+                    if (lPseudoPts == null)
+                        throw new InvalidOperationException("PseudoOMM reference not set");   //  기준 없음 → 검출 실패 처리 ( OMM 결과 0 )
 
                     //  FineLeftOMM 조기 리턴 (0,0) = OMM 경계 미검출
                     if (lPseudoPts[0].X == 0 && lPseudoPts[3].X == 0)
@@ -3396,7 +3369,7 @@ namespace S2System.Vision
         private void BackgroundResizeSourceImgCore(int numTasks)
         {
             //  PseudoOMM 축소 여부는 측정마다 현재 설정으로 갱신 ( 첫 묶음 ResizeSourceImg 전에 설정되어야 함 )
-            mFAL.m_bPseudoResize = bPseudoOMM;
+            //mFAL.m_bPseudoResize = bPseudoOMM;  //  PseudoOMM 은 R_T 기준 사용 → 프레임별 OMM 축소 안함
 
             numTriggeredImagePreprocessed = 0;
             numTasks = 20;
@@ -3505,7 +3478,7 @@ namespace S2System.Vision
                     mFAL.qOMMT1X_Value[i] = new byte[260 * 270];  //  260 x (270/2)
                 }
             }
-            mFAL.m_bPseudoResize = bPseudoOMM;  //  버퍼는 ImageProcManager 에서 미리 할당되므로 위 블록 밖에서 설정
+            //mFAL.m_bPseudoResize = bPseudoOMM;  //  버퍼는 ImageProcManager 에서 미리 할당되므로 위 블록 밖에서 설정 ( R_T 기준 사용 → 프레임별 OMM 축소 안함 )
             for (int i = 0; i < 12; i++)
             {
                 sMR[i] = new FAutoLearn.FAutoLearn.sMarkResult();
@@ -3816,7 +3789,10 @@ namespace S2System.Vision
             {
                 try
                 {
-                    OpenCvSharp.Point2d[] lPseudoPts = mFAL.FineLeftOMM(index, iBuf);   //  병렬(StaticFineCOG) 경합 방지 : 지역 변수로 계산
+                    //OpenCvSharp.Point2d[] lPseudoPts = mFAL.FineLeftOMM(index, iBuf);   //  기존 : 프레임별 검출
+                    OpenCvSharp.Point2d[] lPseudoPts = mOmmRefPts;    //  R_T 기준 사용, 읽기 전용
+                    if (lPseudoPts == null)
+                        throw new InvalidOperationException("PseudoOMM reference not set");   //  기준 없음 → 검출 실패 처리 ( OMM 결과 0 )
 
                     //  FineLeftOMM 조기 리턴 (0,0) = OMM 경계 미검출
                     if (lPseudoPts[0].X == 0 && lPseudoPts[3].X == 0)
@@ -3938,6 +3914,56 @@ namespace S2System.Vision
                 }
             }
             return true;
+        }
+
+        //  PseudoOMM 기준 ( R_T 로 측정 / Load BMP 시 OmmRef 파일로 계산 ). null = 기준 없음 → OMM 결과 0 ( 전송 시 99999 )
+        //  다음 R_T 까지 유지, R_T 실패 시 null
+        public OpenCvSharp.Point2d[] mOmmRefPts = null;
+        //  R_T 에서 찍은 영상 ( 1330x460, Ana 와 같은 형식 ) [0] Side, [1] Top 수평 성분, [2] Top 수직 성분
+        public Mat[] mOmmRefImg = new Mat[3];
+        public static readonly string[] OmmRefFileNames = { "OmmRef_Side.bmp", "OmmRef_TopH.bmp", "OmmRef_TopV.bmp" };
+
+        public static bool IsOmmRefFile(string fileName)
+        {
+            return OmmRefFileNames.Contains(Path.GetFileName(fileName), StringComparer.OrdinalIgnoreCase);
+        }
+
+        public void ClearOmmReference()
+        {
+            mOmmRefPts = null;
+            for (int k = 0; k < mOmmRefImg.Length; k++)
+            {
+                mOmmRefImg[k]?.Dispose();
+                mOmmRefImg[k] = null;
+            }
+        }
+
+        //  mainImgs : 780x460 Main 영상 [ Side, Top 수평, Top 수직 ]. 성공 시 기준 저장, 실패( 미검출 / 예외 ) 시 기준 없음
+        public bool SetOmmReference(Mat[] mainImgs)
+        {
+            mOmmRefPts = null;
+            try
+            {
+                OpenCvSharp.Point2d[] pts = mFAL.FineLeftOMM(mainImgs[0], mainImgs[1], mainImgs[2]);
+                if (pts[0].X == 0 && pts[3].X == 0)     //  FineLeftOMM 조기 리턴 (0,0) = OMM 경계 미검출
+                    return false;
+                mOmmRefPts = pts;
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        //  R_T 영상 저장 ( folder 끝에 \ 포함 ). 영상이 없으면 저장 안함
+        public void SaveOmmReferenceImages(string folder)
+        {
+            for (int k = 0; k < mOmmRefImg.Length; k++)
+            {
+                if (mOmmRefImg[k] != null)
+                    mOmmRefImg[k].SaveImage(folder + OmmRefFileNames[k]);
+            }
         }
 
         public Mat[] mOMMResultImg = new Mat[15000];
