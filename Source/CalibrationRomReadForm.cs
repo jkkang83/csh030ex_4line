@@ -67,7 +67,7 @@ namespace CSH030Ex
             foreach (int address in BaseAddresses) slave.Items.Add($"0x{address:X2} / 0x{address + 1:X2}");
             slave.SelectedIndex = Math.Max(0, Array.IndexOf(BaseAddresses, preferredAddress));
             layout.Controls.Add(slave);
-            var read = new Button { Text = "보정 3파일 읽기", AutoSize = true, Enabled = readRom != null };
+            var read = new Button { Text = "보정·설정 읽기", AutoSize = true, Enabled = readRom != null };
             var close = new Button { Text = "닫기", AutoSize = true };
             var actions = new FlowLayoutPanel { AutoSize = true };
             actions.Controls.AddRange(new Control[] { read, close });

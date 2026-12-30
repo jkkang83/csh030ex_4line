@@ -13,23 +13,73 @@ namespace CSH030Ex
     internal static class CalibrationRomReader
     {
         private const int HeaderSize = 256;
+        private const int CoreFileCount = 3;
+        private const int CameraIdIndex = 9;
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("EECAL001");
-        private static readonly string[] Names = { "CropPos", "LastOrgROI", "ScaleNTheta" };
-        private static readonly string[] Extensions = { ".xml", ".txt", ".txt" };
+        private static readonly byte[] FixedMapMagic = Encoding.ASCII.GetBytes("EEFIX001");
         private static readonly int[] OldOffsets = { 0x100, 0x1100, 0x1900 };
         private static readonly int[] OldLimits = { 4096, 2048, 7936 };
-        private static readonly int[] CurrentOffsets = { 0x100, 0x2100, 0x4100 };
+
+        private sealed class Slot
+        {
+            public readonly string Pattern;
+            public readonly int Offset;
+            public readonly int Capacity;
+
+            public Slot(string pattern, int offset, int capacity)
+            {
+                Pattern = pattern;
+                Offset = offset;
+                Capacity = capacity;
+            }
+
+            public string FileName(string id) => Pattern.Replace("{ID}", id);
+        }
+
+        // Both applications use this fixed bank-relative map. B starts at 0x10000.
+        // The first three slots and their v3 header entries stay readable by older software.
+        private static readonly Slot[] Slots =
+        {
+            new Slot("CropPos{ID}.xml",           0x0100, 8192),
+            new Slot("LastOrgROI{ID}.txt",        0x2100, 8192),
+            new Slot("ScaleNTheta{ID}.txt",       0x4100, 8192),
+            new Slot("LEDPower.txt",              0x6100,  256),
+            new Slot("AUXTXTY_{ID}.txt",          0x6200,  256),
+            new Slot("LastFMIfile.txt",           0x6300,  256),
+            new Slot("ModelFileList.txt",         0x6400, 1024),
+            new Slot("PreviousRecipe.txt",        0x6800,  256),
+            new Slot(@"OffsetZero\0_{ID}.txt",    0x6900,  256),
+            new Slot("CameraID.txt",              0x6A00,  256),
+            new Slot("CBstates.txt",              0x6B00,  512)
+        };
+
+        private static int EntryOffset(int index) =>
+            index < CoreFileCount ? 0x28 + 8 * index : 0x50 + 8 * (index - CoreFileCount);
+
+        private static bool IsValidCamera(string id) =>
+            !string.IsNullOrEmpty(id) && Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,16}\z");
 
         internal static void ValidateCamera(string cameraId)
         {
-            if (string.IsNullOrEmpty(cameraId) || !Regex.IsMatch(cameraId, @"\A[A-Za-z0-9_-]{1,16}\z"))
+            if (!IsValidCamera(cameraId))
                 throw new InvalidOperationException("현재 카메라 ID를 확인하세요.");
+        }
+
+        private static string ParseCameraId(byte[] bytes)
+        {
+            using (var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true))
+            {
+                string id = reader.ReadToEnd().Trim();
+                if (!IsValidCamera(id))
+                    throw new InvalidDataException("CameraID.txt에 영문, 숫자, 밑줄, 하이픈으로 된 헤드 ID 하나(1~16자)가 필요합니다.");
+                return id;
+            }
         }
 
         internal static string[] FilePaths(string folder, string cameraId)
         {
             ValidateCamera(cameraId);
-            return Names.Select((name, i) => Path.Combine(folder, name + cameraId + Extensions[i])).ToArray();
+            return Slots.Select(slot => Path.Combine(folder, slot.FileName(cameraId))).ToArray();
         }
 
         internal static async Task RestoreAsync(Form owner, Action<int, int, byte[]> read, int baseSlave, string cameraId, string folder)
@@ -40,7 +90,7 @@ namespace CSH030Ex
 
             var updates = new List<FileUpdate>();
             int kept = 0, identical = 0;
-            for (int i = 0; i < paths.Length; i++)
+            for (int i = 0; i < set.Files.Length; i++)
             {
                 string path = paths[i];
                 byte[] existing = File.Exists(path) ? File.ReadAllBytes(path) : null;
@@ -51,7 +101,7 @@ namespace CSH030Ex
                         identical++;
                         continue;
                     }
-                    DialogResult choice = ShowDifference(owner, Path.GetFileName(path), existing, set.Files[i]);
+                    DialogResult choice = ShowDifference(owner, Slots[i].FileName(cameraId), existing, set.Files[i]);
                     if (choice == DialogResult.Cancel) return;
                     if (choice != DialogResult.Yes)
                     {
@@ -64,7 +114,7 @@ namespace CSH030Ex
 
             await Task.Run(() => Save(updates, folder));
             if (!owner.IsDisposed)
-                MessageBox.Show(owner, $"ROM {set.Bank} 영역 · 저장 {updates.Count}개 · 기존 유지 {kept}개 · 동일 {identical}개\r\n{folder}",
+                MessageBox.Show(owner, $"ROM {set.Bank} 영역 · 총 {set.Files.Length}개 · 저장 {updates.Count}개 · 기존 유지 {kept}개 · 동일 {identical}개\r\n{folder}",
                     "보정 파일 복원", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -72,50 +122,69 @@ namespace CSH030Ex
         {
             internal readonly string Bank;
             internal readonly byte[][] Files;
-            internal RomSet(string bank, byte[][] files) { Bank = bank; Files = files; }
+            internal readonly ulong Generation;
+
+            internal RomSet(string bank, byte[][] files, ulong generation)
+            {
+                Bank = bank;
+                Files = files;
+                Generation = generation;
+            }
         }
 
         internal static RomSet Read(Action<int, int, byte[]> read, string cameraId, int baseSlave)
         {
+            ValidateCamera(cameraId);
             ValidateBaseSlave(baseSlave);
             var errors = new List<string>();
-            var a = TryReadBank(read, baseSlave, cameraId, "A", 0, errors);
-            var b = TryReadBank(read, baseSlave, cameraId, "B", 0x10000, errors);
-            return a ?? b ?? throw new InvalidDataException($"카메라 {cameraId}의 유효한 ROM 세트가 없습니다.\r\n{string.Join("\r\n", errors)}");
+            var a = TryReadBank(read, baseSlave, 0, cameraId, errors);
+            var b = TryReadBank(read, baseSlave, 0x10000, cameraId, errors);
+            if (a == null && b == null)
+                throw new InvalidDataException($"카메라 {cameraId}의 유효한 ROM 세트가 없습니다.\r\n{string.Join("\r\n", errors)}");
+            return a == null || (b != null && b.Generation > a.Generation) ? b : a;
         }
 
-        private static RomSet TryReadBank(Action<int, int, byte[]> read, int baseSlave, string cameraId, string bank, int start, List<string> errors)
+        private static RomSet TryReadBank(Action<int, int, byte[]> read, int baseSlave, int start,
+            string expectedCameraId, List<string> errors)
         {
+            string bank = start == 0 ? "A" : "B";
             try
             {
                 byte[] header = ReadBytes(read, baseSlave, start, HeaderSize);
                 int version = header[8] | (header[9] << 8);
                 if (!Magic.SequenceEqual(header.Take(8)) || version < 1 || version > 3 ||
                     (header[10] | (header[11] << 8)) != HeaderSize || header[20] != 1 ||
-                    header[21] < 1 || header[21] > 16 || header[22] != Names.Length ||
+                    header[21] < 1 || header[21] > 16 || header[22] != CoreFileCount ||
                     ReadUInt32(header, 252) != Crc32(header, 252))
                     throw new InvalidDataException("헤더 형식 또는 CRC 오류");
 
                 string storedId = Encoding.ASCII.GetString(header, 24, header[21]);
-                if (!string.Equals(storedId, cameraId, StringComparison.Ordinal))
+                if (expectedCameraId != null && !string.Equals(storedId, expectedCameraId, StringComparison.Ordinal))
                     throw new InvalidDataException($"카메라 ID 불일치 (ROM: {storedId})");
 
-                var files = new byte[Names.Length][];
+                bool extended = version == 3 && FixedMapMagic.SequenceEqual(header.Skip(0x40).Take(8));
+                ulong generation = extended ? ReadUInt32(header, 0x48) | ((ulong)ReadUInt32(header, 0x4C) << 32) : 0;
+                var files = new byte[extended ? Slots.Length : CoreFileCount][];
                 for (int i = 0; i < files.Length; i++)
                 {
-                    uint length = ReadUInt32(header, 40 + 8 * i);
-                    int limit = version == 1 ? OldLimits[i] : 8192;
-                    if (length == 0 || length > limit) throw new InvalidDataException($"{Names[i]} 길이 오류");
-                    int offset = version == 1 ? OldOffsets[i] : CurrentOffsets[i];
+                    int entry = EntryOffset(i);
+                    uint length = ReadUInt32(header, entry);
+                    int limit = version == 1 ? OldLimits[i] : Slots[i].Capacity;
+                    if (length == 0 || length > limit)
+                        throw new InvalidDataException($"{Slots[i].FileName(storedId)} 길이 오류");
+                    int offset = version == 1 ? OldOffsets[i] : Slots[i].Offset;
                     files[i] = ReadBytes(read, baseSlave, start + offset, (int)length);
-                    if (ReadUInt32(header, 44 + 8 * i) != Crc32(files[i], files[i].Length))
-                        throw new InvalidDataException($"{Names[i]} CRC 오류");
+                    if (ReadUInt32(header, entry + 4) != Crc32(files[i], files[i].Length))
+                        throw new InvalidDataException($"{Slots[i].FileName(storedId)} CRC 오류");
                 }
-                return new RomSet(bank, files);
+                if (extended && ParseCameraId(files[CameraIdIndex]) != storedId)
+                    throw new InvalidDataException("CameraID.txt와 헤더의 카메라 ID가 다릅니다.");
+                return new RomSet(bank, files, generation);
             }
-            catch (Exception ex) when (ex is IOException || ex is InvalidDataException)
+            catch (Exception ex) when (ex is InvalidDataException || (errors != null && ex is IOException))
             {
-                errors.Add($"{bank} 영역: {ex.Message}");
+                // A transport failure during write preflight must stop the write, even on a blank ROM.
+                errors?.Add($"{bank} 영역: {ex.Message}");
                 return null;
             }
         }
@@ -174,7 +243,9 @@ namespace CSH030Ex
             {
                 foreach (var update in updates)
                 {
-                    string temp = System.IO.Path.Combine(folder, ".rom-" + Guid.NewGuid().ToString("N") + ".tmp");
+                    string directory = Path.GetDirectoryName(update.Path);
+                    Directory.CreateDirectory(directory);
+                    string temp = Path.Combine(directory, ".rom-" + Guid.NewGuid().ToString("N") + ".tmp");
                     using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
                     {
                         staged.Add(temp);
